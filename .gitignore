@@ -1,8 +1,18 @@
+# dependencies and build output
 node_modules/
 .next/
+
+# secrets and local config
 .env
 .env.local
+.env.*.local
+ai-service/.env
+
+# local data and tooling artefacts
+.data/
+*.log
 .DS_Store
+Thumbs.db
 
 # local agent evaluation outputs
 eval/last-run-*.json
@@ -12,14 +22,10 @@ __pycache__/
 *.pyc
 .venv/
 .pytest_cache/
-ai-service/.env
+.ruff_cache/
+.mypy_cache/
 *.egg-info/
 
-# local data, archives and tooling artefacts
-.data/
-*.bundle
-/commercial-operations-ai/
-
-# local archives and bundles
+# local archives and bundles (design zips live under archive/)
 /*.zip
 *.bundle
