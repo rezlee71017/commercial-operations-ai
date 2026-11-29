@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Keep a history of eval runs and show how stable each scenario really is.
 
-  python3 scripts/eval_history.py snapshot   # copy eval/last-run-live.json into eval/history/
-  python3 scripts/eval_history.py report     # pass/fail/skip per scenario across all snapshots
+  python3 eval/eval_history.py snapshot   # copy eval/last-run-live.json into eval/history/
+  python3 eval/eval_history.py report     # pass/fail/skip per scenario across all snapshots
 """
 import json, shutil, sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent  # app/
-EVAL = ROOT.parent / "eval"                     # repo-level eval/ folder (where last-run-live.json is)
+ROOT = Path(__file__).resolve().parent.parent  # repo root (this file lives in eval/)
+EVAL = ROOT / "eval"  # where last-run-live.json and history/ live
 HIST = EVAL / "history"
 
 
