@@ -16,6 +16,12 @@ export async function loadCatalog(db: Queryable): Promise<Product[]> {
       priceCents: products.priceCents,
       costCents: products.costCents,
       isSynthetic: products.isSynthetic,
+      brand: products.brand,
+      kind: products.kind,
+      imageUrl: products.imageUrl,
+      specs: products.specs,
+      strengths: products.strengths,
+      limitation: products.limitation,
       stock: inventory.onHand,
     })
     .from(products)
@@ -28,9 +34,19 @@ export async function loadCatalog(db: Queryable): Promise<Product[]> {
     compat.set(c.productId, [...(compat.get(c.productId) ?? []), c.compatibleWithId]);
   }
 
-  return rows.map((r) => {
-    const list = compat.get(r.id);
-    return list && list.length > 0 ? { ...r, compatibleWith: list } : r;
+  // Empty storefront fields are left out, so the original test catalog keeps its original shape.
+  return rows.map(({ brand, kind, imageUrl, specs, strengths, limitation, ...base }) => {
+    const list = compat.get(base.id);
+    return {
+      ...base,
+      ...(brand ? { brand } : {}),
+      ...(kind ? { kind } : {}),
+      ...(imageUrl ? { imageUrl } : {}),
+      ...(Object.keys(specs).length > 0 ? { specs } : {}),
+      ...(strengths.length > 0 ? { strengths } : {}),
+      ...(limitation ? { limitation } : {}),
+      ...(list && list.length > 0 ? { compatibleWith: list } : {}),
+    };
   });
 }
 
