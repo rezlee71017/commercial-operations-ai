@@ -84,8 +84,13 @@ export default function WorkflowPage() {
   }, [])
 
   useEffect(() => {
-    void loadHistory()
-  }, [loadHistory])
+    let active = true
+    fetch("/api/runs")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => { if (active && data) setHistory(data as RunSummary[]) })
+      .catch(() => { /* history is optional */ })
+    return () => { active = false }
+  }, [])
 
   function toggle(id: string) {
     setOwned((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]))

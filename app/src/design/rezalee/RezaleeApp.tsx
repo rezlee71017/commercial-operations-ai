@@ -25,7 +25,11 @@ export default function RezaleeApp() {
     setCatalogState("loading")
     getProducts().then(result => { setProducts(result); setCatalogState(result.length ? "ready" : "error") }).catch(() => setCatalogState("error"))
   }
-  useEffect(() => { loadCatalog() }, [])
+  useEffect(() => {
+    let active = true
+    getProducts().then(result => { if (!active) return; setProducts(result); setCatalogState(result.length ? "ready" : "error") }).catch(() => { if (active) setCatalogState("error") })
+    return () => { active = false }
+  }, [])
   const [bundles, setBundles] = useState<Proposal[]>([bundle])
   const [runs, setRuns] = useState(initialRuns)
   const [rules, setRules] = useState<Rules>(defaultRules)
