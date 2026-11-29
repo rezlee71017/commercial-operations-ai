@@ -20,3 +20,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 [data-theme="dark"] .text-slate-600,[data-theme="dark"] .text-slate-700 { color:#b2c2bc !important; }
 [data-theme="dark"] .border-slate-200,[data-theme="dark"] .border-slate-100 { border-color:#31534b !important; }
 [data-theme="dark"] input,[data-theme="dark"] textarea,[data-theme="dark"] select { background-color:#0d2b26; color:#f5f0e6; border-color:#31534b; }
+
+/* REZLEE shared storefront/operations design tokens. */
+:root { --rz-green:#073b33; --rz-green-light:#145448; --rz-orange:#e96a2c; --rz-cream:#f6f1e7; --rz-purple:#6b5b95; --rz-bg:#f6f1e7; --rz-surface:#fffdf8; --rz-text:#102d29; --rz-muted:#687873; --rz-border:#d8e0da; }
+[data-theme="dark"] { --rz-bg:#071f1c; --rz-surface:#0d2b26; --rz-text:#f5f0e6; --rz-muted:#b2c2bc; --rz-border:#31534b; }
+.lottie-slot { display:grid; place-items:center; min-height:5rem; border:1px dashed var(--rz-border); border-radius:1rem; color:var(--rz-muted); background:color-mix(in srgb,var(--rz-surface) 82%,transparent); font-size:.75rem; text-align:center; }

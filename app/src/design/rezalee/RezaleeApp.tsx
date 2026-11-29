@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState } from "react"
 import Storefront from "./components/store/Storefront"
 import Workspace from "./components/owner/Workspace"
-import { Modal, Button, Photo, Wordmark } from "./components/shared/UI"
+import { Modal, Button, Photo, Wordmark, LottieSlot } from "./components/shared/UI"
 import AIChat from "./components/store/AIChat"
-import { initialRuns, defaultRules, bundle, creatorBundle, checkProposal, money } from "./data/demo"
-import { getProducts } from "./data/api"
+import { initialRuns, defaultRules, bundle, creatorBundle, checkProposal, money } from "./data/api"
+import { getProducts, getBundleQuote, getCartTotal } from "./data/api"
 import type { CartLine, MerchantProduct, Proposal, Rules, Run } from "./types"
 
 export default function RezaleeApp() {
@@ -17,28 +17,31 @@ export default function RezaleeApp() {
   const [gate, setGate] = useState(false)
   const [cartOpen, setCartOpen] = useState(false)
   const [cart, setCart] = useState<CartLine[]>([])
+  const [cartTotal, setCartTotal] = useState(0)
+  useEffect(() => { let active = true; getCartTotal(cart).then(total => { if (active) setCartTotal(total) }); return () => { active = false } }, [cart])
   const [products, setProducts] = useState<MerchantProduct[]>([])
-  useEffect(() => { getProducts().then(setProducts) }, [])
+  const [catalogState, setCatalogState] = useState<"loading" | "ready" | "error">("loading")
+  const loadCatalog = () => {
+    setCatalogState("loading")
+    getProducts().then(result => { setProducts(result); setCatalogState(result.length ? "ready" : "error") }).catch(() => setCatalogState("error"))
+  }
+  useEffect(() => { loadCatalog() }, [])
   const [bundles, setBundles] = useState<Proposal[]>([bundle])
   const [runs, setRuns] = useState(initialRuns)
   const [rules, setRules] = useState<Rules>(defaultRules)
   const [notice, setNotice] = useState("")
   const decisions = useRef(new Set<string>())
   const add = (id: string) => addBundle({ items: [{ productId: id, qty: 1 }], discountPct: 0, explanation: "" })
-  const addBundle = (proposal: Proposal) => {
-    const enough = proposal.items.every(i => {
-      const p = products.find(p => p.id === i.productId)
-      return p && p.stock >= i.qty + cart.filter(l => l.productId === i.productId).reduce((s, l) => s + l.qty, 0)
-    })
+  const addBundle = async (proposal: Proposal) => {
+    const quote = await getBundleQuote(proposal, products)
+    const enough = quote.missingProductIds.length === 0 && quote.items.every(line => line.product.stock >= line.qty + cart.filter(existing => existing.productId === line.product.id).reduce((sum, existing) => sum + existing.qty, 0))
     setNotice(enough ? "" : "Some requested quantities exceed demo stock. Your bag was not changed.")
     if (enough) setCart(lines => {
       const next = [...lines]
-      proposal.items.forEach(i => {
-        const p = products.find(p => p.id === i.productId)!
-        const price = Math.round(p.priceCents * (1 - proposal.discountPct / 100))
-        const idx = next.findIndex(l => l.productId === p.id && l.unitPriceCents === price)
-        if (idx >= 0) next[idx] = { ...next[idx], qty: next[idx].qty + i.qty }
-        else next.push({ productId: p.id, qty: i.qty, unitPriceCents: price })
+      quote.items.forEach(line => {
+        const idx = next.findIndex(existing => existing.productId === line.product.id && existing.unitPriceCents === line.unitPriceCents)
+        if (idx >= 0) next[idx] = { ...next[idx], qty: next[idx].qty + line.qty }
+        else next.push({ productId: line.product.id, qty: line.qty, unitPriceCents: line.unitPriceCents })
       })
       return next
     })
@@ -79,7 +82,7 @@ export default function RezaleeApp() {
     const now = new Date().toISOString()
     setRuns(rs => rs.map((r, i) => i ? r : { ...r, events: [...r.events, { step: "Catalog updated", status: "ok", message: `${id}: price ${money(priceCents)}, stock ${stock}. Shared storefront updated.`, at: now }] }))
   }
-  if (!products.length) return <div className="grid min-h-screen place-items-center bg-[#023530] text-[#f5f0e6]"><div className="text-center"><Wordmark /><p className="mt-4 text-sm">Loading synthetic catalog…</p></div></div>
+  if (catalogState !== "ready") return <div className="grid min-h-screen place-items-center bg-[#023530] px-5 text-[#f5f0e6]"><div className="max-w-md text-center"><Wordmark /><LottieSlot label="Catalog loading" className="mx-auto mt-5 w-56 border-white/30 text-white/70" /><p className="mt-4 text-sm">{catalogState === "loading" ? "Loading synthetic catalog…" : "The catalog could not be loaded."}</p>{catalogState === "error" && <button onClick={loadCatalog} className="mt-5 min-h-11 rounded-lg border border-white/40 px-4 text-sm">Retry catalog load</button>}<p className="mt-4 text-xs text-white/60">Synthetic demo catalog · No live inventory connection</p></div></div>
   if (!merchant && aiMode) return <AIChat products={products} cartCount={cart.reduce((s,l)=>s+l.qty,0)} onAddToCart={add} onCompare={()=>{}} onView={()=>setAiMode(false)} onShop={()=>{ setInitialAiMessage(""); setAiMode(false) }} initialMessage={initialAiMessage} onInitialMessageHandled={() => setInitialAiMessage("")} />
   return <div data-theme={darkTheme ? "dark" : "light"} className="min-h-screen overflow-x-hidden bg-[#f5f0e6] font-sans text-[#12332e] selection:bg-orange-200 [&_button]:cursor-pointer [&_button:disabled]:cursor-not-allowed [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-orange-500 [&_input:focus-visible]:outline-2 [&_input:focus-visible]:outline-orange-500 [&_select:focus-visible]:outline-2 [&_select:focus-visible]:outline-orange-500 [&_textarea:focus-visible]:outline-2 [&_textarea:focus-visible]:outline-orange-500">
     {merchant ? <Workspace products={products} runs={runs} rules={rules} bundles={bundles} onEditProduct={editProduct} onEditProposal={updateRun} onSaveRules={r => { setRules(r); setRuns(rs => rs.map((run, i) => i ? run : { ...run, events: [...run.events, { step: "Policy updated", status: "ok", message: `Minimum margin ${r.minMarginPct}%, maximum discount ${r.maxDiscountPct}%`, at: new Date().toISOString() }] })) }} onSubmitRequest={submit} onApprove={(id, note) => decide(id, "approve", note)} onReject={(id, note) => decide(id, "reject", note)} onRetry={id => decide(id, "retry")} onExit={() => setMerchant(false)} /> :
@@ -87,12 +90,13 @@ export default function RezaleeApp() {
     {gate && <Modal title="Commerce, from the other side." onClose={() => setGate(false)}><Wordmark /><p className="my-6 leading-7 text-slate-600">One catalog. One intelligence layer. Enter the REZLEE merchant workspace to review opportunities, edit products, and publish bundles back to this store.</p><p className="mb-6 rounded-xl bg-orange-50 p-4 text-sm text-orange-900">Demo access only—not authentication. All changes stay in memory and reset on reload.</p><Button onClick={() => { setGate(false); setMerchant(true); window.scrollTo({ top: 0 }) }}>Enter demo workspace →</Button></Modal>}
     {cartOpen && <Modal title="Your shopping bag" onClose={() => setCartOpen(false)}>
       <p className="mb-5 text-sm text-slate-600">Purchasing preparation only. No payment or order will be placed.</p>
-      {!cart.length && <p className="py-12">Your bag is empty. Start with a need, and find your fit.</p>}
+      {!cart.length && <div className="py-8 text-center"><LottieSlot label="Empty shopping bag" className="mx-auto max-w-xs" /><p className="mt-4">Your bag is empty. Start with a need, and find your fit.</p></div>}
       {cart.map((l, idx) => {
-        const p = products.find(p => p.id === l.productId) as MerchantProduct
+        const p = products.find(p => p.id === l.productId)
+        if (!p) return <div key={idx} className="border-b border-slate-200 py-4 text-sm text-red-800">A product in this bag is no longer in the catalog. Remove this line.</div>
         return <div key={idx} className="flex items-center justify-between gap-3 border-b border-slate-200 py-4"><Photo src={p.imageUrl} alt={p.name} className="h-16 w-16 shrink-0 rounded-lg" /><div className="min-w-0 flex-1"><p className="text-sm font-medium">{p.name}</p><p className="mt-1 text-sm text-slate-600">{l.qty} × {money(l.unitPriceCents)}</p>{p.stock < cart.filter(i => i.productId === p.id).reduce((s, i) => s + i.qty, 0) && <p className="text-sm text-red-800">Stock changed. Remove and re-add this item.</p>}</div><button className="min-h-11 text-sm underline" onClick={() => setCart(c => c.filter((_, i) => i !== idx))}>Remove</button></div>
       })}
-      <div className="my-6 flex justify-between text-xl"><span>Total</span><strong>{money(cart.reduce((s, l) => s + l.qty * l.unitPriceCents, 0))}</strong></div>
+      <div className="my-6 flex justify-between text-xl"><span>Total</span><strong>{money(cartTotal)}</strong></div>
       <Button disabled={!cart.length} onClick={() => setNotice("Demo only. No payment provider, real order, or reservation is connected.")}>Prepare demo checkout →</Button>{notice && <p role="status" className="mt-4 rounded-xl bg-orange-50 p-4 text-sm">{notice}</p>}
     </Modal>}
   </div>

@@ -1,6 +1,6 @@
 import { useState } from "react"
 import type { Proposal, PublicProduct } from "../../types"
-import { heroImage, money, categories } from "../../data/demo"
+import { heroImage, money, categories } from "../../data/api"
 import { Badge, Button, Photo, Wordmark } from "../shared/UI"
 import Icon from "../shared/Icon"
 import BundleSection from "../bundle/BundleSection"
@@ -61,7 +61,8 @@ export default function Storefront({ products, bundles, cartCount, onAddToCart, 
   const [request, setRequest] = useState("")
   const [selectionNote, setSelectionNote] = useState("")
   const compare = (id: string) => {
-    const p = products.find(p => p.id === id)!
+    const p = products.find(p => p.id === id)
+    if (!p) { setSelectionNote("This product is no longer available in the current catalog."); return }
     if (selected.includes(id)) { setSelected(s => s.filter(i => i !== id)); return }
     if (selected.length && products.find(p => p.id === selected[0])?.kind !== p.kind) { setSelectionNote("Compare products of the same type. Clear your selection to compare another type."); return }
     if (selected.length === 4) { setSelectionNote("You can compare up to four products at a time."); return }
@@ -86,7 +87,7 @@ export default function Storefront({ products, bundles, cartCount, onAddToCart, 
             <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-[.13em] text-[#31534b]"><span className="h-2 w-2 rounded-full bg-[#6c54d4]" />Your needs. Connected to the right tech.</div>
             <h1 className="mb-5 mt-7 font-display text-[45px] font-medium leading-[1.07] tracking-[-.06em] md:text-[66px]">Less searching.<br />More <span className="text-[#e85706]">knowing.</span></h1>
             <p className="max-w-md text-base leading-7 text-[#52665f]">Meet your next upgrade with clarity. Discover, compare, and connect the tech that actually fits your life.</p>
-            <form onSubmit={e => { e.preventDefault(); onOpenAI(request.trim()); setRequest("") }} className="mt-8 rounded-2xl border border-[#b9cbc0] bg-white p-3 shadow-xl shadow-[#bbb1e0]/15">
+            <form onSubmit={e => { e.preventDefault(); onOpenAI(request.trim()); setRequest("") }} className="mt-8 rounded-2xl border border-[#b9cbc0] bg-white p-3 shadow-xl shadow-[#31534b]/10">
               <label htmlFor="shopping-request" className="flex items-center gap-2 px-2 text-xs font-medium text-[#31534b]"><Icon name="spark" size={16} /> REZLEE ADVISOR</label>
               <textarea id="shopping-request" aria-label="Shopping requirements" value={request} onChange={e => setRequest(e.target.value)} placeholder="Tell us what you need, not just a product name…" className="mt-2 min-h-16 w-full resize-none bg-transparent px-2 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-orange-500" />
               <div className="flex flex-wrap items-center justify-between gap-2"><span className="px-2 text-xs text-slate-600">Your budget. Your priorities. Clear answers.</span><Button disabled={!request.trim()} className="min-w-11 px-3" aria-label="Find my match"><Icon name="arrow" size={18} /></Button></div>
@@ -107,13 +108,13 @@ export default function Storefront({ products, bundles, cartCount, onAddToCart, 
           ["spark", "Intelligence with evidence", "Demo specs. Transparent reasoning."],
         ].map(([icon, title, text]) => <div key={title} className="flex gap-3"><span className="mt-1 text-[#e85706]"><Icon name={icon as "compare"} size={21} /></span><div><h3 className="text-sm font-semibold">{title}</h3><p className="mt-1 text-xs leading-5 text-slate-600">{text}</p></div></div>)}</div>
         <section className="pb-10">
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><p className="mb-2 text-xs font-medium uppercase tracking-[.17em] text-[#6e58b5]">Explore with intention</p><h2 className="font-display text-3xl font-medium tracking-tight">Your world. Better connected.</h2></div><button onClick={() => navigate("Explore")} className="flex min-h-11 items-center gap-2 text-sm">Explore all categories <Icon name="arrow" size={17} /></button></div>
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><p className="mb-2 text-xs font-medium uppercase tracking-[.17em] text-[#31534b]">Explore with intention</p><h2 className="font-display text-3xl font-medium tracking-tight">Your world. Better connected.</h2></div><button onClick={() => navigate("Explore")} className="flex min-h-11 items-center gap-2 text-sm">Explore all categories <Icon name="arrow" size={17} /></button></div>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-7">{categories.map((c, i) => {
-            const p = products.find(p => p.category === c)!
-            return <button key={c} onClick={() => browse(c)} className="group overflow-hidden rounded-xl border border-slate-200 bg-white p-2 text-left transition hover:border-orange-400"><Photo src={p.imageUrl} alt={c} className="aspect-[1.5] w-full rounded-lg" /><p className="flex min-h-14 items-center justify-between gap-1 px-1 text-xs font-medium">{c}<span className="text-slate-600">↗</span></p><span className="sr-only">Browse category {i + 1}</span></button>
+            const p = products.find(p => p.category === c)
+            return <button key={c} onClick={() => browse(c)} className="group overflow-hidden rounded-xl border border-slate-200 bg-white p-2 text-left transition hover:border-orange-400">{p ? <Photo src={p.imageUrl} alt={c} className="aspect-[1.5] w-full rounded-lg" /> : <div className="grid aspect-[1.5] place-items-center rounded-lg bg-[#e8eee8] text-xs text-[#52665f]">No catalog image</div>}<p className="flex min-h-14 items-center justify-between gap-1 px-1 text-xs font-medium">{c}<span className="text-slate-600">↗</span></p><span className="sr-only">Browse category {i + 1}</span></button>
           })}</div>
         </section>
-        <section className="pb-12"><div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><p className="mb-2 text-xs uppercase tracking-[.17em] text-[#6e58b5]">A more informed shortlist</p><h2 className="font-display text-3xl font-medium tracking-tight">Designed for your next decision.</h2></div><button onClick={() => browse(categories[0])} className="min-h-11 text-sm">See audio collection ↗</button></div><div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">{products.slice(0, 4).map(p => card(p))}</div></section>
+        <section className="pb-12"><div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><p className="mb-2 text-xs uppercase tracking-[.17em] text-[#31534b]">A more informed shortlist</p><h2 className="font-display text-3xl font-medium tracking-tight">Designed for your next decision.</h2></div><button onClick={() => browse(categories[0])} className="min-h-11 text-sm">See audio collection ↗</button></div><div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">{products.slice(0, 4).map(p => card(p))}</div></section>
       </main>
       <BundleSection products={products} proposal={bundles[0]} onAddToCart={onAddBundle} />
     </>}
