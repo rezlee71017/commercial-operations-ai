@@ -69,7 +69,8 @@ the Python agent is read-only and enforces a customer's budget inside its tools.
 | `app/` | Next.js web app: `src/core` (policy, agent, providers), `src/db` (Drizzle, execution), `src/app/api` (routes), `src/design/rezalee` (REZLEE UI) |
 | `ai-service/` | Python service (FastAPI, Pydantic, LangGraph): see its README |
 | `docs/` | API reference, decision records, Figma integration and Figma Make prompts, Supabase notes |
-| `eval/` | Recorded agent evaluation results |
+| `eval/` | Recorded agent evaluation results and `eval_history.py` (summary across the recorded runs) |
+| `.github/` | GitHub Actions workflow (typecheck, lint, tests, build, pytest) and Dependabot config |
 | `AGENTS.md` | Rules for anyone (human or AI) changing this repo |
 
 ## Quick start
@@ -77,7 +78,7 @@ the Python agent is read-only and enforces a customer's budget inside its tools.
 Requirements: Node.js 20+, Python 3.11+ (only for the AI service).
 
 ```bash
-# Web app with the built-in mock AI (no keys needed)
+# Web app with the built-in mock AI (no keys needed; on Windows PowerShell use Copy-Item instead of cp)
 cd app
 npm ci
 cp ../.env.example .env.local        # then set LLM_MODE=mock to run without keys
@@ -101,7 +102,8 @@ Python service:
 
 ```bash
 cd ai-service
-python -m venv .venv && source .venv/bin/activate
+python -m venv .venv
+source .venv/bin/activate            # Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
 python -m pytest                     # 34 tests
 uvicorn app.main:app --reload --port 8000
