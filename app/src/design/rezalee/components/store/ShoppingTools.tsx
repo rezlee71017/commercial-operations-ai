@@ -1,6 +1,6 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import type { PublicProduct } from "../../types"
-import { compatibility, money } from "../../data/demo"
+import { compatibility, money, getComparisonSummary } from "../../data/api"
 import { Button, Modal, Photo } from "../shared/UI"
 
 export function CompareView({ products, onClose, onAddToCart }: {
@@ -10,17 +10,20 @@ export function CompareView({ products, onClose, onAddToCart }: {
 }) {
   const [differences, setDifferences] = useState(false)
   const keys = Array.from(new Set(products.flatMap(p => Object.keys(p.specs))))
-  const cheapest = Math.min(...products.map(p => p.priceCents))
-  return <Modal title={`Compare ${products[0]?.kind.toLowerCase()}`} onClose={onClose}>
+  const [summary, setSummary] = useState<Awaited<ReturnType<typeof getComparisonSummary>>>(null)
+  useEffect(() => { let active = true; getComparisonSummary(products).then(result => { if (active) setSummary(result) }); return () => { active = false } }, [products])
+  const cheapest = summary?.lowestPriceCents ?? null
+  if (products.length < 2) return <Modal title="Comparison unavailable" onClose={onClose}><p className="text-sm text-slate-600">Select at least two products of the same type to compare them.</p></Modal>
+  return <Modal title={`Compare ${products[0].kind.toLowerCase()}`} onClose={onClose}>
     <p className="mb-5 text-sm text-slate-600">Same-type comparison · Declared demo specifications, not independently verified testing.</p>
     <button aria-pressed={differences} onClick={() => setDifferences(!differences)} className="mb-5 min-h-11 rounded-lg border border-slate-300 px-4 text-sm">{differences ? "Show all specifications" : "Show only differences"}</button>
-    <div className="overflow-x-auto"><table className="w-full min-w-[600px] text-left text-sm"><thead><tr><th className="w-36 p-3 text-slate-600">Your shortlist</th>{products.map(p => <th key={p.id} className="min-w-44 p-3 align-top"><Photo src={p.imageUrl} alt={p.name} className="mb-3 aspect-[1.3] w-full rounded-xl" /><span className="block text-xs font-normal text-slate-600">{p.brand}</span><span className="mt-1 block text-base">{p.name}</span><span className="my-2 block">{money(p.priceCents)}</span><span className="block text-xs font-normal text-orange-800">{p.priceCents === cheapest ? "Lowest price" : `${money(p.priceCents - cheapest)} more`}</span></th>)}</tr></thead><tbody>
+    <div className="overflow-x-auto"><table className="w-full min-w-[600px] text-left text-sm"><thead><tr><th className="w-36 p-3 text-slate-600">Your shortlist</th>{products.map(p => <th key={p.id} className="min-w-44 p-3 align-top"><Photo src={p.imageUrl} alt={p.name} className="mb-3 aspect-[1.3] w-full rounded-xl" /><span className="block text-xs font-normal text-slate-600">{p.brand}</span><span className="mt-1 block text-base">{p.name}</span><span className="my-2 block">{money(p.priceCents)}</span><span className="block text-xs font-normal text-orange-800">{cheapest !== null && p.priceCents === cheapest ? "Lowest price" : cheapest !== null ? `${money(summary?.priceDeltaCentsByProductId[p.id] ?? 0)} more` : "Price unavailable"}</span></th>)}</tr></thead><tbody>
       {keys.filter(k => !differences || new Set(products.map(p => p.specs[k])).size > 1).map(k => <tr key={k} className={new Set(products.map(p => p.specs[k])).size > 1 ? "border-t border-orange-100 bg-orange-50" : "border-t border-slate-200"}><th className="p-3 font-medium">{k}</th>{products.map(p => <td key={p.id} className="p-3">{p.specs[k] ?? "Not recorded"}</td>)}</tr>)}
       <tr className="border-t border-slate-200"><th className="p-3 font-medium">Advantages</th>{products.map(p => <td key={p.id} className="p-3 align-top">{p.strengths.join(" · ")}</td>)}</tr>
       <tr className="border-t border-slate-200"><th className="p-3 font-medium">Trade-off</th>{products.map(p => <td key={p.id} className="p-3 align-top">{p.limitation}</td>)}</tr>
       <tr className="border-t border-slate-200"><th className="p-3 font-medium">Availability</th>{products.map(p => <td key={p.id} className="p-3">{p.stock} in stock<Button disabled={!p.stock} onClick={() => onAddToCart(p.id)} className="mt-3">Add to bag</Button></td>)}</tr>
     </tbody></table></div>
-    <div className="mt-6 rounded-xl border border-orange-200 bg-orange-50 p-5"><h3 className="font-semibold">The REZLEE take</h3><p className="mt-2 text-sm leading-6">For lowest cost, choose {products.find(p => p.priceCents === cheapest)?.name}. {products[0]?.kind === "Headphones" ? "For focus, look for ANC; passive isolation is not active cancellation. Longer battery life may come with more weight. Microphone quality has not been independently tested." : "Compare the highlighted requirements against your devices. An unrecorded specification is unknown, not an implied match."}</p></div>
+    <div className="mt-6 rounded-xl border border-orange-200 bg-orange-50 p-5"><h3 className="font-semibold">The REZLEE take</h3><p className="mt-2 text-sm leading-6">For lowest listed price, choose {products.find(p => p.id === summary?.lowestProductId)?.name}. {products[0]?.kind === "Headphones" ? "For focus, look for ANC; passive isolation is not active cancellation. Longer battery life may come with more weight. Microphone quality has not been independently tested." : "Compare the highlighted requirements against your devices. An unrecorded specification is unknown, not an implied match."}</p></div>
   </Modal>
 }
 export function ProductDetail({ product: p, products, onClose, onAddToCart, onOpen }: {

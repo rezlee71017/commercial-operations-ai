@@ -45,3 +45,7 @@ export function Wordmark() {
     <img src="/brand/rezalee.svg" alt="ReZalee!" className="h-10 w-auto max-w-[190px] object-contain" />
   </span>
 }
+
+export function LottieSlot({ label, className = "" }: { label: string; className?: string }) {
+  return <div className={`lottie-slot ${className}`} aria-label={`${label} animation placeholder`}><span>Animation slot · {label}</span></div>
+}

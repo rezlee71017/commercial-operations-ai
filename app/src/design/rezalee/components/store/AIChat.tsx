@@ -2,8 +2,8 @@ import { useMemo, useState, useRef, useEffect } from "react"
 import type { MerchantProduct } from "../../types"
 import { sendMessage } from "../../data/chatAdapter"
 import { trackEvent } from "../../data/events"
-import { money } from "../../data/demo"
-import { Wordmark, Photo, Button } from "../shared/UI"
+import { money } from "../../data/api"
+import { Wordmark, Photo, Button, LottieSlot } from "../shared/UI"
 
 type Msg = {
   id: string
@@ -14,6 +14,9 @@ type Msg = {
   noMatch?: boolean
   comparisonIds?: string[]
   answers?: string[]
+  projectTitle?: string
+  budgetCents?: number
+  errorBlock?: boolean
 }
 
 const SUGGESTIONS = [
@@ -80,6 +83,10 @@ export default function AIChat({
           next.push({ id: `n${Date.now()}`, role: "assistant", text: b.text, productIds: b.alternativeIds, noMatch: true })
         if (b.type === "clarifying_question")
           next.push({ id: `q${Date.now()}`, role: "assistant", text: b.question, answers: b.answers })
+        if (b.type === "shopping_project")
+          next.push({ id: `sp${Date.now()}-${next.length}`, role: "assistant", projectTitle: b.title, productIds: b.productIds, budgetCents: b.budgetCents })
+        if (b.type === "error")
+          next.push({ id: `e${Date.now()}-${next.length}`, role: "assistant", text: b.text, errorBlock: true })
       }
       setMessages(m => [...m, ...next])
     } catch {
@@ -143,8 +150,10 @@ export default function AIChat({
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-4 pb-36 pt-10">
-        <div className="mb-10 text-center">
+      <main className="mx-auto grid max-w-6xl gap-6 px-4 pb-36 pt-8 lg:grid-cols-[minmax(0,1.7fr)_minmax(17rem,.8fr)]">
+        <section className="min-w-0">
+        <div className="mb-8 rounded-2xl border border-[var(--rz-border)] bg-[var(--rz-surface)] p-6 text-left sm:p-8">
+          <p className="mb-3 text-xs font-semibold uppercase tracking-[.18em] text-[var(--rz-orange)]">REZLEE · AI shopping workspace</p>
           <h1 className="font-display text-4xl font-semibold tracking-tight sm:text-5xl">Let’s find the right fit.</h1>
           <p className="mt-3 text-sm text-[var(--rz-muted)]">
             Describe your goal. Explore options, compare trade-offs, and build a setup from one connected catalog.
@@ -178,7 +187,8 @@ export default function AIChat({
                 }`}
               >
                 {m.role === "user" && <p className="mb-1 text-xs opacity-70">You</p>}
-                {m.text && <p className="text-sm leading-relaxed">{m.text}</p>}
+                {m.text && <p className={`text-sm leading-relaxed ${m.errorBlock ? "text-red-700" : ""}`}>{m.text}</p>}
+                {m.projectTitle && <div className="mb-2 rounded-xl border border-[var(--rz-border)] bg-[var(--rz-bg)] p-3"><p className="text-xs font-semibold uppercase tracking-wide text-[var(--rz-orange)]">Shopping project</p><p className="mt-1 font-semibold">{m.projectTitle}</p>{m.budgetCents !== undefined && <p className="mt-1 text-xs text-[var(--rz-muted)]">Target budget: {money(m.budgetCents)}</p>}</div>}
 
                 {m.productIds && m.productIds.length > 0 && (
                   <div className={`mt-3 grid gap-3 ${m.productIds.length > 1 ? "sm:grid-cols-3" : ""}`}>
@@ -325,6 +335,16 @@ export default function AIChat({
             <p className="mt-2 text-xs text-[var(--rz-muted)]">Demo only — not persisted. Real AI + checkout coming later.</p>
           </div>
         )}
+        </section>
+        <aside className="hidden lg:block">
+          <div className="sticky top-24 rounded-2xl border border-[var(--rz-border)] bg-[var(--rz-surface)] p-5">
+            <p className="text-xs font-semibold uppercase tracking-[.16em] text-[var(--rz-orange)]">Your shopping project</p>
+            <h2 className="mt-2 font-display text-xl font-semibold">A shortlist that moves with you.</h2>
+            <p className="mt-2 text-xs leading-5 text-[var(--rz-muted)]">Save products from recommendations to collect them here. This workspace is session-only demo state.</p>
+            {project.length ? <div className="mt-4 space-y-3">{project.map(id => { const product = byId.get(id); return product ? <div key={id} className="flex items-center gap-3 border-t border-[var(--rz-border)] pt-3"><Photo src={product.imageUrl} alt={product.name} className="h-14 w-14 rounded-lg" /><div className="min-w-0 flex-1"><p className="text-sm font-medium">{product.name}</p><p className="text-xs text-[var(--rz-muted)]">{money(product.priceCents)}</p></div><button onClick={() => addProject(id)} className="min-h-9 px-2 text-xs underline">Remove</button></div> : null })}</div> : <div className="mt-5 rounded-xl border border-dashed border-[var(--rz-border)] p-6 text-center"><div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-full bg-[var(--rz-bg)] text-xl">＋</div><p className="text-sm font-medium">Your project is empty</p><p className="mt-1 text-xs text-[var(--rz-muted)]">Use the + button on a product card to save it.</p></div>}
+            <div className="mt-5 border-t border-[var(--rz-border)] pt-4"><LottieSlot label="Add-to-cart confirmation" /><p className="mt-3 text-xs text-[var(--rz-muted)]">No ratings, reviews, or live inventory signals are generated here.</p></div>
+          </div>
+        </aside>
       </main>
 
       <div className="fixed bottom-0 left-0 right-0 border-t border-[var(--rz-border)] bg-[var(--rz-surface)]/95 backdrop-blur">
@@ -333,7 +353,7 @@ export default function AIChat({
             e.preventDefault()
             send()
           }}
-          className="mx-auto flex max-w-3xl items-center gap-2 px-4 py-3"
+          className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-3"
         >
           <input
             value={input}
