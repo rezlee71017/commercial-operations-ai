@@ -22,7 +22,9 @@ export default function RunDetail({ run, products, checks, onApprove, onReject, 
   const passed = checks.every(c => c.passed)
   const dirty = JSON.stringify(draft) !== JSON.stringify(run.proposal)
   const [quote, setQuote] = useState<BundleQuote | null>(null)
-  useEffect(() => { let active = true; setQuote(null); getBundleQuote(draft, products).then(result => { if (active) setQuote(result) }); return () => { active = false } }, [draft, products])
+  const [quoteKey, setQuoteKey] = useState({ draft, products })
+  if (quoteKey.draft !== draft || quoteKey.products !== products) { setQuoteKey({ draft, products }); setQuote(null) }
+  useEffect(() => { let active = true; getBundleQuote(draft, products).then(result => { if (active) setQuote(result) }); return () => { active = false } }, [draft, products])
   return <div className="grid gap-6 lg:grid-cols-[.75fr_1.25fr]">
     <section className="min-w-0 rounded-2xl border border-[#24443d] bg-[#0d2b26] p-6"><p className="text-xs uppercase tracking-widest text-[#e96a2c]">{run.id}</p><h2 className="my-4 font-display text-2xl tracking-tight">{run.request}</h2><span className="inline-flex rounded-full border border-[#45685e] bg-[#173c34] px-3 py-2 text-xs">{run.status.replace(/_/g, " ")}</span><h3 className="mb-5 mt-8 text-lg">Recorded workflow</h3>{run.events.map((e, i) => <div key={i} className="border-l border-[#e96a2c] pb-7 pl-5"><p className="text-sm font-medium">{e.status === "ok" ? "✓" : e.status === "failed" ? "×" : "…"} {e.step}</p><p className="mt-2 text-sm leading-6 text-slate-300">{e.message}</p><time className="mt-2 block text-xs text-slate-300">{new Date(e.at).toLocaleTimeString()}</time></div>)}<p className="text-xs leading-5 text-slate-300">Only recorded local events are shown. No live external agent or fulfillment service is running.</p></section>
     <section className="min-w-0 rounded-2xl border border-[#24443d] bg-[#0d2b26] p-6">

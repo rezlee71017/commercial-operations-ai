@@ -14,11 +14,12 @@ export default function BundleSection({ products, proposal, onAddToCart }: {
   const [quoteError, setQuoteError] = useState("")
   const [seen, setSeen] = useState(proposal)
   if (seen !== proposal) { setSeen(proposal); setDraft(proposal) }
+  // Reset the quote when its inputs change (during render, not inside an effect)
+  const [quoteKey, setQuoteKey] = useState({ draft, products })
+  if (quoteKey.draft !== draft || quoteKey.products !== products) { setQuoteKey({ draft, products }); setQuote(null); setQuoteError("") }
 
   useEffect(() => {
     let active = true
-    setQuote(null)
-    setQuoteError("")
     getBundleQuote(draft, products).then(result => { if (active) setQuote(result) }).catch(() => { if (active) setQuoteError("Bundle pricing is temporarily unavailable.") })
     return () => { active = false }
   }, [draft, products])
