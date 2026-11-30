@@ -16,6 +16,12 @@ export async function loadCatalog(db: Queryable): Promise<Product[]> {
       priceCents: products.priceCents,
       costCents: products.costCents,
       isSynthetic: products.isSynthetic,
+      brand: products.brand,
+      kind: products.kind,
+      imageUrl: products.imageUrl,
+      specs: products.specs,
+      strengths: products.strengths,
+      limitation: products.limitation,
       stock: inventory.onHand,
     })
     .from(products)
@@ -28,9 +34,19 @@ export async function loadCatalog(db: Queryable): Promise<Product[]> {
     compat.set(c.productId, [...(compat.get(c.productId) ?? []), c.compatibleWithId]);
   }
 
-  return rows.map((r) => {
-    const list = compat.get(r.id);
-    return list && list.length > 0 ? { ...r, compatibleWith: list } : r;
+  // Empty storefront fields are left out, so the original test catalog keeps its original shape.
+  return rows.map(({ brand, kind, imageUrl, specs, strengths, limitation, ...base }) => {
+    const list = compat.get(base.id);
+    return {
+      ...base,
+      ...(brand ? { brand } : {}),
+      ...(kind ? { kind } : {}),
+      ...(imageUrl ? { imageUrl } : {}),
+      ...(Object.keys(specs).length > 0 ? { specs } : {}),
+      ...(strengths.length > 0 ? { strengths } : {}),
+      ...(limitation ? { limitation } : {}),
+      ...(list && list.length > 0 ? { compatibleWith: list } : {}),
+    };
   });
 }
 
@@ -64,4 +80,35 @@ export async function saveRules(db: Queryable, rules: Rules, actor = "operator")
     data: { before, after: rules },
   });
   return rules;
+}
+
+// Operator edit of one product's price and stock. Limits are validated again on the server.
+export const ProductEditInput = z.object({
+  priceCents: z.number().int().min(500).max(250000),
+  stock: z.number().int().min(0).max(999),
+});
+
+// Returns null when the product does not exist. Writes before/after to the audit log.
+export async function updateProductPriceStock(
+  db: Queryable,
+  id: string,
+  input: z.infer<typeof ProductEditInput>,
+  actor = "operator",
+): Promise<z.infer<typeof ProductEditInput> | null> {
+  const [before] = await db
+    .select({ priceCents: products.priceCents, stock: inventory.onHand })
+    .from(products)
+    .innerJoin(inventory, eq(inventory.productId, products.id))
+    .where(eq(products.id, id));
+  if (!before) return null;
+  await db.update(products).set({ priceCents: input.priceCents }).where(eq(products.id, id));
+  await db.update(inventory).set({ onHand: input.stock, updatedAt: new Date() }).where(eq(inventory.productId, id));
+  await db.insert(auditLog).values({
+    actor,
+    action: "product.updated",
+    entityType: "product",
+    entityId: id,
+    data: { before, after: input },
+  });
+  return input;
 }

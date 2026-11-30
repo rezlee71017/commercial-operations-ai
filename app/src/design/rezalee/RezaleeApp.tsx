@@ -6,7 +6,7 @@ import Workspace from "./components/owner/Workspace"
 import { Modal, Button, Photo, Wordmark, LottieSlot } from "./components/shared/UI"
 import AIChat from "./components/store/AIChat"
 import { initialRuns, defaultRules, bundle, creatorBundle, checkProposal, money } from "./data/api"
-import { getProducts, getBundleQuote, getCartTotal } from "./data/api"
+import { getProducts, getBundleQuote, getCartTotal, getCatalogSource, saveProduct, fetchRules, saveRulesRemote } from "./data/api"
 import type { CartLine, MerchantProduct, Proposal, Rules, Run } from "./types"
 
 export default function RezaleeApp() {
@@ -20,14 +20,14 @@ export default function RezaleeApp() {
   const [cartTotal, setCartTotal] = useState(0)
   useEffect(() => { let active = true; getCartTotal(cart).then(total => { if (active) setCartTotal(total) }); return () => { active = false } }, [cart])
   const [products, setProducts] = useState<MerchantProduct[]>([])
-  const [catalogState, setCatalogState] = useState<"loading" | "ready" | "error">("loading")
+  const [catalogState, setCatalogState] = useState<"loading" | "ready" | "error">("loading"); const [catalogSource, setCatalogSource] = useState<"api" | "demo">("demo")
   const loadCatalog = () => {
     setCatalogState("loading")
-    getProducts().then(result => { setProducts(result); setCatalogState(result.length ? "ready" : "error") }).catch(() => setCatalogState("error"))
+    getProducts().then(result => { setProducts(result); setCatalogSource(getCatalogSource()); setCatalogState(result.length ? "ready" : "error") }).catch(() => setCatalogState("error"))
   }
   useEffect(() => {
     let active = true
-    getProducts().then(result => { if (!active) return; setProducts(result); setCatalogState(result.length ? "ready" : "error") }).catch(() => { if (active) setCatalogState("error") })
+    getProducts().then(result => { if (!active) return; setProducts(result); setCatalogSource(getCatalogSource()); setCatalogState(result.length ? "ready" : "error") }).catch(() => { if (active) setCatalogState("error") })
     return () => { active = false }
   }, [])
   const [bundles, setBundles] = useState<Proposal[]>([bundle])
@@ -81,17 +81,29 @@ export default function RezaleeApp() {
     if (status === "executed") setBundles(bs => [...bs.filter(b => b.id !== run.proposal.id), { ...run.proposal, name: run.proposal.name || run.request }])
     setRuns(rs => rs.map(r => r.id !== id ? r : { ...r, status, checks, events: [...r.events, { step: action === "approve" && passed ? "Approved and published locally" : action === "reject" ? "Rejected by operator" : "Revalidated", status: passed || action === "reject" ? "ok" : "failed", message: `${note.slice(0, 500) || "No operator note."} ${status === "executed" ? "Bundle now visible in customer Bundle Studio. No inventory sale or external execution." : ""}`, at: new Date().toISOString() }] }))
   }
-  const editProduct = (id: string, priceCents: number, stock: number) => {
+  useEffect(() => {
+    if (catalogSource !== "api") return
+    fetchRules().then(r => { if (r) setRules(prev => ({ ...prev, ...r })) })
+  }, [catalogSource])
+  // Returns an error message, or null on success. With the database connected the change is saved first.
+  const editProduct = async (id: string, priceCents: number, stock: number): Promise<string | null> => {
+    let message = `${id}: price ${money(priceCents)}, stock ${stock}. Shared storefront updated (in memory only).`
+    if (getCatalogSource() === "api") {
+      const saved = await saveProduct(id, priceCents, stock)
+      if (!saved.ok) return saved.error
+      message = `${id}: price ${money(priceCents)}, stock ${stock}. Saved to the database.`
+    }
     setProducts(ps => ps.map(p => p.id === id ? { ...p, priceCents, stock } : p))
     const now = new Date().toISOString()
-    setRuns(rs => rs.map((r, i) => i ? r : { ...r, events: [...r.events, { step: "Catalog updated", status: "ok", message: `${id}: price ${money(priceCents)}, stock ${stock}. Shared storefront updated.`, at: now }] }))
+    setRuns(rs => rs.map((r, i) => i ? r : { ...r, events: [...r.events, { step: "Catalog updated", status: "ok", message, at: now }] }))
+    return null
   }
   if (catalogState !== "ready") return <div className="grid min-h-screen place-items-center bg-[#023530] px-5 text-[#f5f0e6]"><div className="max-w-md text-center"><Wordmark /><LottieSlot label="Catalog loading" className="mx-auto mt-5 w-56 border-white/30 text-white/70" /><p className="mt-4 text-sm">{catalogState === "loading" ? "Loading synthetic catalog…" : "The catalog could not be loaded."}</p>{catalogState === "error" && <button onClick={loadCatalog} className="mt-5 min-h-11 rounded-lg border border-white/40 px-4 text-sm">Retry catalog load</button>}<p className="mt-4 text-xs text-white/60">Synthetic demo catalog · No live inventory connection</p></div></div>
   if (!merchant && aiMode) return <AIChat products={products} cartCount={cart.reduce((s,l)=>s+l.qty,0)} onAddToCart={add} onCompare={()=>{}} onView={()=>setAiMode(false)} onShop={()=>{ setInitialAiMessage(""); setAiMode(false) }} initialMessage={initialAiMessage} onInitialMessageHandled={() => setInitialAiMessage("")} />
   return <div data-theme={darkTheme ? "dark" : "light"} className="min-h-screen overflow-x-hidden bg-[#f5f0e6] font-sans text-[#12332e] selection:bg-orange-200 [&_button]:cursor-pointer [&_button:disabled]:cursor-not-allowed [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-orange-500 [&_input:focus-visible]:outline-2 [&_input:focus-visible]:outline-orange-500 [&_select:focus-visible]:outline-2 [&_select:focus-visible]:outline-orange-500 [&_textarea:focus-visible]:outline-2 [&_textarea:focus-visible]:outline-orange-500">
-    {merchant ? <Workspace products={products} runs={runs} rules={rules} bundles={bundles} onEditProduct={editProduct} onEditProposal={updateRun} onSaveRules={r => { setRules(r); setRuns(rs => rs.map((run, i) => i ? run : { ...run, events: [...run.events, { step: "Policy updated", status: "ok", message: `Minimum margin ${r.minMarginPct}%, maximum discount ${r.maxDiscountPct}%`, at: new Date().toISOString() }] })) }} onSubmitRequest={submit} onApprove={(id, note) => decide(id, "approve", note)} onReject={(id, note) => decide(id, "reject", note)} onRetry={id => decide(id, "retry")} onExit={() => setMerchant(false)} /> :
+    {merchant ? <Workspace products={products} runs={runs} rules={rules} bundles={bundles} onEditProduct={editProduct} persisted={catalogSource === "api"} onEditProposal={updateRun} onSaveRules={r => { void saveRulesRemote(r); setRules(r); setRuns(rs => rs.map((run, i) => i ? run : { ...run, events: [...run.events, { step: "Policy updated", status: "ok", message: `Minimum margin ${r.minMarginPct}%, maximum discount ${r.maxDiscountPct}%`, at: new Date().toISOString() }] })) }} onSubmitRequest={submit} onApprove={(id, note) => decide(id, "approve", note)} onReject={(id, note) => decide(id, "reject", note)} onRetry={id => decide(id, "retry")} onExit={() => setMerchant(false)} /> :
       <Storefront products={products} bundles={bundles} cartCount={cart.reduce((s, l) => s + l.qty, 0)} onAddToCart={add} onAddBundle={addBundle} onOpenCart={() => { setNotice(""); setCartOpen(true) }} onSignIn={() => setGate(true)} onOpenAI={message => { setInitialAiMessage(message?.trim() || ""); setAiMode(true) }} darkTheme={darkTheme} onToggleTheme={() => setDarkTheme(v=>!v)} />}
-    {gate && <Modal title="Commerce, from the other side." onClose={() => setGate(false)}><Wordmark /><p className="my-6 leading-7 text-slate-600">One catalog. One intelligence layer. Enter the REZLEE merchant workspace to review opportunities, edit products, and publish bundles back to this store.</p><p className="mb-6 rounded-xl bg-orange-50 p-4 text-sm text-orange-900">Demo access only—not authentication. All changes stay in memory and reset on reload.</p><Button onClick={() => { setGate(false); setMerchant(true); window.scrollTo({ top: 0 }) }}>Enter demo workspace →</Button></Modal>}
+    {process.env.NODE_ENV !== "production" && <div className="pointer-events-none fixed bottom-2 left-2 z-50 rounded-full bg-black/70 px-3 py-1 text-[11px] text-white">Catalog: {catalogSource === "api" ? "database (/api/products)" : "local demo fallback"}</div>}{gate && <Modal title="Commerce, from the other side." onClose={() => setGate(false)}><Wordmark /><p className="my-6 leading-7 text-slate-600">One catalog. One intelligence layer. Enter the REZLEE merchant workspace to review opportunities, edit products, and publish bundles back to this store.</p><p className="mb-6 rounded-xl bg-orange-50 p-4 text-sm text-orange-900">Demo access only, not authentication. Price, stock and rule edits are saved to the database when it is connected; everything else stays in memory.</p><Button onClick={() => { setGate(false); setMerchant(true); window.scrollTo({ top: 0 }) }}>Enter demo workspace →</Button></Modal>}
     {cartOpen && <Modal title="Your shopping bag" onClose={() => setCartOpen(false)}>
       <p className="mb-5 text-sm text-slate-600">Purchasing preparation only. No payment or order will be placed.</p>
       {!cart.length && <div className="py-8 text-center"><LottieSlot label="Empty shopping bag" className="mx-auto max-w-xs" /><p className="mt-4">Your bag is empty. Start with a need, and find your fit.</p></div>}
