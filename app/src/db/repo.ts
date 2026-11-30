@@ -81,3 +81,34 @@ export async function saveRules(db: Queryable, rules: Rules, actor = "operator")
   });
   return rules;
 }
+
+// Operator edit of one product's price and stock. Limits are validated again on the server.
+export const ProductEditInput = z.object({
+  priceCents: z.number().int().min(500).max(250000),
+  stock: z.number().int().min(0).max(999),
+});
+
+// Returns null when the product does not exist. Writes before/after to the audit log.
+export async function updateProductPriceStock(
+  db: Queryable,
+  id: string,
+  input: z.infer<typeof ProductEditInput>,
+  actor = "operator",
+): Promise<z.infer<typeof ProductEditInput> | null> {
+  const [before] = await db
+    .select({ priceCents: products.priceCents, stock: inventory.onHand })
+    .from(products)
+    .innerJoin(inventory, eq(inventory.productId, products.id))
+    .where(eq(products.id, id));
+  if (!before) return null;
+  await db.update(products).set({ priceCents: input.priceCents }).where(eq(products.id, id));
+  await db.update(inventory).set({ onHand: input.stock, updatedAt: new Date() }).where(eq(inventory.productId, id));
+  await db.insert(auditLog).values({
+    actor,
+    action: "product.updated",
+    entityType: "product",
+    entityId: id,
+    data: { before, after: input },
+  });
+  return input;
+}

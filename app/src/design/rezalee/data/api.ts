@@ -128,3 +128,51 @@ export async function getComparisonSummary(catalog: PublicProduct[]): Promise<Co
   const lowest = catalog.reduce((best, product) => product.priceCents < best.priceCents ? product : best)
   return { lowestPriceCents: lowest.priceCents, lowestProductId: lowest.id, priceDeltaCentsByProductId: Object.fromEntries(catalog.map(product => [product.id, product.priceCents - lowest.priceCents])) }
 }
+
+// ---- Merchant writes: operator endpoints. Only used while the catalog came from the database. ----
+
+export type SaveResult = { ok: true } | { ok: false; error: string }
+
+export async function saveProduct(id: string, priceCents: number, stock: number): Promise<SaveResult> {
+  try {
+    const res = await fetch(`/api/operator/inventory/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ priceCents, stock }),
+    })
+    if (!res.ok) {
+      const body = await res.json().catch(() => null)
+      return { ok: false, error: isRecord(body) && typeof body.error === "string" ? body.error : `Save failed (${res.status})` }
+    }
+    resetCatalogCache()
+    return { ok: true }
+  } catch {
+    return { ok: false, error: "Could not reach the server. Nothing was saved." }
+  }
+}
+
+export async function fetchRules(): Promise<{ minMarginPct: number; maxDiscountPct: number } | null> {
+  try {
+    const res = await fetch("/api/operator/rules", { headers: { Accept: "application/json" } })
+    if (!res.ok) return null
+    const b = await res.json()
+    if (!isRecord(b) || typeof b.minMarginPct !== "number" || typeof b.maxDiscountPct !== "number") return null
+    return { minMarginPct: b.minMarginPct, maxDiscountPct: b.maxDiscountPct }
+  } catch {
+    return null
+  }
+}
+
+export async function saveRulesRemote(rules: { minMarginPct: number; maxDiscountPct: number }): Promise<boolean> {
+  if (source !== "api") return false
+  try {
+    const res = await fetch("/api/operator/rules", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ minMarginPct: rules.minMarginPct, maxDiscountPct: rules.maxDiscountPct }),
+    })
+    return res.ok
+  } catch {
+    return false
+  }
+}
