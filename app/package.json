@@ -14,7 +14,8 @@
     "db:reset": "node -e \"require('fs').rmSync('.data',{recursive:true,force:true});console.log('database removed')\"",
     "db:setup": "tsx src/db/cli.ts setup",
     "db:check": "tsx src/db/cli.ts check",
-    "eval:agent": "tsx scripts/eval-agent.ts"
+    "eval:agent": "tsx scripts/eval-agent.ts",
+    "check:images": "node scripts/check-image-manifest.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",
