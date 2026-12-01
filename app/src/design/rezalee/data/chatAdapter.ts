@@ -18,6 +18,13 @@ const money = (n: number) => `$${(n / 100).toFixed(n % 100 ? 2 : 0)}`
 // Inlined by Next at build time; empty means the deterministic catalog matcher is used.
 const AI_ENDPOINT = process.env.NEXT_PUBLIC_AI_ENDPOINT ?? ""
 
+/** Whole-word (or multi-word phrase) match. Avoids "led" matching inside "folded", "mic" inside unrelated tokens, etc. */
+function hasWord(haystack: string, needle: string): boolean {
+  const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  const re = new RegExp(`(?:^|[^a-z0-9])${escaped}(?:[^a-z0-9]|$)`, "i")
+  return re.test(haystack)
+}
+
 async function callRealAI(request: ChatRequest): Promise<ChatResponse | null> {
   if (!AI_ENDPOINT) return null
   try {
@@ -59,7 +66,7 @@ function deterministicMatch(request: ChatRequest): ChatResponse {
   const budget = budgetMatch ? Math.round(Number(budgetMatch[1]) * 100) : undefined
 
   const brands = [...new Set(products.map(p => p.brand.toLowerCase()))]
-  const brand = brands.find(b => q.includes(b))
+  const brand = brands.find(b => hasWord(q, b))
 
   const kindMap: Record<string, string[]> = {
     headphones: ["headphones"],
@@ -80,15 +87,15 @@ function deterministicMatch(request: ChatRequest): ChatResponse {
   }
   let kind = ""
   for (const [k, words] of Object.entries(kindMap)) {
-    if (words.some(w => q.includes(w))) {
+    if (words.some(w => hasWord(q, w))) {
       kind = k
       break
     }
   }
 
-  const categoryHint = products.find(p => q.includes(p.category.toLowerCase().split(" ")[0]))?.category
+  const categoryHint = products.find(p => hasWord(q, p.category.toLowerCase().split(" ")[0]))?.category
   const wantsPortableWork = /portable work|work setup|remote.?work|desk setup|workspace/i.test(q)
-  const wantsCompare = /compare/i.test(q)
+  const wantsCompare = hasWord(q, "compare")
 
   let candidates = [...products] as MerchantProduct[]
   if (budget !== undefined) candidates = candidates.filter(p => p.priceCents <= budget)
@@ -102,9 +109,9 @@ function deterministicMatch(request: ChatRequest): ChatResponse {
   }
 
   const specTerms = ["anc", "65 w", "100 w", "4k", "2k", "5g", "wireless", "bluetooth", "usb-c", "wifi 6", "gan", "ipx"]
-  const specs = specTerms.filter(t => q.includes(t))
+  const specs = specTerms.filter(t => hasWord(q, t))
   for (const term of specs) {
-    candidates = candidates.filter(p => `${Object.values(p.specs).join(" ")} ${p.name}`.toLowerCase().includes(term))
+    candidates = candidates.filter(p => hasWord(`${Object.values(p.specs).join(" ")} ${p.name}`.toLowerCase(), term))
   }
 
   if (/cheaper|lower price|less expensive/.test(q)) {
@@ -141,7 +148,7 @@ function deterministicMatch(request: ChatRequest): ChatResponse {
         brand && p.brand.toLowerCase() === brand ? `Brand: ${p.brand}` : null,
         kind && (p.kind.toLowerCase().includes(kind) || kind.includes(p.kind.toLowerCase())) ? `Product type: ${p.kind}` : null,
         p.stock <= 5 ? `Only ${p.stock} left in demo stock` : null,
-        ...specs.filter(t => Object.values(p.specs).join(" ").toLowerCase().includes(t)).map(t => `Includes ${t.toUpperCase()}`),
+        ...specs.filter(t => hasWord(Object.values(p.specs).join(" ").toLowerCase(), t)).map(t => `Includes ${t.toUpperCase()}`),
       ]
         .filter(Boolean)
         .join(" · ") || "Relevant catalog match; check the listed specifications and limitations.",
@@ -181,8 +188,10 @@ function deterministicMatch(request: ChatRequest): ChatResponse {
 }
 
 export async function sendMessage(request: ChatRequest): Promise<ChatResponse> {
-  // Prefer real AI endpoint when configured; fall back to deterministic matcher.
   const remote = await callRealAI(request)
   if (remote) return remote
   return deterministicMatch(request)
 }
+
+/** Exported for unit tests */
+export const _test = { hasWord, deterministicMatch }
