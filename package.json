@@ -10,6 +10,7 @@
     "install:app": "npm --prefix app install"
   },
   "devDependencies": {
-    "supabase": "^2.121.0"
+    "supabase": "^2.121.0",
+    "typescript": "^7.0.2"
   }
 }
