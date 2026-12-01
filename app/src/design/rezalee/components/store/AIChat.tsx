@@ -72,7 +72,7 @@ export default function AIChat({
     setError("")
     setMessages(m => [...m, { id: `u${Date.now()}`, role: "user", text }])
     try {
-      const response = await sendMessage({ sessionId: "local-preview", message: text, context: { cartIds: [] } })
+      const response = await sendMessage({ sessionId: "local-preview", message: text, context: { cartIds: [] } }, products)
       const next: Msg[] = []
       for (const b of response.blocks) {
         if (b.type === "text") next.push({ id: `a${Date.now()}-${next.length}`, role: "assistant", text: b.text })

@@ -9,7 +9,7 @@
  */
 
 import type { ChatRequest, ChatResponse, MerchantProduct } from "../types"
-import { products } from "./demo"
+import { products as demoProducts } from "./demo"
 import { trackEvent } from "./events"
 
 let previousRequest = ""
@@ -25,7 +25,7 @@ function hasWord(haystack: string, needle: string): boolean {
   return re.test(haystack)
 }
 
-async function callRealAI(request: ChatRequest): Promise<ChatResponse | null> {
+async function callRealAI(request: ChatRequest, catalog: MerchantProduct[]): Promise<ChatResponse | null> {
   if (!AI_ENDPOINT) return null
   try {
     const res = await fetch(AI_ENDPOINT, {
@@ -33,7 +33,7 @@ async function callRealAI(request: ChatRequest): Promise<ChatResponse | null> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ...request,
-        catalogSnapshot: products.map(p => ({
+        catalogSnapshot: catalog.map(p => ({
           id: p.id,
           name: p.name,
           brand: p.brand,
@@ -55,7 +55,7 @@ async function callRealAI(request: ChatRequest): Promise<ChatResponse | null> {
   }
 }
 
-function deterministicMatch(request: ChatRequest): ChatResponse {
+function deterministicMatch(request: ChatRequest, catalog: MerchantProduct[]): ChatResponse {
   trackEvent({ type: "ask", query: request.message })
   const isFollowUp = /cheaper|with |under \$|compare|more battery|better specs|another|else/i.test(request.message)
   const effectiveMessage = isFollowUp && previousRequest ? `${previousRequest} ${request.message}` : request.message
@@ -65,7 +65,7 @@ function deterministicMatch(request: ChatRequest): ChatResponse {
   const budgetMatch = q.match(/(?:under|below|max(?:imum)?|budget(?: of)?|less than|to)\s*\$?\s*(\d+(?:\.\d+)?)/)
   const budget = budgetMatch ? Math.round(Number(budgetMatch[1]) * 100) : undefined
 
-  const brands = [...new Set(products.map(p => p.brand.toLowerCase()))]
+  const brands = [...new Set(catalog.map(p => p.brand.toLowerCase()))]
   const brand = brands.find(b => hasWord(q, b))
 
   const kindMap: Record<string, string[]> = {
@@ -93,11 +93,11 @@ function deterministicMatch(request: ChatRequest): ChatResponse {
     }
   }
 
-  const categoryHint = products.find(p => hasWord(q, p.category.toLowerCase().split(" ")[0]))?.category
+  const categoryHint = catalog.find(p => hasWord(q, p.category.toLowerCase().split(" ")[0]))?.category
   const wantsPortableWork = /portable work|work setup|remote.?work|desk setup|workspace/i.test(q)
   const wantsCompare = hasWord(q, "compare")
 
-  let candidates = [...products] as MerchantProduct[]
+  let candidates = [...catalog]
   if (budget !== undefined) candidates = candidates.filter(p => p.priceCents <= budget)
   if (brand) candidates = candidates.filter(p => p.brand.toLowerCase() === brand)
   if (kind) candidates = candidates.filter(p => p.kind.toLowerCase().includes(kind) || kind.includes(p.kind.toLowerCase()))
@@ -187,10 +187,15 @@ function deterministicMatch(request: ChatRequest): ChatResponse {
   }
 }
 
-export async function sendMessage(request: ChatRequest): Promise<ChatResponse> {
-  const remote = await callRealAI(request)
+/**
+ * Run the shopping assistant against the provided catalog.
+ * Callers should pass the live catalog from getProducts() so API and demo sources stay consistent.
+ * When catalog is omitted, the local synthetic demo catalog is used (tests / fallback).
+ */
+export async function sendMessage(request: ChatRequest, catalog: MerchantProduct[] = demoProducts): Promise<ChatResponse> {
+  const remote = await callRealAI(request, catalog)
   if (remote) return remote
-  return deterministicMatch(request)
+  return deterministicMatch(request, catalog)
 }
 
 /** Exported for unit tests */

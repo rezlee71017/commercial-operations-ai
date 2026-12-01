@@ -27,7 +27,7 @@ describe("hasWord (word-boundary matching)", () => {
 
 describe("deterministicMatch parsing", () => {
   beforeEach(() => {
-    deterministicMatch({ sessionId: "t", message: "reset context headphones" })
+    deterministicMatch({ sessionId: "t", message: "reset context headphones" }, products)
   })
 
   it("parses budget", async () => {
