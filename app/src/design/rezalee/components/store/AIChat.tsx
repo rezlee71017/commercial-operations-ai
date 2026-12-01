@@ -54,7 +54,8 @@ export default function AIChat({
       text: "Hi, I'm REZLEE's shopping assistant. Tell me what you're trying to accomplish, your budget, or the products you're considering. I'll work from the current catalog and clearly distinguish confirmed compatibility from unknown details.",
     },
   ])
-  const [project, setProject] = useState<string[]>([])
+  const [project, setProject] = useState<string[]>(() => loadJson<string[]>(KEYS.shoppingProject, []))
+  useEffect(() => { saveJson(KEYS.shoppingProject, project) }, [project])
   const [dark, setDark] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
   const byId = useMemo(() => new Map(products.map(p => [p.id, p])), [products])
@@ -332,7 +333,7 @@ export default function AIChat({
                 ) : null
               })}
             </div>
-            <p className="mt-2 text-xs text-[var(--rz-muted)]">Demo only — not persisted. Real AI + checkout coming later.</p>
+            <p className="mt-2 text-xs text-[var(--rz-muted)]">Demo only — saved for this browser session. Real AI + checkout coming later.</p>
           </div>
         )}
         </section>
