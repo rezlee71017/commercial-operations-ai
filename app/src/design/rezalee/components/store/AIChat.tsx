@@ -1,4 +1,3 @@
-import { loadJson, saveJson, KEYS } from "../../data/persist"
 import { useMemo, useState, useRef, useEffect } from "react"
 import type { MerchantProduct } from "../../types"
 import { sendMessage } from "../../data/chatAdapter"
@@ -55,8 +54,7 @@ export default function AIChat({
       text: "Hi, I'm REZLEE's shopping assistant. Tell me what you're trying to accomplish, your budget, or the products you're considering. I'll work from the current catalog and clearly distinguish confirmed compatibility from unknown details.",
     },
   ])
-  const [project, setProject] = useState<string[]>(() => loadJson<string[]>(KEYS.shoppingProject, []))
-  useEffect(() => { saveJson(KEYS.shoppingProject, project) }, [project])
+  const [project, setProject] = useState<string[]>([])
   const [dark, setDark] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
   const byId = useMemo(() => new Map(products.map(p => [p.id, p])), [products])
@@ -73,7 +71,7 @@ export default function AIChat({
     setError("")
     setMessages(m => [...m, { id: `u${Date.now()}`, role: "user", text }])
     try {
-      const response = await sendMessage({ sessionId: "local-preview", message: text, context: { cartIds: [] } }, products)
+      const response = await sendMessage({ sessionId: "local-preview", message: text, context: { cartIds: [] } })
       const next: Msg[] = []
       for (const b of response.blocks) {
         if (b.type === "text") next.push({ id: `a${Date.now()}-${next.length}`, role: "assistant", text: b.text })
@@ -116,18 +114,6 @@ export default function AIChat({
   }, [initialMessage])
 
   const addProject = (id: string) => setProject(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]))
-  const projectItems = project
-    .map(id => byId.get(id))
-    .filter((p): p is MerchantProduct => Boolean(p))
-  const projectTotal = projectItems.reduce((sum, p) => sum + p.priceCents, 0)
-  const addAllToCart = () => {
-    projectItems.forEach(p => {
-      if (p.stock > 0) {
-        onAddToCart(p.id)
-        trackEvent({ type: "add_to_cart", productId: p.id })
-      }
-    })
-  }
 
   return (
     <div data-theme={dark ? "dark" : "light"} className="min-h-screen bg-[var(--rz-bg)] text-[var(--rz-text)]">
@@ -334,7 +320,7 @@ export default function AIChat({
         </div>
 
         {project.length > 0 && (
-          <div className="mt-8 rounded-2xl border border-[var(--rz-border)] bg-[var(--rz-surface)] p-4 lg:hidden">
+          <div className="mt-8 rounded-2xl border border-[var(--rz-border)] bg-[var(--rz-surface)] p-4">
             <p className="text-xs font-semibold uppercase tracking-wider text-[var(--rz-muted)]">Shopping project · Preview</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {project.map(id => {
@@ -346,7 +332,7 @@ export default function AIChat({
                 ) : null
               })}
             </div>
-            <p className="mt-2 text-xs text-[var(--rz-muted)]">Demo only — saved for this browser session. Real AI + checkout coming later.</p>
+            <p className="mt-2 text-xs text-[var(--rz-muted)]">Demo only — not persisted. Real AI + checkout coming later.</p>
           </div>
         )}
         </section>
@@ -356,20 +342,7 @@ export default function AIChat({
             <h2 className="mt-2 font-display text-xl font-semibold">A shortlist that moves with you.</h2>
             <p className="mt-2 text-xs leading-5 text-[var(--rz-muted)]">Save products from recommendations to collect them here. This workspace is session-only demo state.</p>
             {project.length ? <div className="mt-4 space-y-3">{project.map(id => { const product = byId.get(id); return product ? <div key={id} className="flex items-center gap-3 border-t border-[var(--rz-border)] pt-3"><Photo src={product.imageUrl} alt={product.name} className="h-14 w-14 rounded-lg" /><div className="min-w-0 flex-1"><p className="text-sm font-medium">{product.name}</p><p className="text-xs text-[var(--rz-muted)]">{money(product.priceCents)}</p></div><button onClick={() => addProject(id)} className="min-h-9 px-2 text-xs underline">Remove</button></div> : null })}</div> : <div className="mt-5 rounded-xl border border-dashed border-[var(--rz-border)] p-6 text-center"><div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-full bg-[var(--rz-bg)] text-xl">＋</div><p className="text-sm font-medium">Your project is empty</p><p className="mt-1 text-xs text-[var(--rz-muted)]">Use the + button on a product card to save it.</p></div>}
-            {projectItems.length > 0 && (
-  <div className="mt-4 border-t border-[var(--rz-border)] pt-4">
-    <div className="flex items-center justify-between text-sm">
-      <span className="text-[var(--rz-muted)]">Total ({projectItems.length} items)</span>
-      <span className="font-semibold">{money(projectTotal)}</span>
-    </div>
-    <button
-      onClick={addAllToCart}
-      className="mt-3 min-h-10 w-full rounded-lg bg-[var(--rz-green)] text-sm font-medium text-white"
-    >
-      Add all to cart
-    </button>
-  </div>
-)}<div className="mt-5 border-t border-[var(--rz-border)] pt-4"><LottieSlot label="Add-to-cart confirmation" /><p className="mt-3 text-xs text-[var(--rz-muted)]">No ratings, reviews, or live inventory signals are generated here.</p></div>
+            <div className="mt-5 border-t border-[var(--rz-border)] pt-4"><LottieSlot label="Add-to-cart confirmation" /><p className="mt-3 text-xs text-[var(--rz-muted)]">No ratings, reviews, or live inventory signals are generated here.</p></div>
           </div>
         </aside>
       </main>
@@ -404,3 +377,4 @@ export default function AIChat({
     </div>
   )
 }
+

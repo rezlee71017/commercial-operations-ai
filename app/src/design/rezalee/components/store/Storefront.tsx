@@ -1,11 +1,10 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import type { Proposal, PublicProduct } from "../../types"
 import { heroImage, money, categories } from "../../data/api"
 import { Badge, Button, Photo, Wordmark } from "../shared/UI"
 import Icon from "../shared/Icon"
 import BundleSection from "../bundle/BundleSection"
 import { CompareView, ProductDetail } from "./ShoppingTools"
-import { loadJson, saveJson, KEYS } from "../../data/persist"
 import { trackEvent } from "../../data/events"
 
 type Props = {
@@ -57,8 +56,7 @@ export default function Storefront({ products, bundles, cartCount, onAddToCart, 
   const [maxPrice, setMaxPrice] = useState(250)
   const [stockOnly, setStockOnly] = useState(false)
   const [detail, setDetail] = useState<PublicProduct | null>(null)
-  const [selected, setSelected] = useState<string[]>(() => loadJson<string[]>(KEYS.compareSelection, []))
-  useEffect(() => { saveJson(KEYS.compareSelection, selected) }, [selected])
+  const [selected, setSelected] = useState<string[]>([])
   const [compareOpen, setCompareOpen] = useState(false)
   const [request, setRequest] = useState("")
   const [selectionNote, setSelectionNote] = useState("")

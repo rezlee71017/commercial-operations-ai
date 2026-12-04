@@ -8,18 +8,7 @@ export function Photo({ src, alt, className = "" }: { src: string; alt: string; 
   const [failed, setFailed] = useState(false)
   const [seenSrc, setSeenSrc] = useState(src)
   if (seenSrc !== src) { setSeenSrc(src); setFailed(false) }
-  // Always reserve the aspect box (className usually includes aspect-*) so failed and success states share the same layout footprint — no CLS.
-  if (failed) {
-    return (
-      <div className={`grid place-items-center bg-[#e6e2d8] text-slate-700 ${className}`} role="img" aria-label={`${alt} · Photo unavailable`}>
-        <div className="p-5 text-center">
-          <svg className="mx-auto h-10 w-10" viewBox="0 0 40 40" fill="none" stroke="currentColor" aria-hidden="true"><rect x="4" y="6" width="32" height="28" rx="3"/><path d="m5 29 10-11 8 8 6-6 7 9"/><circle cx="28" cy="14" r="3"/></svg>
-          <p className="mt-2 text-sm">{alt} · Photo unavailable</p>
-        </div>
-      </div>
-    )
-  }
-  return <img src={src} alt={alt} onError={() => setFailed(true)} decoding="async" className={`object-cover ${className}`} />
+  return failed ? <div className={`grid place-items-center bg-[#e6e2d8] text-slate-700 ${className}`}><div className="p-5 text-center"><svg className="mx-auto h-10 w-10" viewBox="0 0 40 40" fill="none" stroke="currentColor" aria-hidden="true"><rect x="4" y="6" width="32" height="28" rx="3"/><path d="m5 29 10-11 8 8 6-6 7 9"/><circle cx="28" cy="14" r="3"/></svg><p className="mt-2 text-sm">{alt} · Photo unavailable</p></div></div> : <img src={src} alt={alt} onError={() => setFailed(true)} className={`object-cover ${className}`} />
 }
 export function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)

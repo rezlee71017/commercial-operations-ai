@@ -42,3 +42,4 @@ export default function RunDetail({ run, products, checks, onApprove, onReject, 
     </section>
   </div>
 }
+
