@@ -52,3 +52,4 @@ export default function BundleSection({ products, proposal, onAddToCart }: {
     </div>
   </section>
 }
+

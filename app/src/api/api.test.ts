@@ -85,6 +85,7 @@ describe("API routes", () => {
     decision: typeof import("../app/api/runs/[id]/decision/route");
     summary: typeof import("../app/api/operator/summary/route");
     inventory: typeof import("../app/api/operator/inventory/route");
+    inventoryItem: typeof import("../app/api/operator/inventory/[id]/route");
     rules: typeof import("../app/api/operator/rules/route");
     audit: typeof import("../app/api/operator/audit/route");
     orders: typeof import("../app/api/operator/orders/route");
@@ -103,6 +104,7 @@ describe("API routes", () => {
       decision: await import("../app/api/runs/[id]/decision/route"),
       summary: await import("../app/api/operator/summary/route"),
       inventory: await import("../app/api/operator/inventory/route"),
+      inventoryItem: await import("../app/api/operator/inventory/[id]/route"),
       rules: await import("../app/api/operator/rules/route"),
       audit: await import("../app/api/operator/audit/route"),
       orders: await import("../app/api/operator/orders/route"),
@@ -138,6 +140,33 @@ describe("API routes", () => {
     const inv = await (await routes.inventory.GET(json("/api/operator/inventory", {}, "tok"))).json();
     expect(inv.products[0]).toHaveProperty("costCents");
     expect(inv.products[0]).toHaveProperty("marginPct");
+  });
+
+  it("operator can edit price and stock: saved, audited, visible to customers, bad input rejected", async () => {
+    type Row = { id: string; priceCents: number; stock: number };
+    const list = async () => (await (await routes.inventory.GET(json("/api/operator/inventory", {}, "tok"))).json()).products as Row[];
+    const all = await list();
+    const target = all[all.length - 1];
+    const patch = (id: string, b: unknown, token?: string) =>
+      routes.inventoryItem.PATCH(json(`/api/operator/inventory/${id}`, { method: "PATCH", body: JSON.stringify(b) }, token), ctx(id));
+    const next = { priceCents: target.priceCents + 100, stock: target.stock + 1 };
+
+    expect((await patch(target.id, next)).status).toBe(401);
+    expect((await patch(target.id, { priceCents: 100, stock: 1 }, "tok")).status).toBe(400);
+    expect((await patch(target.id, { priceCents: 1000.5, stock: 1 }, "tok")).status).toBe(400);
+    expect((await patch(target.id, { priceCents: 1000, stock: 5000 }, "tok")).status).toBe(400);
+    expect((await patch("does-not-exist", next, "tok")).status).toBe(404);
+
+    const ok = await patch(target.id, next, "tok");
+    expect(ok.status).toBe(200);
+    const after = (await list()).find((p) => p.id === target.id)!;
+    expect(after).toMatchObject(next);
+
+    const pub = await (await routes.products.GET()).json();
+    expect(pub.products.find((p: Row) => p.id === target.id)).toMatchObject(next);
+
+    const audit = await (await routes.audit.GET(json("/api/operator/audit?limit=200", {}, "tok"))).json();
+    expect(audit.entries.some((e: { action: string }) => e.action === "product.updated")).toBe(true);
   });
 
   const body = JSON.stringify({ request: "I want to buy the Aria phone with a case and a charger." });
