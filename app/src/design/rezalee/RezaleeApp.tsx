@@ -86,22 +86,59 @@ export default function RezaleeApp() {
     const now = new Date().toISOString()
     setRuns(rs => rs.map((r, i) => i ? r : { ...r, events: [...r.events, { step: "Catalog updated", status: "ok", message: `${id}: price ${money(priceCents)}, stock ${stock}. Shared storefront updated.`, at: now }] }))
   }
-  if (catalogState !== "ready") return <div className="grid min-h-screen place-items-center bg-[#023530] px-5 text-[#f5f0e6]"><div className="max-w-md text-center"><Wordmark /><LottieSlot label="Catalog loading" className="mx-auto mt-5 w-56 border-white/30 text-white/70" /><p className="mt-4 text-sm">{catalogState === "loading" ? "Loading synthetic catalog…" : "The catalog could not be loaded."}</p>{catalogState === "error" && <button onClick={loadCatalog} className="mt-5 min-h-11 rounded-lg border border-white/40 px-4 text-sm">Retry catalog load</button>}<p className="mt-4 text-xs text-white/60">Synthetic demo catalog · No live inventory connection</p></div></div>
-  if (!merchant && aiMode) return <AIChat products={products} cartCount={cart.reduce((s,l)=>s+l.qty,0)} onAddToCart={add} onCompare={()=>{}} onView={()=>setAiMode(false)} onShop={()=>{ setInitialAiMessage(""); setAiMode(false) }} initialMessage={initialAiMessage} onInitialMessageHandled={() => setInitialAiMessage("")} />
-  return <div data-theme={darkTheme ? "dark" : "light"} className="min-h-screen overflow-x-hidden bg-[#f5f0e6] font-sans text-[#12332e] selection:bg-orange-200 [&_button]:cursor-pointer [&_button:disabled]:cursor-not-allowed [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-orange-500 [&_input:focus-visible]:outline-2 [&_input:focus-visible]:outline-orange-500 [&_select:focus-visible]:outline-2 [&_select:focus-visible]:outline-orange-500 [&_textarea:focus-visible]:outline-2 [&_textarea:focus-visible]:outline-orange-500">
-    {merchant ? <Workspace products={products} runs={runs} rules={rules} bundles={bundles} onEditProduct={editProduct} onEditProposal={updateRun} onSaveRules={r => { setRules(r); setRuns(rs => rs.map((run, i) => i ? run : { ...run, events: [...run.events, { step: "Policy updated", status: "ok", message: `Minimum margin ${r.minMarginPct}%, maximum discount ${r.maxDiscountPct}%`, at: new Date().toISOString() }] })) }} onSubmitRequest={submit} onApprove={(id, note) => decide(id, "approve", note)} onReject={(id, note) => decide(id, "reject", note)} onRetry={id => decide(id, "retry")} onExit={() => setMerchant(false)} /> :
-      <Storefront products={products} bundles={bundles} cartCount={cart.reduce((s, l) => s + l.qty, 0)} onAddToCart={add} onAddBundle={addBundle} onOpenCart={() => { setNotice(""); setCartOpen(true) }} onSignIn={() => setGate(true)} onOpenAI={message => { setInitialAiMessage(message?.trim() || ""); setAiMode(true) }} darkTheme={darkTheme} onToggleTheme={() => setDarkTheme(v=>!v)} />}
-    {gate && <Modal title="Commerce, from the other side." onClose={() => setGate(false)}><Wordmark /><p className="my-6 leading-7 text-slate-600">One catalog. One intelligence layer. Enter the REZLEE merchant workspace to review opportunities, edit products, and publish bundles back to this store.</p><p className="mb-6 rounded-xl bg-orange-50 p-4 text-sm text-orange-900">Demo access only—not authentication. All changes stay in memory and reset on reload.</p><Button onClick={() => { setGate(false); setMerchant(true); window.scrollTo({ top: 0 }) }}>Enter demo workspace →</Button></Modal>}
-    {cartOpen && <Modal title="Your shopping bag" onClose={() => setCartOpen(false)}>
-      <p className="mb-5 text-sm text-slate-600">Purchasing preparation only. No payment or order will be placed.</p>
-      {!cart.length && <div className="py-8 text-center"><LottieSlot label="Empty shopping bag" className="mx-auto max-w-xs" /><p className="mt-4">Your bag is empty. Start with a need, and find your fit.</p></div>}
-      {cart.map((l, idx) => {
-        const p = products.find(p => p.id === l.productId)
-        if (!p) return <div key={idx} className="border-b border-slate-200 py-4 text-sm text-red-800">A product in this bag is no longer in the catalog. Remove this line.</div>
-        return <div key={idx} className="flex items-center justify-between gap-3 border-b border-slate-200 py-4"><Photo src={p.imageUrl} alt={p.name} className="h-16 w-16 shrink-0 rounded-lg" /><div className="min-w-0 flex-1"><p className="text-sm font-medium">{p.name}</p><p className="mt-1 text-sm text-slate-600">{l.qty} × {money(l.unitPriceCents)}</p>{p.stock < cart.filter(i => i.productId === p.id).reduce((s, i) => s + i.qty, 0) && <p className="text-sm text-red-800">Stock changed. Remove and re-add this item.</p>}</div><button className="min-h-11 text-sm underline" onClick={() => setCart(c => c.filter((_, i) => i !== idx))}>Remove</button></div>
-      })}
-      <div className="my-6 flex justify-between text-xl"><span>Total</span><strong>{money(cartTotal)}</strong></div>
-      <Button disabled={!cart.length} onClick={() => setNotice("Demo only. No payment provider, real order, or reservation is connected.")}>Prepare demo checkout →</Button>{notice && <p role="status" className="mt-4 rounded-xl bg-orange-50 p-4 text-sm">{notice}</p>}
-    </Modal>}
-  </div>
+
+  if (catalogState !== "ready") return <LoadingPageWithTheme label={catalogState === "loading" ? "Loading synthetic catalog…" : "The catalog could not be loaded."} retry={catalogState === "error" ? loadCatalog : undefined} />
+
+  return (
+    <div data-theme={darkTheme ? "dark" : "light"} className="min-h-screen overflow-x-hidden bg-[var(--rz-bg)] font-sans text-[var(--rz-text)] selection:bg-[#e85706]/30 [&_button]:cursor-pointer [&_button:disabled]:cursor-not-allowed [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-[#e85706] [&_input:focus-visible]:outline-2 [&_input:focus-visible]:outline-[#e85706] [&_select:focus-visible]:outline-2 [&_select:focus-visible]:outline-[#e85706] [&_textarea:focus-visible]:outline-2 [&_textarea:focus-visible]:outline-[#e85706]">
+      {merchant ? (
+        <Workspace products={products} runs={runs} rules={rules} bundles={bundles} onEditProduct={editProduct} onEditProposal={updateRun} onSaveRules={r => { setRules(r); setRuns(rs => rs.map((run, i) => i ? run : { ...run, events: [...run.events, { step: "Policy updated", status: "ok", message: `Minimum margin ${r.minMarginPct}%, maximum discount ${r.maxDiscountPct}%`, at: new Date().toISOString() }] })) }} onSubmitRequest={submit} onApprove={(id, note) => decide(id, "approve", note)} onReject={(id, note) => decide(id, "reject", note)} onRetry={id => decide(id, "retry")} onExit={() => setMerchant(false)} />
+      ) : (
+        <Storefront products={products} bundles={bundles} cartCount={cart.reduce((s, l) => s + l.qty, 0)} onAddToCart={add} onAddBundle={addBundle} onOpenCart={() => { setNotice(""); setCartOpen(true) }} onSignIn={() => setGate(true)} onOpenAI={message => { setInitialAiMessage(message?.trim() || ""); setAiMode(true) }} darkTheme={darkTheme} onToggleTheme={() => setDarkTheme(v => !v)} />
+      )}
+      {gate && <Modal title="Commerce, from the other side." onClose={() => setGate(false)}>
+        <Wordmark />
+        <p className="my-6 leading-7 text-[var(--rz-muted)]">One catalog. One intelligence layer. Enter the REZLEE merchant workspace to review opportunities, edit products, and publish bundles back to this store.</p>
+        <p className="mb-6 rounded-xl bg-orange-50 p-4 text-sm text-orange-900">Demo access only—not authentication. All changes stay in memory and reset on reload.</p>
+        <Button onClick={() => { setGate(false); setMerchant(true); window.scrollTo({ top: 0 }) }}>Enter demo workspace →</Button>
+      </Modal>}
+      {cartOpen && <Modal title="Your shopping bag" onClose={() => setCartOpen(false)}>
+        <p className="mb-5 text-sm text-[var(--rz-muted)]">Purchasing preparation only. No payment or order will be placed.</p>
+        {!cart.length && <div className="py-8 text-center"><LottieSlot label="Empty shopping bag" className="mx-auto max-w-xs" /><p className="mt-4">Your bag is empty. Start with a need, and find your fit.</p></div>}
+        {cart.map((l, idx) => {
+          const p = products.find(p => p.id === l.productId)
+          if (!p) return <div key={idx} className="border-b border-[var(--rz-border)] py-4 text-sm text-red-800">A product in this bag is no longer in the catalog. Remove this line.</div>
+          return (
+            <div key={idx} className="flex items-center justify-between gap-3 border-b border-[var(--rz-border)] py-4">
+              <Photo src={p.imageUrl} alt={p.name} className="h-16 w-16 shrink-0 rounded-lg" />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium">{p.name}</p>
+                <p className="mt-1 text-sm text-[var(--rz-muted)]">{l.qty} × {money(l.unitPriceCents)}</p>
+                {p.stock < cart.filter(i => i.productId === p.id).reduce((s, i) => s + i.qty, 0) && <p className="text-sm text-red-800">Stock changed. Remove and re-add this item.</p>}
+              </div>
+              <button className="min-h-11 text-sm underline" onClick={() => setCart(c => c.filter((_, i) => i !== idx))}>Remove</button>
+            </div>
+          )
+        })}
+        <div className="my-6 flex justify-between text-xl"><span>Total</span><strong>{money(cartTotal)}</strong></div>
+        <Button disabled={!cart.length} onClick={() => setNotice("Demo only. No payment provider, real order, or reservation is connected.")}>Prepare demo checkout →</Button>
+        {notice && <p role="status" className="mt-4 rounded-xl bg-orange-50 p-4 text-sm">{notice}</p>}
+      </Modal>}
+      {aiMode && !merchant && <AIChat products={products} cartCount={cart.reduce((s, l) => s + l.qty, 0)} onAddToCart={add} onCompare={() => {}} onView={() => setAiMode(false)} onShop={() => { setInitialAiMessage(""); setAiMode(false) }} initialMessage={initialAiMessage} onInitialMessageHandled={() => setInitialAiMessage("")} />}
+    </div>
+  )
+}
+
+function LoadingPageWithTheme({ label, retry }: { label: string; retry?: () => void }) {
+  return (
+    <div className="grid min-h-screen place-items-center bg-[var(--rz-bg)] px-5 text-[var(--rz-text)]">
+      <div className="max-w-md text-center">
+        <Wordmark />
+        <LottieSlot label={label} className="mx-auto mt-6 w-64 border-white/30 text-white/70" />
+        <p className="mt-4 text-sm">{label}</p>
+        {retry && <button onClick={retry} className="mt-5 min-h-11 rounded-lg border border-white/40 px-4 text-sm">Retry catalog load</button>}
+        <p className="mt-4 text-xs text-[var(--rz-muted)]">Synthetic demo catalog · No live inventory connection</p>
+      </div>
+    </div>
+  )
 }
