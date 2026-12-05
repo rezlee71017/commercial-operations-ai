@@ -9,21 +9,80 @@ export function CompareView({ products, onClose, onAddToCart }: {
   onAddToCart: (id: string) => void
 }) {
   const [differences, setDifferences] = useState(false)
-  const keys = Array.from(new Set(products.flatMap(p => Object.keys(p.specs))))
+  const [pinnedId, setPinnedId] = useState<string | null>(null)
+  const validProducts = products.filter(product => Boolean(product.id && product.kind))
+  const orderedProducts = [...validProducts].sort((a, b) => a.id === pinnedId ? -1 : b.id === pinnedId ? 1 : 0)
+  const keys = Array.from(new Set(orderedProducts.flatMap(product => Object.keys(product.specs))))
   const [summary, setSummary] = useState<Awaited<ReturnType<typeof getComparisonSummary>>>(null)
-  useEffect(() => { let active = true; getComparisonSummary(products).then(result => { if (active) setSummary(result) }); return () => { active = false } }, [products])
+  useEffect(() => {
+    let active = true
+    setSummary(null)
+    getComparisonSummary(products).then(result => { if (active) setSummary(result) })
+    return () => { active = false }
+  }, [products])
+
+  const comparableBest = (key: string): string | null => {
+    const normalized = key.toLowerCase()
+    const lowerIsBetter = /weight|thickness|latency|delay|response time/.test(normalized)
+    const higherIsBetter = /battery life|capacity|speed|resolution|coverage|power|output|refresh rate/.test(normalized)
+    if (!lowerIsBetter && !higherIsBetter) return null
+    const parsed = orderedProducts.map(product => {
+      const raw = product.specs[key]
+      if (!raw) return null
+      const match = raw.replace(/,/g, "").match(/^\s*(\d+(?:\.\d+)?)\s*([a-zA-Z%]+)?\s*$/)
+      return match ? { id: product.id, value: Number(match[1]), unit: (match[2] ?? "").toLowerCase() } : null
+    })
+    if (parsed.length < 2 || parsed.some(item => item === null)) return null
+    const units = new Set(parsed.map(item => item!.unit))
+    if (units.size !== 1) return null
+    const best = parsed.reduce((current, item) => {
+      if (!item) return current
+      if (!current) return item
+      return lowerIsBetter ? (item.value < current.value ? item : current) : (item.value > current.value ? item : current)
+    }, null as { id: string; value: number; unit: string } | null)
+    return best?.id ?? null
+  }
+
   const cheapest = summary?.lowestPriceCents ?? null
-  if (products.length < 2) return <Modal title="Comparison unavailable" onClose={onClose}><p className="text-sm text-slate-600">Select at least two products of the same type to compare them.</p></Modal>
-  return <Modal title={`Compare ${products[0].kind.toLowerCase()}`} onClose={onClose}>
-    <p className="mb-5 text-sm text-slate-600">Same-type comparison · Declared demo specifications, not independently verified testing.</p>
-    <button aria-pressed={differences} onClick={() => setDifferences(!differences)} className="mb-5 min-h-11 rounded-lg border border-slate-300 px-4 text-sm">{differences ? "Show all specifications" : "Show only differences"}</button>
-    <div className="overflow-x-auto"><table className="w-full min-w-[600px] text-left text-sm"><thead><tr><th className="w-36 p-3 text-slate-600">Your shortlist</th>{products.map(p => <th key={p.id} className="min-w-44 p-3 align-top"><Photo src={p.imageUrl} alt={p.name} className="mb-3 aspect-[1.3] w-full rounded-xl" /><span className="block text-xs font-normal text-slate-600">{p.brand}</span><span className="mt-1 block text-base">{p.name}</span><span className="my-2 block">{money(p.priceCents)}</span><span className="block text-xs font-normal text-orange-800">{cheapest !== null && p.priceCents === cheapest ? "Lowest price" : cheapest !== null ? `${money(summary?.priceDeltaCentsByProductId[p.id] ?? 0)} more` : "Price unavailable"}</span></th>)}</tr></thead><tbody>
-      {keys.filter(k => !differences || new Set(products.map(p => p.specs[k])).size > 1).map(k => <tr key={k} className={new Set(products.map(p => p.specs[k])).size > 1 ? "border-t border-orange-100 bg-orange-50" : "border-t border-slate-200"}><th className="p-3 font-medium">{k}</th>{products.map(p => <td key={p.id} className="p-3">{p.specs[k] ?? "Not recorded"}</td>)}</tr>)}
-      <tr className="border-t border-slate-200"><th className="p-3 font-medium">Advantages</th>{products.map(p => <td key={p.id} className="p-3 align-top">{p.strengths.join(" · ")}</td>)}</tr>
-      <tr className="border-t border-slate-200"><th className="p-3 font-medium">Trade-off</th>{products.map(p => <td key={p.id} className="p-3 align-top">{p.limitation}</td>)}</tr>
-      <tr className="border-t border-slate-200"><th className="p-3 font-medium">Availability</th>{products.map(p => <td key={p.id} className="p-3">{p.stock} in stock<Button disabled={!p.stock} onClick={() => onAddToCart(p.id)} className="mt-3">Add to bag</Button></td>)}</tr>
-    </tbody></table></div>
-    <div className="mt-6 rounded-xl border border-orange-200 bg-orange-50 p-5"><h3 className="font-semibold">The REZLEE take</h3><p className="mt-2 text-sm leading-6">For lowest listed price, choose {products.find(p => p.id === summary?.lowestProductId)?.name}. {products[0]?.kind === "Headphones" ? "For focus, look for ANC; passive isolation is not active cancellation. Longer battery life may come with more weight. Microphone quality has not been independently tested." : "Compare the highlighted requirements against your devices. An unrecorded specification is unknown, not an implied match."}</p></div>
+  const sameKind = orderedProducts.length > 0 && orderedProducts.every(product => product.kind === orderedProducts[0].kind)
+  if (orderedProducts.length < 2 || orderedProducts.length > 4 || !sameKind) {
+    return <Modal title="Comparison unavailable" onClose={onClose}>
+      <div className="py-8 text-center"><p className="text-sm text-slate-600">Select two to four products of the same type. Removed or unavailable products are excluded automatically.</p><Button className="mt-5" onClick={onClose}>Return to products</Button></div>
+    </Modal>
+  }
+
+  const comparableRows = keys.filter(key => !differences || new Set(orderedProducts.map(product => product.specs[key] ?? "Not recorded")).size > 1)
+  return <Modal title={`Compare ${orderedProducts[0].kind.toLowerCase()}`} onClose={onClose}>
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <p className="text-sm text-slate-600">Same-type comparison · Declared demo specifications, not independently verified testing.</p>
+      <button aria-pressed={differences} onClick={() => setDifferences(value => !value)} className="min-h-11 rounded-lg border border-slate-300 px-4 text-sm">{differences ? "Show all specifications" : "Show only differences"}</button>
+    </div>
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[640px] text-left text-sm">
+        <thead><tr>
+          <th className="w-36 p-3 text-slate-600">Your shortlist</th>
+          {orderedProducts.map(product => <th key={product.id} className="min-w-44 p-3 align-top">
+            <Photo src={product.imageUrl} alt={product.name} className="mb-3 aspect-[1.3] w-full rounded-xl" />
+            <span className="block text-xs font-normal text-slate-600">{product.brand}</span>
+            <span className="mt-1 block text-base">{product.name}</span>
+            <span className="my-2 block">{money(product.priceCents)}</span>
+            <span className="block text-xs font-normal text-orange-800">{cheapest !== null && product.priceCents === cheapest ? "Lowest price" : cheapest !== null ? `${money(summary?.priceDeltaCentsByProductId[product.id] ?? 0)} more` : "Price unavailable"}</span>
+            <button type="button" onClick={() => setPinnedId(current => current === product.id ? null : product.id)} aria-pressed={pinnedId === product.id} className="mt-3 min-h-9 rounded-lg border border-slate-300 px-3 text-xs">{pinnedId === product.id ? "✓ Pinned first" : "Pin product"}</button>
+          </th>)}
+        </tr></thead>
+        <tbody>
+          <tr className="border-t border-slate-200 bg-emerald-50/70"><th className="p-3 font-medium">Price</th>{orderedProducts.map(product => <td key={product.id} className={`p-3 ${cheapest !== null && product.priceCents === cheapest ? "font-semibold text-emerald-800" : ""}`}>{money(product.priceCents)}{cheapest !== null && product.priceCents === cheapest && <span className="mt-1 block text-xs">Best listed price</span>}</td>)}</tr>
+          {comparableRows.map(key => {
+            const bestId = comparableBest(key)
+            return <tr key={key} className="border-t border-slate-200"><th className="p-3 font-medium">{key}</th>{orderedProducts.map(product => <td key={product.id} className={`p-3 ${bestId === product.id ? "bg-emerald-50/70 font-semibold text-emerald-800" : ""}`}>{product.specs[key] ?? "Not recorded"}{bestId === product.id && <span className="mt-1 block text-xs">Best recorded value</span>}</td>)}</tr>
+          })}
+          <tr className="border-t border-slate-200"><th className="p-3 font-medium">Advantages</th>{orderedProducts.map(product => <td key={product.id} className="p-3 align-top">{product.strengths.join(" · ")}</td>)}</tr>
+          <tr className="border-t border-slate-200"><th className="p-3 font-medium">Trade-off</th>{orderedProducts.map(product => <td key={product.id} className="p-3 align-top">{product.limitation}</td>)}</tr>
+          <tr className="border-t border-slate-200"><th className="p-3 font-medium">Availability</th>{orderedProducts.map(product => <td key={product.id} className="p-3">{product.stock > 0 ? `${product.stock} in stock (demo)` : "Out of stock"}<Button disabled={!product.stock} onClick={() => onAddToCart(product.id)} className="mt-3">Add to bag</Button></td>)}</tr>
+        </tbody>
+      </table>
+    </div>
+    <div className="mt-6 rounded-xl border border-orange-200 bg-orange-50 p-5"><h3 className="font-semibold">The REZLEE take</h3><p className="mt-2 text-sm leading-6">{cheapest !== null ? `The lowest listed price is ${money(cheapest)} (${orderedProducts.find(product => product.id === summary?.lowestProductId)?.name}). ` : "Price comparison is unavailable. "}{orderedProducts[0]?.kind === "Headphones" ? "For focus, look for ANC; passive isolation is not active cancellation. Longer battery life may come with more weight. Microphone quality has not been independently tested." : "Only numeric specifications with matching units and a known comparison direction are highlighted. Unrecorded values remain unknown."}</p></div>
   </Modal>
 }
 export function ProductDetail({ product: p, products, onClose, onAddToCart, onOpen }: {

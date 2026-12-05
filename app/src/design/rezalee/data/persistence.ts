@@ -1,0 +1,166 @@
+/**
+ * Small, versioned browser persistence helpers for REZLEE UI preferences.
+ * Safe during SSR: every browser API is guarded and failures are non-fatal.
+ * Do not persist credentials, tokens, private customer data, or operator secrets.
+ */
+
+const STORAGE_PREFIX = "rezlee.ui.v1.";
+
+export type PersistedKey =
+  | "theme"
+  | "cart"
+  | "compare"
+  | "storefront"
+  | "workspace"
+  | "assistant";
+
+type Envelope<T> = {
+  version: 1;
+  savedAt: string;
+  value: T;
+};
+
+function storage(): Storage | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+export function readPersistedState<T>(
+  key: PersistedKey,
+  fallback: T,
+  validate?: (value: unknown) => value is T,
+): T {
+  const target = storage();
+  if (!target) return fallback;
+
+  try {
+    const raw = target.getItem(`${STORAGE_PREFIX}${key}`);
+    if (!raw) return fallback;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return fallback;
+    const envelope = parsed as Partial<Envelope<unknown>>;
+    if (envelope.version !== 1 || !("value" in envelope)) return fallback;
+    if (validate && !validate(envelope.value)) return fallback;
+    return envelope.value as T;
+  } catch {
+    return fallback;
+  }
+}
+
+export function writePersistedState<T>(key: PersistedKey, value: T): boolean {
+  const target = storage();
+  if (!target) return false;
+
+  try {
+    const envelope: Envelope<T> = {
+      version: 1,
+      savedAt: new Date().toISOString(),
+      value,
+    };
+    target.setItem(`${STORAGE_PREFIX}${key}`, JSON.stringify(envelope));
+    return true;
+  } catch {
+    // Quota, privacy mode, or browser storage policy: keep the UI usable in memory.
+    return false;
+  }
+}
+
+export function clearPersistedState(key: PersistedKey): void {
+  const target = storage();
+  if (!target) return;
+  try {
+    target.removeItem(`${STORAGE_PREFIX}${key}`);
+  } catch {
+    // Clearing local preferences is best-effort only.
+  }
+}
+
+export function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
+
+export function isTheme(value: unknown): value is "light" | "dark" {
+  return value === "light" || value === "dark";
+}
+
+
+export type StorefrontState = {
+  view: "Discover" | "Explore" | "Build a bundle";
+  category: string;
+  query: string;
+  brand: string;
+  maxPrice: number;
+  stockOnly: boolean;
+};
+
+export type AssistantMessage = {
+  id: string;
+  role: "assistant" | "user";
+  text?: string;
+  productIds?: string[];
+  reasons?: Record<string, string>;
+  noMatch?: boolean;
+  comparisonIds?: string[];
+  answers?: string[];
+  projectTitle?: string;
+  budgetCents?: number;
+  errorBlock?: boolean;
+};
+
+export type AssistantConversation = {
+  id: string;
+  title: string;
+  updatedAt: number;
+  messages: AssistantMessage[];
+};
+
+export type AssistantState = {
+  activeId: string;
+  conversations: AssistantConversation[];
+  projectIds: string[];
+};
+
+export function isStorefrontState(value: unknown): value is StorefrontState {
+  if (!value || typeof value !== "object") return false;
+  const state = value as Partial<StorefrontState>;
+  return (state.view === "Discover" || state.view === "Explore" || state.view === "Build a bundle") &&
+    typeof state.category === "string" && state.category.length <= 100 &&
+    typeof state.query === "string" && state.query.length <= 300 &&
+    typeof state.brand === "string" && state.brand.length <= 100 &&
+    typeof state.maxPrice === "number" && Number.isInteger(state.maxPrice) && state.maxPrice >= 15 && state.maxPrice <= 250 &&
+    typeof state.stockOnly === "boolean";
+}
+
+function isAssistantMessage(value: unknown): value is AssistantMessage {
+  if (!value || typeof value !== "object") return false;
+  const message = value as Partial<AssistantMessage>;
+  return typeof message.id === "string" &&
+    (message.role === "assistant" || message.role === "user") &&
+    (message.text === undefined || typeof message.text === "string") &&
+    (message.productIds === undefined || isStringArray(message.productIds)) &&
+    (message.comparisonIds === undefined || isStringArray(message.comparisonIds)) &&
+    (message.answers === undefined || isStringArray(message.answers)) &&
+    (message.reasons === undefined || (typeof message.reasons === "object" && message.reasons !== null && !Array.isArray(message.reasons) && Object.values(message.reasons).every(item => typeof item === "string"))) &&
+    (message.noMatch === undefined || typeof message.noMatch === "boolean") &&
+    (message.projectTitle === undefined || typeof message.projectTitle === "string") &&
+    (message.budgetCents === undefined || (typeof message.budgetCents === "number" && Number.isFinite(message.budgetCents))) &&
+    (message.errorBlock === undefined || typeof message.errorBlock === "boolean");
+}
+
+export function isAssistantState(value: unknown): value is AssistantState {
+  if (!value || typeof value !== "object") return false;
+  const state = value as Partial<AssistantState>;
+  return typeof state.activeId === "string" && isStringArray(state.projectIds) &&
+    Array.isArray(state.conversations) && state.conversations.every((item) => {
+      if (!item || typeof item !== "object") return false;
+      const conversation = item as Partial<AssistantConversation>;
+      return typeof conversation.id === "string" && typeof conversation.title === "string" &&
+        Number.isFinite(conversation.updatedAt) && Array.isArray(conversation.messages) &&
+        conversation.messages.every(isAssistantMessage);
+    }) && state.conversations.length > 0 && state.conversations.length <= 30 &&
+    state.conversations.some((item) => item.id === state.activeId);
+}

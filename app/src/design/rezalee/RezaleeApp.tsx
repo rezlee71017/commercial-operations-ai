@@ -1,6 +1,8 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { usePersistedState } from "./hooks/usePersistedState"
+import { isTheme, isStringArray } from "./data/persistence"
 import Storefront from "./components/store/Storefront"
 import Workspace from "./components/owner/Workspace"
 import { Modal, Button, Photo, Wordmark, LottieSlot } from "./components/shared/UI"
@@ -9,17 +11,48 @@ import { initialRuns, defaultRules, bundle, creatorBundle, checkProposal, money 
 import { getProducts, getBundleQuote, getCartTotal, getCatalogSource, saveProduct, fetchRules, saveRulesRemote } from "./data/api"
 import type { CartLine, MerchantProduct, Proposal, Rules, Run } from "./types"
 
+function isCartLines(value: unknown): value is CartLine[] {
+  return Array.isArray(value) && value.every(line =>
+    typeof line === "object" && line !== null &&
+    typeof (line as CartLine).productId === "string" && (line as CartLine).productId.length > 0 &&
+    Number.isInteger((line as CartLine).qty) && (line as CartLine).qty > 0 &&
+    Number.isInteger((line as CartLine).unitPriceCents) && (line as CartLine).unitPriceCents >= 0)
+}
+
 export default function RezaleeApp() {
   const [merchant, setMerchant] = useState(false)
   const [aiMode, setAiMode] = useState(false)
   const [initialAiMessage, setInitialAiMessage] = useState("")
-  const [darkTheme, setDarkTheme] = useState(false)
+  const [theme, setTheme] = usePersistedState<"light" | "dark">("theme", "light", isTheme)
+  const darkTheme = theme === "dark"
+  const setDarkTheme = (update: (dark: boolean) => boolean) => setTheme(update(theme === "dark") ? "dark" : "light")
   const [gate, setGate] = useState(false)
   const [cartOpen, setCartOpen] = useState(false)
-  const [cart, setCart] = useState<CartLine[]>([])
+  const [cart, setCart] = usePersistedState<CartLine[]>("cart", [], isCartLines)
+  const [compareIds, setCompareIds] = usePersistedState<string[]>("compare", [], isStringArray)
   const [cartTotal, setCartTotal] = useState(0)
   useEffect(() => { let active = true; getCartTotal(cart).then(total => { if (active) setCartTotal(total) }); return () => { active = false } }, [cart])
   const [products, setProducts] = useState<MerchantProduct[]>([])
+  useEffect(() => {
+    if (!products.length) return
+    const productsById = new Map(products.map(product => [product.id, product]))
+    setCompareIds(current => {
+      const valid = current.filter(id => productsById.has(id))
+      const firstKind = valid.length ? productsById.get(valid[0])?.kind : undefined
+      return valid.filter(id => productsById.get(id)?.kind === firstKind).slice(0, 4)
+    })
+    setCart(current => current.filter(line => productsById.has(line.productId)))
+  }, [products, setCompareIds, setCart])
+  const toggleCompare = (id: string) => {
+    const product = products.find(item => item.id === id)
+    if (!product) return
+    setCompareIds(current => {
+      if (current.includes(id)) return current.filter(item => item !== id)
+      if (current.length >= 4) return current
+      if (current.length && products.find(item => item.id === current[0])?.kind !== product.kind) return current
+      return [...current, id]
+    })
+  }
   const [catalogState, setCatalogState] = useState<"loading" | "ready" | "error">("loading"); const [catalogSource, setCatalogSource] = useState<"api" | "demo">("demo")
   const loadCatalog = () => {
     setCatalogState("loading")
@@ -50,6 +83,7 @@ export default function RezaleeApp() {
       return next
     })
     setCartOpen(true)
+    return enough
   }
   const submit = (request: string, failure: boolean) => {
     const proposal = /creator|photo|video|mic/i.test(request) ? creatorBundle : bundle
@@ -90,7 +124,7 @@ export default function RezaleeApp() {
     let message = `${id}: price ${money(priceCents)}, stock ${stock}. Shared storefront updated (in memory only).`
     if (getCatalogSource() === "api") {
       const saved = await saveProduct(id, priceCents, stock)
-      if (!saved.ok) return saved.error
+      if (saved.ok === false) return saved.error
       message = `${id}: price ${money(priceCents)}, stock ${stock}. Saved to the database.`
     }
     setProducts(ps => ps.map(p => p.id === id ? { ...p, priceCents, stock } : p))
@@ -99,10 +133,10 @@ export default function RezaleeApp() {
     return null
   }
   if (catalogState !== "ready") return <div className="grid min-h-screen place-items-center bg-[#023530] px-5 text-[#f5f0e6]"><div className="max-w-md text-center"><Wordmark /><LottieSlot label="Catalog loading" className="mx-auto mt-5 w-56 border-white/30 text-white/70" /><p className="mt-4 text-sm">{catalogState === "loading" ? "Loading synthetic catalog…" : "The catalog could not be loaded."}</p>{catalogState === "error" && <button onClick={loadCatalog} className="mt-5 min-h-11 rounded-lg border border-white/40 px-4 text-sm">Retry catalog load</button>}<p className="mt-4 text-xs text-white/60">Synthetic demo catalog · No live inventory connection</p></div></div>
-  if (!merchant && aiMode) return <AIChat products={products} cartCount={cart.reduce((s,l)=>s+l.qty,0)} onAddToCart={add} onCompare={()=>{}} onView={()=>setAiMode(false)} onShop={()=>{ setInitialAiMessage(""); setAiMode(false) }} initialMessage={initialAiMessage} onInitialMessageHandled={() => setInitialAiMessage("")} />
-  return <div data-theme={darkTheme ? "dark" : "light"} className="min-h-screen overflow-x-hidden bg-[#f5f0e6] font-sans text-[#12332e] selection:bg-orange-200 [&_button]:cursor-pointer [&_button:disabled]:cursor-not-allowed [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-orange-500 [&_input:focus-visible]:outline-2 [&_input:focus-visible]:outline-orange-500 [&_select:focus-visible]:outline-2 [&_select:focus-visible]:outline-orange-500 [&_textarea:focus-visible]:outline-2 [&_textarea:focus-visible]:outline-orange-500">
-    {merchant ? <Workspace products={products} runs={runs} rules={rules} bundles={bundles} onEditProduct={editProduct} persisted={catalogSource === "api"} onEditProposal={updateRun} onSaveRules={r => { void saveRulesRemote(r); setRules(r); setRuns(rs => rs.map((run, i) => i ? run : { ...run, events: [...run.events, { step: "Policy updated", status: "ok", message: `Minimum margin ${r.minMarginPct}%, maximum discount ${r.maxDiscountPct}%`, at: new Date().toISOString() }] })) }} onSubmitRequest={submit} onApprove={(id, note) => decide(id, "approve", note)} onReject={(id, note) => decide(id, "reject", note)} onRetry={id => decide(id, "retry")} onExit={() => setMerchant(false)} /> :
-      <Storefront products={products} bundles={bundles} cartCount={cart.reduce((s, l) => s + l.qty, 0)} onAddToCart={add} onAddBundle={addBundle} onOpenCart={() => { setNotice(""); setCartOpen(true) }} onSignIn={() => setGate(true)} onOpenAI={message => { setInitialAiMessage(message?.trim() || ""); setAiMode(true) }} darkTheme={darkTheme} onToggleTheme={() => setDarkTheme(v=>!v)} />}
+  if (!merchant && aiMode) return <div data-theme={darkTheme ? "dark" : "light"}><AIChat products={products} cartCount={cart.reduce((s,l)=>s+l.qty,0)} onAddToCart={add} onCompare={toggleCompare} onOpenCompare={() => { setAiMode(false); window.setTimeout(() => window.dispatchEvent(new CustomEvent("rezalee:open-compare")), 50) }} selectedCompareIds={compareIds} onToggleTheme={() => setDarkTheme(v => !v)} darkTheme={darkTheme} onView={id => { setAiMode(false); window.setTimeout(() => window.dispatchEvent(new CustomEvent("rezalee:open-product", { detail: id })), 50) }} onShop={() => { setInitialAiMessage(""); setAiMode(false) }} initialMessage={initialAiMessage} onInitialMessageHandled={() => setInitialAiMessage("")} /></div>
+  return <div data-theme={darkTheme ? "dark" : "light"} className="min-h-screen overflow-x-hidden bg-[var(--rz-bg)] font-sans text-[var(--rz-text)] selection:bg-orange-200 [&_button]:cursor-pointer [&_button:disabled]:cursor-not-allowed [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-orange-500 [&_input:focus-visible]:outline-2 [&_input:focus-visible]:outline-orange-500 [&_select:focus-visible]:outline-2 [&_select:focus-visible]:outline-orange-500 [&_textarea:focus-visible]:outline-2 [&_textarea:focus-visible]:outline-orange-500">
+    {merchant ? <Workspace darkTheme={darkTheme} onToggleTheme={() => setDarkTheme(v => !v)} products={products} runs={runs} rules={rules} bundles={bundles} onEditProduct={editProduct} persisted={catalogSource === "api"} onEditProposal={updateRun} onSaveRules={async r => { if (getCatalogSource() === "api") { const saved = await saveRulesRemote(r); if (!saved) return false; } setRules(r); const at = new Date().toISOString(); setRuns(rs => rs.length ? rs.map((run, i) => i ? run : { ...run, events: [...run.events, { step: "Policy updated", status: "ok", message: `Minimum margin ${r.minMarginPct}%, maximum discount ${r.maxDiscountPct}%`, at }] }) : rs); return true; }} onSubmitRequest={submit} onApprove={(id, note) => decide(id, "approve", note)} onReject={(id, note) => decide(id, "reject", note)} onRetry={id => decide(id, "retry")} onExit={() => setMerchant(false)} /> :
+      <Storefront products={products} bundles={bundles} rules={rules} cartCount={cart.reduce((s, l) => s + l.qty, 0)} onAddToCart={add} onAddBundle={addBundle} onOpenCart={() => { setNotice(""); setCartOpen(true) }} onSignIn={() => setGate(true)} onOpenAI={message => { setInitialAiMessage(message?.trim() || ""); setAiMode(true) }} darkTheme={darkTheme} onToggleTheme={() => setDarkTheme(v=>!v)} selectedCompareIds={compareIds} onToggleCompare={toggleCompare} />}
     {process.env.NODE_ENV !== "production" && <div className="pointer-events-none fixed bottom-2 left-2 z-50 rounded-full bg-black/70 px-3 py-1 text-[11px] text-white">Catalog: {catalogSource === "api" ? "database (/api/products)" : "local demo fallback"}</div>}{gate && <Modal title="Commerce, from the other side." onClose={() => setGate(false)}><Wordmark /><p className="my-6 leading-7 text-slate-600">One catalog. One intelligence layer. Enter the REZLEE merchant workspace to review opportunities, edit products, and publish bundles back to this store.</p><p className="mb-6 rounded-xl bg-orange-50 p-4 text-sm text-orange-900">Demo access only, not authentication. Price, stock and rule edits are saved to the database when it is connected; everything else stays in memory.</p><Button onClick={() => { setGate(false); setMerchant(true); window.scrollTo({ top: 0 }) }}>Enter demo workspace →</Button></Modal>}
     {cartOpen && <Modal title="Your shopping bag" onClose={() => setCartOpen(false)}>
       <p className="mb-5 text-sm text-slate-600">Purchasing preparation only. No payment or order will be placed.</p>

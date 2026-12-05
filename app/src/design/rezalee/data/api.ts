@@ -1,5 +1,6 @@
 import { products, categories, heroImage, money, compatibility, initialRuns, defaultRules, bundle, creatorBundle, checkProposal, orders } from "./demo"
 import type { Compatibility, MerchantProduct, Proposal, PublicProduct } from "../types"
+import { productImage } from "./productImages"
 
 // All UI-facing catalog access is routed through this asynchronous boundary.
 export { categories, heroImage, money, compatibility, initialRuns, defaultRules, bundle, creatorBundle, checkProposal, orders }
@@ -39,7 +40,7 @@ export function mapApiProducts(payload: unknown, costById: Map<string, number>):
     const compat: Record<string, Compatibility> = {}
     for (const c of compatibleWith) compat[c] = "confirmed"
     out.push({
-      id, name, brand, category, kind, priceCents, costCents, stock, imageUrl,
+      id, name, brand, category, kind, priceCents, costCents, stock, imageUrl: productImage(id) ?? imageUrl,
       isSynthetic: raw.isSynthetic === true,
       specs: specs as Record<string, string>,
       strengths, limitation, compatibleWith,

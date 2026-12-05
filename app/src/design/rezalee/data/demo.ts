@@ -1,4 +1,5 @@
 import type { MerchantProduct, Proposal, Rules, Run, RunStatus, RuleCheck, PublicProduct, Compatibility } from "../types"
+import { productImage } from "./productImages"
 
 export const photo = (id: string, width = 900) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${width}&q=85`
 export const heroImage = photo("photo-1546435770-a3e426bf472b", 1200)
@@ -165,7 +166,7 @@ function toProduct(row: CatalogRow): MerchantProduct {
     priceCents: row.price,
     costCents: cost,
     stock: row.stock,
-    imageUrl: photo(row.image),
+    imageUrl: productImage(row.id) ?? photo(row.image),
     isSynthetic: true,
     specs: row.specs,
     strengths: row.strengths,

@@ -1,24 +1,28 @@
 import { useEffect, useState } from "react"
-import type { Proposal, PublicProduct } from "../../types"
+import type { MerchantProduct, Proposal, PublicProduct, Rules } from "../../types"
 import { heroImage, money, categories } from "../../data/api"
 import { Badge, Button, Photo, Wordmark } from "../shared/UI"
 import Icon from "../shared/Icon"
 import BundleSection from "../bundle/BundleSection"
 import { CompareView, ProductDetail } from "./ShoppingTools"
-import { loadJson, saveJson, KEYS } from "../../data/persist"
+import { usePersistedState } from "../../hooks/usePersistedState"
+import { isStorefrontState, type StorefrontState } from "../../data/persistence"
 import { trackEvent } from "../../data/events"
 
 type Props = {
-  products: PublicProduct[]
+  products: MerchantProduct[]
   bundles: Proposal[]
+  rules: Rules
   cartCount: number
   onAddToCart: (id: string) => void
-  onAddBundle: (proposal: Proposal) => void
+  onAddBundle: (proposal: Proposal) => Promise<boolean> | boolean
   onOpenCart: () => void
   onSignIn: () => void
   onOpenAI: (initialMessage?: string) => void
   darkTheme: boolean
   onToggleTheme: () => void
+  selectedCompareIds: string[]
+  onToggleCompare: (id: string) => void
 }
 const ADVISOR_PROMPTS = [
   "Find headphones for commuting",
@@ -41,7 +45,7 @@ export function ProductCard({ product: p, onAddToCart, onCompare, onOpen, select
       <button aria-label={`Add ${p.name} to bag`} disabled={!p.stock} onClick={() => { trackEvent({type:"add_to_cart",productId:p.id}); onAddToCart(p.id) }} className="absolute bottom-3 right-3 grid min-h-11 min-w-11 place-items-center rounded-full bg-white text-[#023530] shadow-sm focus-visible:ring-2 disabled:bg-slate-200"><Icon name="plus" /></button>
     </div>
     <div className="px-1 pt-3">
-      <p className="text-xs text-slate-600">{p.kind}</p>
+      <p className="text-xs text-slate-600">{p.category} · {p.kind}</p>
       <div className="flex items-start justify-between gap-2"><button onClick={() => onOpen(p)} className="min-h-11 text-left text-base font-semibold tracking-tight">{p.name}</button><strong className="pt-3 text-sm">{money(p.priceCents)}</strong></div>
       <p className="min-h-10 text-sm leading-5 text-slate-600">{Object.values(p.specs).slice(0, 2).join(" · ")}</p>
       {reason && <div className="my-3 rounded-lg bg-[#e8eee8] p-3 text-sm text-[#023530]"><span className="font-semibold">Why it fits</span><p className="mt-1">{p.strengths[0]}</p></div>}
@@ -49,44 +53,56 @@ export function ProductCard({ product: p, onAddToCart, onCompare, onOpen, select
     </div>
   </article>
 }
-export default function Storefront({ products, bundles, cartCount, onAddToCart, onAddBundle, onOpenCart, onSignIn, onOpenAI, darkTheme, onToggleTheme }: Props) {
-  const [view, setView] = useState("Discover")
-  const [category, setCategory] = useState("All")
-  const [query, setQuery] = useState("")
-  const [brand, setBrand] = useState("All")
-  const [maxPrice, setMaxPrice] = useState(250)
-  const [stockOnly, setStockOnly] = useState(false)
+export default function Storefront({ products, bundles, rules, cartCount, onAddToCart, onAddBundle, onOpenCart, onSignIn, onOpenAI, darkTheme, onToggleTheme, selectedCompareIds, onToggleCompare }: Props) {
+  const [filters, setFilters] = usePersistedState<StorefrontState>("storefront", {
+    view: "Discover", category: "All", query: "", brand: "All", maxPrice: 250, stockOnly: false,
+  }, isStorefrontState)
+  const { view, category, query, brand, maxPrice, stockOnly } = filters
+  const updateFilters = (patch: Partial<StorefrontState>) => setFilters(current => ({ ...current, ...patch }))
   const [detail, setDetail] = useState<PublicProduct | null>(null)
-  const [selected, setSelected] = useState<string[]>(() => loadJson<string[]>(KEYS.compareSelection, []))
-  useEffect(() => { saveJson(KEYS.compareSelection, selected) }, [selected])
+  useEffect(() => {
+    const openProduct = (event: Event) => {
+      const id = (event as CustomEvent<string>).detail
+      const product = products.find(item => item.id === id)
+      if (product) setDetail(product)
+    }
+    const openCompare = () => setCompareOpen(true)
+    window.addEventListener("rezalee:open-product", openProduct)
+    window.addEventListener("rezalee:open-compare", openCompare)
+    return () => {
+      window.removeEventListener("rezalee:open-product", openProduct)
+      window.removeEventListener("rezalee:open-compare", openCompare)
+    }
+  }, [products])
   const [compareOpen, setCompareOpen] = useState(false)
   const [request, setRequest] = useState("")
   const [selectionNote, setSelectionNote] = useState("")
+  const selected = selectedCompareIds
   const compare = (id: string) => {
     const p = products.find(p => p.id === id)
     if (!p) { setSelectionNote("This product is no longer available in the current catalog."); return }
-    if (selected.includes(id)) { setSelected(s => s.filter(i => i !== id)); return }
+    if (selected.includes(id)) { onToggleCompare(id); setSelectionNote(""); return }
     if (selected.length && products.find(p => p.id === selected[0])?.kind !== p.kind) { setSelectionNote("Compare products of the same type. Clear your selection to compare another type."); return }
     if (selected.length === 4) { setSelectionNote("You can compare up to four products at a time."); return }
-    setSelectionNote(""); setSelected(s => [...s, id])
+    setSelectionNote(""); onToggleCompare(id)
   }
   const filtered = products.filter(p => (category === "All" || p.category === category) && (brand === "All" || p.brand === brand) && `${p.name} ${p.brand} ${p.kind} ${p.category}`.toLowerCase().includes(query.toLowerCase()) && p.priceCents <= maxPrice * 100 && (!stockOnly || p.stock > 0))
   const card = (p: PublicProduct, reason = false) => <ProductCard key={p.id} product={p} selected={selected.includes(p.id)} onAddToCart={onAddToCart} onCompare={compare} onOpen={setDetail} reason={reason} />
-  const navigate = (v: string) => { setView(v); window.scrollTo({ top: 0, behavior: "instant" }) }
-  const browse = (c: string) => { setCategory(c); setView("Explore"); window.scrollTo({ top: 0 }) }
+  const navigate = (v: StorefrontState["view"]) => { updateFilters({ view: v }); window.scrollTo({ top: 0, behavior: "instant" }) }
+  const browse = (c: string) => { updateFilters({ category: c, view: "Explore" }); window.scrollTo({ top: 0 }) }
   return <>
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#d8e0da] bg-[#e8eee8] px-5 py-2 text-xs text-[#31534b] md:px-12"><span>One connected platform. Smarter decisions on both sides.</span><button onClick={onSignIn} className="min-h-6 font-medium">Meet REZLEE for business ↗</button></div>
     <header className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-4 px-5 py-5 md:px-12">
       <button onClick={() => navigate("Discover")} aria-label="REZLEE home" className="min-h-11"><Wordmark /></button>
-      <nav aria-label="Store" className="order-3 flex w-full gap-6 overflow-x-auto md:order-none md:w-auto">{["Discover", "Explore", "Build a bundle"].map(v => <button key={v} onClick={() => navigate(v)} className={`min-h-11 shrink-0 text-sm ${view === v ? "font-semibold text-orange-800" : "text-slate-600"}`}>{v === "Discover" && <span className="mr-1">✧</span>}{v}</button>)}</nav>
-      <div className="flex items-center gap-3"><button aria-label="Merchant workspace" onClick={onSignIn} className="hidden min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-4 text-sm lg:flex"><Icon name="grid" size={16} />Workspace ↗</button><button onClick={onOpenCart} aria-label={`Shopping bag, ${cartCount} items`} className="flex min-h-11 items-center gap-2 rounded-lg px-2"><Icon name="bag" /><span className="text-sm">{cartCount}</span></button></div>
+      <nav aria-label="Store" className="order-3 flex w-full gap-6 overflow-x-auto md:order-none md:w-auto">{(["Discover", "Explore", "Build a bundle"] as const).map(v => <button key={v} onClick={() => navigate(v)} className={`min-h-11 shrink-0 text-sm ${view === v ? "font-semibold text-orange-800" : "text-slate-600"}`}>{v === "Discover" && <span className="mr-1">✧</span>}{v}</button>)}</nav>
+      <div className="flex items-center gap-3"><button type="button" onClick={onToggleTheme} aria-pressed={darkTheme} aria-label={darkTheme ? "Switch to light mode" : "Switch to dark mode"} className="flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm">{darkTheme ? "☀ Light" : "☾ Dark"}</button><button aria-label="Merchant workspace" onClick={onSignIn} className="hidden min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-4 text-sm lg:flex"><Icon name="grid" size={16} />Workspace ↗</button><button onClick={onOpenCart} aria-label={`Shopping bag, ${cartCount} items`} className="flex min-h-11 items-center gap-2 rounded-lg px-2"><Icon name="bag" /><span className="text-sm">{cartCount}</span></button></div>
     </header>
     <div className="border-y border-[#d8e0da] bg-white"><div className="mx-auto flex max-w-[1500px] items-center gap-7 overflow-x-auto px-5 md:px-12">{categories.map((c, i) => <button key={c} onClick={() => browse(c)} className="min-h-12 shrink-0 text-xs text-slate-600">{["◉", "↯", "⌘", "⌂", "↗", "◎", "▣"][i]} <span className="ml-1">{c}</span></button>)}</div></div>
     {view === "Discover" && <>
       <main className="mx-auto max-w-[1440px] px-5 pt-8 md:px-12 md:pt-10">
         <section className="grid gap-5 lg:grid-cols-[1.18fr_1fr]">
           <div className="relative overflow-hidden rounded-[24px] border border-[#d8e0da] bg-[#e8eee8] p-6 md:p-10">
-            <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-[.13em] text-[#31534b]"><span className="h-2 w-2 rounded-full bg-[#6c54d4]" />Your needs. Connected to the right tech.</div>
+            <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-[.13em] text-[#31534b]"><span className="h-2 w-2 rounded-full bg-[#145448]" />Your needs. Connected to the right tech.</div>
             <h1 className="mb-5 mt-7 font-display text-[45px] font-medium leading-[1.07] tracking-[-.06em] md:text-[66px]">Less searching.<br />More <span className="text-[#e85706]">knowing.</span></h1>
             <p className="max-w-md text-base leading-7 text-[#52665f]">Meet your next upgrade with clarity. Discover, compare, and connect the tech that actually fits your life.</p>
             <form onSubmit={e => { e.preventDefault(); onOpenAI(request.trim()); setRequest("") }} className="mt-8 rounded-2xl border border-[#b9cbc0] bg-white p-3 shadow-xl shadow-[#31534b]/10">
@@ -118,23 +134,23 @@ export default function Storefront({ products, bundles, cartCount, onAddToCart, 
         </section>
         <section className="pb-12"><div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><p className="mb-2 text-xs uppercase tracking-[.17em] text-[#31534b]">A more informed shortlist</p><h2 className="font-display text-3xl font-medium tracking-tight">Designed for your next decision.</h2></div><button onClick={() => browse(categories[0])} className="min-h-11 text-sm">See audio collection ↗</button></div><div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">{products.slice(0, 4).map(p => card(p))}</div></section>
       </main>
-      <BundleSection products={products} proposal={bundles[0]} onAddToCart={onAddBundle} />
+      <BundleSection products={products} proposal={bundles[0]} rules={rules} onAddToCart={onAddBundle} />
     </>}
     {view === "Explore" && <main className="mx-auto max-w-[1440px] px-5 py-10 md:px-12">
       <p className="text-xs uppercase tracking-widest text-orange-800">The connected catalog</p><h1 className="mb-3 mt-3 font-display text-4xl tracking-tight">{category === "All" ? "Good decisions start here." : category}</h1><p className="mb-8 text-sm text-slate-600">Fictional brands and specifications. Product photography is representative, not an exact SKU image.</p>
       <div className="mb-7 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-3 lg:grid-cols-5">
-        <input aria-label="Search products" placeholder="Search products or brands" value={query} onChange={e => setQuery(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-slate-200 px-3 text-sm" />
-        <select aria-label="Category" value={category} onChange={e => setCategory(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm">{["All", ...categories].map(c => <option key={c}>{c}</option>)}</select>
-        <select aria-label="Brand" value={brand} onChange={e => setBrand(e.target.value)} className="min-h-11 rounded-lg border border-slate-200 bg-white px-3 text-sm">{["All", ...Array.from(new Set(products.map(p => p.brand)))].map(c => <option key={c} value={c}>{c === "All" ? "All brands" : c}</option>)}</select>
-        <label className="text-xs text-slate-600">Up to {money(maxPrice * 100)}<input aria-label="Maximum price" type="range" min="15" max="250" value={maxPrice} onChange={e => setMaxPrice(+e.target.value)} className="mt-2 block w-full accent-orange-600" /></label>
-        <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={stockOnly} onChange={e => setStockOnly(e.target.checked)} />In stock only</label>
+        <input aria-label="Search products" placeholder="Search products or brands" value={query} onChange={e => updateFilters({ query: e.target.value })} className="min-h-11 min-w-0 rounded-lg border border-slate-200 px-3 text-sm" />
+        <select aria-label="Category" value={category} onChange={e => updateFilters({ category: e.target.value })} className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm">{["All", ...categories].map(c => <option key={c}>{c}</option>)}</select>
+        <select aria-label="Brand" value={brand} onChange={e => updateFilters({ brand: e.target.value })} className="min-h-11 rounded-lg border border-slate-200 bg-white px-3 text-sm">{["All", ...Array.from(new Set(products.map(p => p.brand)))].map(c => <option key={c} value={c}>{c === "All" ? "All brands" : c}</option>)}</select>
+        <label className="text-xs text-slate-600">Up to {money(maxPrice * 100)}<input aria-label="Maximum price" type="range" min="15" max="250" value={maxPrice} onChange={e => updateFilters({ maxPrice: +e.target.value })} className="mt-2 block w-full accent-orange-600" /></label>
+        <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={stockOnly} onChange={e => updateFilters({ stockOnly: e.target.checked })} />In stock only</label>
       </div>
-      <div className="mb-5 flex justify-between text-sm text-slate-600"><span>{filtered.length} products · Same-type comparison enabled</span><button onClick={() => { setQuery(""); setCategory("All"); setBrand("All"); setMaxPrice(250); setStockOnly(false) }} className="min-h-11 underline">Reset</button></div>
+      <div className="mb-5 flex justify-between text-sm text-slate-600"><span>{filtered.length} products · Same-type comparison enabled</span><button onClick={() => updateFilters({ query: "", category: "All", brand: "All", maxPrice: 250, stockOnly: false })} className="min-h-11 underline">Reset</button></div>
       {filtered.length ? <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">{filtered.map(p => card(p))}</div> : <div className="rounded-2xl border border-dashed border-slate-300 p-12 text-center"><h2 className="text-2xl">No products fit these filters.</h2><p className="mt-3 text-slate-600">Reset your filters to explore the full demo catalog.</p></div>}
     </main>}
-    {view === "Build a bundle" && <main className="py-10">{bundles.map(p => <BundleSection key={p.id} products={products} proposal={p} onAddToCart={onAddBundle} />)}</main>}
+    {view === "Build a bundle" && <main className="py-10">{bundles.map(p => <BundleSection key={p.id} products={products} proposal={p} rules={rules} onAddToCart={onAddBundle} />)}</main>}
     <footer className="mt-10 border-t border-slate-200 bg-white px-5 py-9 md:px-12"><div className="mx-auto flex max-w-[1344px] flex-wrap items-center justify-between gap-6"><div><Wordmark /><p className="mt-3 text-sm text-slate-600">Smarter Commerce.</p></div><Badge /><button onClick={onSignIn} className="min-h-11 text-sm underline">Open merchant workspace ↗</button></div><p className="mx-auto mt-7 max-w-[1344px] text-xs leading-5 text-slate-600">REZLEE prototype · Fictional brands, specs, prices, and inventory. Representative editorial imagery. No verified ratings, live AI, payments, or backend connection. Changes reset on reload.</p></footer>
-    {(selected.length > 0 || selectionNote) && <div role="status" className="fixed bottom-4 left-1/2 z-30 w-[calc(100%-24px)] max-w-xl -translate-x-1/2 rounded-2xl border border-white/20 bg-[#222135] p-3 text-white shadow-2xl">{selectionNote && <p className="px-2 pb-2 text-sm">{selectionNote}</p>}<div className="flex flex-wrap items-center justify-between gap-2"><span className="px-2 text-sm">{selected.length}/4 selected · {products.find(p => p.id === selected[0])?.kind || "None"}</span><button className="min-h-11 px-2 text-sm underline" onClick={() => { setSelected([]); setSelectionNote("") }}>Clear</button><Button disabled={selected.length < 2} onClick={() => setCompareOpen(true)}>Compare →</Button></div></div>}
+    {(selected.length > 0 || selectionNote) && <div role="status" className="fixed bottom-4 left-1/2 z-30 w-[calc(100%-24px)] max-w-xl -translate-x-1/2 rounded-2xl border border-white/20 bg-[#222135] p-3 text-white shadow-2xl">{selectionNote && <p className="px-2 pb-2 text-sm">{selectionNote}</p>}<div className="flex flex-wrap items-center justify-between gap-2"><span className="px-2 text-sm">{selected.length}/4 selected · {products.find(p => p.id === selected[0])?.kind || "None"}</span><button className="min-h-11 px-2 text-sm underline" onClick={() => { selected.forEach(onToggleCompare); setSelectionNote("") }}>Clear</button><Button disabled={selected.length < 2} onClick={() => setCompareOpen(true)}>Compare →</Button></div></div>}
     {compareOpen && <CompareView products={products.filter(p => selected.includes(p.id))} onClose={() => setCompareOpen(false)} onAddToCart={id => { setCompareOpen(false); onAddToCart(id) }} />}
     {detail && <ProductDetail product={detail} products={products} onClose={() => setDetail(null)} onAddToCart={id => { setDetail(null); onAddToCart(id) }} onOpen={setDetail} />}
   </>
