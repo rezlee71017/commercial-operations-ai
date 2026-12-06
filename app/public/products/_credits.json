@@ -1,0 +1,61 @@
+{
+ "photos": {
+  "a1": {
+   "provider": "pixabay",
+   "photo_id": 3683983,
+   "photographer": "HOerwin56",
+   "url": "https://pixabay.com/photos/headphones-music-audio-3683983/",
+   "alt": "headphones, music, audio, wireless headphones, bluetooth headphones, listen, sound, headphones, headphones, headphones, headphones, headphones, music, music, music",
+   "query": "over-ear headphones"
+  },
+  "a2": {
+   "provider": "pixabay",
+   "photo_id": 1868612,
+   "photographer": "Pexels",
+   "url": "https://pixabay.com/photos/headphones-listening-music-sound-1868612/",
+   "alt": "headphones, listening, music, sound, audio, hearing, earphones, stereo, audio equipment, minimalist, minimalistic, headphones, headphones, headphones, headphones, headphones, listening, music, music, music, music, audio, minimalist",
+   "query": "over-ear headphones"
+  },
+  "a3": {
+   "provider": "pixabay",
+   "photo_id": 4811689,
+   "photographer": "Simedblack",
+   "url": "https://pixabay.com/photos/rose-white-rose-flower-white-4811689/",
+   "alt": "rose, white rose, flower white, daisies, blossom, blooming, deco, plants, petals, decoration, music, musical, classic, nature, monotonous, headphones, earphone, sound, technology, yellow, lighting, light, headphones with white rose, green technology, green music, green light, rose flower, green rose, green headphones, green lights",
+   "query": "over-ear headphones"
+  },
+  "a4": {
+   "provider": "pixabay",
+   "photo_id": 5365166,
+   "photographer": "lilo401",
+   "url": "https://pixabay.com/photos/bluetooth-headset-noise-reduction-5365166/",
+   "alt": "bluetooth headset, noise reduction, really wireless, bluetooth headset, bluetooth headset, bluetooth headset, bluetooth headset, bluetooth headset",
+   "query": "wireless earbuds case"
+  },
+  "a5": {
+   "provider": "pixabay",
+   "photo_id": 10178112,
+   "photographer": "AppleServiceCenterRaipur",
+   "url": "https://pixabay.com/photos/wireless-keyboard-mouse-earphones-10178112/",
+   "alt": "wireless, keyboard, mouse, earphones, table, minimalist, technology, workspace, white, modern, device, electronics, accessories, office, digital, arrangement, cursor, emptiness, desktop",
+   "query": "wireless earbuds case"
+  },
+  "t7": {
+   "provider": "pixabay",
+   "photo_id": 2143114,
+   "photographer": "Barni1",
+   "url": "https://pixabay.com/photos/old-scale-luggage-scale-historical-2143114/",
+   "alt": "old scale, luggage scale, historical, antique, old",
+   "query": "luggage scale"
+  },
+  "c7": {
+   "provider": "pixabay",
+   "photo_id": 72141,
+   "photographer": "PublicDomainPictures",
+   "url": "https://pixabay.com/photos/micro-sd-card-compact-data-digital-72141/",
+   "alt": "micro sd card, compact, data, digital, disk, electronic, equipment, flash memory, media, isolated, mini, portable, secure, small, storage, technology, tiny",
+   "query": "sd memory card"
+  }
+ },
+ "banned": []
+}

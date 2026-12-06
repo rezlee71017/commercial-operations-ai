@@ -4,7 +4,7 @@ import Icon from "./Icon"
 export function Button({ children, className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
   return <button {...props} className={`inline-flex min-h-11 items-center justify-center gap-3 rounded-xl bg-[var(--rz-orange)] px-5 py-3 text-sm font-semibold text-white transition hover:brightness-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-600 motion-reduce:transition-none ${className}`}>{children}</button>
 }
-export function Photo({ src, alt, className = "", illustrative = true }: { src: string; alt: string; className?: string; illustrative?: boolean }) {
+export function Photo({ src, alt, className = "", illustrative = false }: { src: string; alt: string; className?: string; illustrative?: boolean }) {
   const [failed, setFailed] = useState(false)
   const [seenSrc, setSeenSrc] = useState(src)
   if (seenSrc !== src) { setSeenSrc(src); setFailed(false) }
@@ -57,8 +57,8 @@ export function Badge() {
   return <span className="inline-flex rounded-full border border-current/25 px-3 py-1 text-xs">Demo data · Simulated intelligence</span>
 }
 export function Wordmark() {
-  return <span className="inline-flex items-center overflow-hidden rounded-xl bg-[#023530] p-1.5">
-    <img src="/brand/rezalee.svg" alt="ReZalee!" className="h-10 w-auto max-w-[190px] object-contain" />
+  return <span className="inline-flex items-center overflow-hidden rounded-xl bg-[#023530] px-3 py-1.5">
+    <img src="/brand/rezalee.png" alt="ReZalee!" className="h-12 w-auto max-w-[220px] object-contain" />
   </span>
 }
 
