@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 import type { PublicProduct } from "../../types"
 import { compatibility, money, getComparisonSummary } from "../../data/api"
 import { Button, Modal, Photo } from "../shared/UI"
+import { findComplementaryProducts } from "../../data/recommendations"
 
 export function CompareView({ products, onClose, onAddToCart }: {
   products: PublicProduct[]
@@ -86,11 +87,12 @@ export function CompareView({ products, onClose, onAddToCart }: {
     <div className="mt-6 rounded-xl border border-orange-200 bg-orange-50 p-5"><h3 className="font-semibold">The REZLEE take</h3><p className="mt-2 text-sm leading-6">{cheapest !== null ? `The lowest listed price is ${money(cheapest)} (${orderedProducts.find(product => product.id === summary?.lowestProductId)?.name}). ` : "Price comparison is unavailable. "}{orderedProducts[0]?.kind === "Headphones" ? "For focus, look for ANC; passive isolation is not active cancellation. Longer battery life may come with more weight. Microphone quality has not been independently tested." : "Only numeric specifications with matching units and a known comparison direction are highlighted. Unrecorded values remain unknown."}</p></div>
   </Modal>
 }
-export function ProductDetail({ product: p, products, onClose, onAddToCart, onOpen }: {
+export function ProductDetail({ product: p, products, onClose, onAddToCart, onAskAI, onOpen }: {
   product: PublicProduct
   products: PublicProduct[]
   onClose: () => void
   onAddToCart: (id: string) => void
+  onAskAI: () => void
   onOpen: (p: PublicProduct) => void
 }) {
   const [device, setDevice] = useState("")
@@ -99,8 +101,8 @@ export function ProductDetail({ product: p, products, onClose, onAddToCart, onOp
   const target = products.find(p => p.id === device)
   const matched = target ? compatibility(p, target) : false
   const alternatives = products.filter(i => i.id !== p.id && i.kind === p.kind && i.stock > 0)
-  const complements = products.filter(i => p.complementaryWith.includes(i.id) && i.stock > 0)
-  return <Modal title={p.name} onClose={onClose}><div className="grid gap-6 md:grid-cols-2"><figure className="m-0" tabIndex={0} role="group" aria-label={`Product image gallery for ${p.name}`}><Photo src={p.imageUrl} alt={`${p.name} by ${p.brand}, representative ${p.kind.toLowerCase()} photography (demo)`} className="aspect-square w-full rounded-2xl" /><figcaption className="sr-only">{p.name} · illustrative demo image</figcaption></figure><div><p className="text-xs tracking-wider text-orange-800">{p.brand} / {p.kind}</p><p className="my-4 text-3xl font-semibold">{money(p.priceCents)}</p><p className="text-sm text-emerald-800">{p.stock ? `${p.stock} available in this demo` : "Currently out of stock"}</p><ul className="my-5 space-y-2 text-sm">{p.strengths.map(s => <li key={s}>✓ {s}</li>)}</ul><p className="mb-5 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Know the trade-off: {p.limitation}</p><Button disabled={!p.stock} onClick={() => onAddToCart(p.id)}>Add to bag →</Button></div></div>
+  const complements = findComplementaryProducts(p, products)
+  return <Modal title={p.name} onClose={onClose}><div className="grid gap-6 md:grid-cols-2"><figure className="m-0" tabIndex={0} role="group" aria-label={`Product image gallery for ${p.name}`}><Photo src={p.imageUrl} alt={`${p.name} by ${p.brand}, representative ${p.kind.toLowerCase()} photography (demo)`} className="aspect-square w-full rounded-2xl" /><figcaption className="sr-only">{p.name} · illustrative demo image</figcaption></figure><div><p className="text-xs tracking-wider text-orange-800">{p.brand} / {p.kind}</p><p className="my-4 text-3xl font-semibold">{money(p.priceCents)}</p><p className="text-sm text-emerald-800">{p.stock ? `${p.stock} available in this demo` : "Currently out of stock"}</p><ul className="my-5 space-y-2 text-sm">{p.strengths.map(s => <li key={s}>✓ {s}</li>)}</ul><p className="mb-5 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Know the trade-off: {p.limitation}</p><div className="flex flex-wrap gap-2"><Button disabled={!p.stock} onClick={() => onAddToCart(p.id)}>Add to bag →</Button><Button className="border border-[#023530] bg-white text-[#023530]" onClick={onAskAI}>Ask AI about this product</Button></div></div></div>
     <p className="my-4 text-xs text-slate-600">Fictional demo model and specifications. Photograph is illustrative, not a verified product image.</p>
     <h3 className="mb-3 mt-7 text-xl">Specifications that matter</h3><table className="w-full text-sm"><tbody>{Object.entries(p.specs).map(([k, v]) => <tr key={k} className="border-b border-slate-200"><th className="py-3 pr-4 text-left font-medium">{k}</th><td className="py-3">{v}</td></tr>)}</tbody></table>
     <section className="my-6 rounded-xl border border-orange-200 bg-orange-50 p-5"><h3 className="text-xl">Will they work together?</h3><select aria-label="Product to check compatibility" value={device} onChange={e => setDevice(e.target.value)} className="my-4 min-h-11 w-full rounded-lg border border-orange-200 bg-white px-3 text-sm"><option value="">Choose another product</option>{products.filter(i => i.id !== p.id).map(i => <option key={i.id} value={i.id}>{i.name}</option>)}</select>{target && <p role="status" className="text-sm">{matched ? "✓ Confirmed in demo compatibility data." : "Not confirmed. No explicit relationship is recorded; do not assume compatibility."} Always check your host requirements and connectors.</p>}</section>

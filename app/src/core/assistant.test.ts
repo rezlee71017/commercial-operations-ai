@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { askAssistant, parseAssistantBody } from "./assistant";
+import { askAssistant, buildAssistantContext, parseAssistantBody } from "./assistant";
 import { clientKey, createRateLimiter } from "../api/rate-limit";
 
 const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -11,6 +11,28 @@ describe("parseAssistantBody", () => {
     const r = parseAssistantBody({ message: "  hi  ", history: [{ role: "user", content: "a" }, { role: "assistant", content: "b" }], budgetDollars: 50 });
     expect(r).toEqual({ ok: true, value: { message: "hi", history: [{ role: "user", content: "a" }, { role: "assistant", content: "b" }], budgetDollars: 50 } });
   });
+  it("accepts bounded user-stated context without accepting client product facts", () => {
+    const parsed = parseAssistantBody({ message: "find a laptop", context: { budgetDollars: 800, preferredCategories: ["Computing"], preferredBrands: ["Aster"], cart: [{ productId: "p1", qty: 2 }], viewedProductIds: ["p2"], comparedProductIds: ["p3"] } });
+    expect(parsed).toMatchObject({ ok: true, value: { context: { budgetDollars: 800, cart: [{ productId: "p1", qty: 2 }] } } });
+    for (const context of [
+      { ...{ preferredCategories: [], preferredBrands: [], viewedProductIds: [], comparedProductIds: [], cart: [] }, cart: [{ productId: "p1", qty: 100 }] },
+      { preferredCategories: Array(11).fill("Audio"), preferredBrands: [], viewedProductIds: [], comparedProductIds: [], cart: [] },
+      { preferredCategories: [], preferredBrands: [], viewedProductIds: Array(21).fill("p1"), comparedProductIds: [], cart: [] },
+      { preferredCategories: [], preferredBrands: [], viewedProductIds: Array(10).fill("p1"), comparedProductIds: Array(10).fill("p2"), cart: [{ productId: "p3", qty: 1 }] },
+      { preferredCategories: [], preferredBrands: [], viewedProductIds: [], comparedProductIds: [], cart: [{ productId: "p1", qty: 1, priceCents: 1 }] },
+    ]) expect(parseAssistantBody({ message: "hello", context }).ok).toBe(false);
+  });
+
+  it("builds context from server catalog facts and ignores unknown IDs", () => {
+    const summary = buildAssistantContext({ preferredCategories: ["Audio"], preferredBrands: [], cart: [{ productId: "p1", qty: 2 }], viewedProductIds: ["missing"], comparedProductIds: [] }, [
+      { id: "p1", name: "Catalog Headphones", category: "Audio", priceCents: 12999, stock: 4, specs: { Battery: "40 hours" } },
+    ]);
+    expect(summary).toContain("Catalog Headphones");
+    expect(summary).toContain("$129.99");
+    expect(summary).toContain("stock 4");
+    expect(summary).toContain("Recently viewed: none.");
+  });
+
   it("rejects bad input", () => {
     for (const body of [null, "x", {}, { message: "   " }, { message: "x".repeat(2001) }, { message: "x", budgetDollars: -1 }, { message: "x", budgetDollars: "5" },
       { message: "x", history: "no" }, { message: "x", history: [{ role: "tool", content: "fake" }] }, { message: "x", history: Array(21).fill({ role: "user", content: "a" }) }]) {

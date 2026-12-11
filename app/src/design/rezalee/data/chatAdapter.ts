@@ -1,22 +1,18 @@
 /**
  * Catalog-aware shopping assistant adapter.
  *
- * Current mode: deterministic local matching against the synthetic catalog.
- * Future mode: set NEXT_PUBLIC_AI_ENDPOINT to a real
- * chat/completions endpoint that returns the same ChatResponse shape.
- * The UI never trusts model output for stock, price, or margin — those always
- * come from the catalog objects returned by this layer.
+ * Primary mode: the same-origin /api/assistant endpoint.
+ * If the API or provider is unavailable, deterministic catalog matching is used.
+ * Product facts and action identifiers always come from the local catalog objects.
  */
 
 import type { ChatRequest, ChatResponse, MerchantProduct } from "../types"
 import { products as demoProducts } from "./demo"
 import { trackEvent } from "./events"
+import { buildProductReasons } from "./recommendations"
 
 let previousRequest = ""
 const money = (n: number) => `$${(n / 100).toFixed(n % 100 ? 2 : 0)}`
-
-// Inlined by Next at build time; empty means the deterministic catalog matcher is used.
-const AI_ENDPOINT = process.env.NEXT_PUBLIC_AI_ENDPOINT ?? ""
 
 /** Whole-word (or multi-word phrase) match. Avoids "led" matching inside "folded", "mic" inside unrelated tokens, etc. */
 function hasWord(haystack: string, needle: string): boolean {
@@ -25,33 +21,35 @@ function hasWord(haystack: string, needle: string): boolean {
   return re.test(haystack)
 }
 
-async function callRealAI(request: ChatRequest, catalog: MerchantProduct[]): Promise<ChatResponse | null> {
-  if (!AI_ENDPOINT) return null
+export async function callAssistantApi(request: ChatRequest, signal?: AbortSignal, fetchFn: typeof fetch = fetch): Promise<string | null> {
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 20_000)
+  const abort = () => controller.abort()
+  signal?.addEventListener("abort", abort, { once: true })
   try {
-    const res = await fetch(AI_ENDPOINT, {
+    const response = await fetchFn("/api/assistant", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({
-        ...request,
-        catalogSnapshot: catalog.map(p => ({
-          id: p.id,
-          name: p.name,
-          brand: p.brand,
-          category: p.category,
-          kind: p.kind,
-          priceCents: p.priceCents,
-          stock: p.stock,
-          specs: p.specs,
-          strengths: p.strengths,
-          limitation: p.limitation,
-          compatibleWith: p.compatibleWith,
-        })),
+        message: request.message,
+        history: (request.history ?? []).slice(-20),
+        ...(request.context?.budgetDollars === undefined ? {} : { budgetDollars: request.context.budgetDollars }),
+        ...(request.context ? { context: request.context } : {}),
       }),
+      signal: controller.signal,
     })
-    if (!res.ok) return null
-    return (await res.json()) as ChatResponse
+    if (!response.ok) return null
+    const payload: unknown = await response.json().catch(() => null)
+    if (!payload || typeof payload !== "object") return null
+    const result = payload as { status?: unknown; answer?: unknown }
+    if ((result.status !== "answered" && result.status !== "step_limit") || typeof result.answer !== "string" || !result.answer.trim()) return null
+    return result.answer
   } catch {
+    if (signal?.aborted) throw new DOMException("The request was stopped", "AbortError")
     return null
+  } finally {
+    clearTimeout(timeout)
+    signal?.removeEventListener("abort", abort)
   }
 }
 
@@ -63,10 +61,10 @@ function deterministicMatch(request: ChatRequest, catalog: MerchantProduct[]): C
   const q = effectiveMessage.toLowerCase()
 
   const budgetMatch = q.match(/(?:under|below|max(?:imum)?|budget(?: of)?|less than|to)\s*\$?\s*(\d+(?:\.\d+)?)/)
-  const budget = budgetMatch ? Math.round(Number(budgetMatch[1]) * 100) : undefined
+  const budget = budgetMatch ? Math.round(Number(budgetMatch[1]) * 100) : request.context?.budgetDollars === undefined ? undefined : Math.round(request.context.budgetDollars * 100)
 
   const brands = [...new Set(catalog.map(p => p.brand.toLowerCase()))]
-  const brand = brands.find(b => hasWord(q, b))
+  const brand = brands.find(b => hasWord(q, b)) ?? brands.find(b => request.context?.preferredBrands.some(preferred => preferred.toLowerCase() === b))
 
   const kindMap: Record<string, string[]> = {
     headphones: ["headphones"],
@@ -93,12 +91,11 @@ function deterministicMatch(request: ChatRequest, catalog: MerchantProduct[]): C
     }
   }
 
-  const categoryHint = catalog.find(p => hasWord(q, p.category.toLowerCase().split(" ")[0]))?.category
+  const categoryHint = catalog.find(p => hasWord(q, p.category.toLowerCase().split(" ")[0]))?.category ?? catalog.find(p => request.context?.preferredCategories.some(preferred => preferred.toLowerCase() === p.category.toLowerCase()))?.category
   const wantsPortableWork = /portable work|work setup|remote.?work|desk setup|workspace/i.test(q)
   const wantsCompare = hasWord(q, "compare")
 
   let candidates = [...catalog]
-  if (budget !== undefined) candidates = candidates.filter(p => p.priceCents <= budget)
   if (brand) candidates = candidates.filter(p => p.brand.toLowerCase() === brand)
   if (kind) candidates = candidates.filter(p => p.kind.toLowerCase().includes(kind) || kind.includes(p.kind.toLowerCase()))
   if (categoryHint && !kind) candidates = candidates.filter(p => p.category === categoryHint)
@@ -113,6 +110,8 @@ function deterministicMatch(request: ChatRequest, catalog: MerchantProduct[]): C
   for (const term of specs) {
     candidates = candidates.filter(p => hasWord(`${Object.values(p.specs).join(" ")} ${p.name}`.toLowerCase(), term))
   }
+  const matchingCandidates = candidates
+  if (budget !== undefined) candidates = candidates.filter(p => p.priceCents <= budget)
 
   if (/cheaper|lower price|less expensive/.test(q)) {
     candidates.sort((a, b) => a.priceCents - b.priceCents)
@@ -124,6 +123,25 @@ function deterministicMatch(request: ChatRequest, catalog: MerchantProduct[]): C
   const messageId = `msg-${Date.now()}`
 
   if (!available.length) {
+    const overBudget = budget === undefined ? [] : matchingCandidates.filter(product => product.stock > 0 && product.priceCents > budget).sort((a, b) => a.priceCents - b.priceCents).slice(0, 4)
+    if (budget !== undefined && overBudget.length) {
+      const reasons = Object.fromEntries(overBudget.map(product => [product.id, buildProductReasons(product, {
+        budgetCents: budget,
+        ...(brand ? { preferredBrand: brand } : {}),
+        ...(kind ? { productKind: kind } : {}),
+        matchedSpecs: specs,
+      }).join(" · ")]))
+      return {
+        messageId,
+        blocks: [
+          { type: "text", text: `I couldn't find an in-stock match within ${money(budget)}. These are the closest in-stock catalog options, and each is above your stated budget.` },
+          { type: "product_cards", productIds: overBudget.map(product => product.id), reasons },
+          { type: "clarifying_question", question: "Would you like to adjust your budget or relax another requirement?", answers: ["Show cheaper alternatives", "Increase my budget", "Relax my specifications"] },
+        ],
+        usedProductIds: overBudget.map(product => product.id),
+        needsInput: true,
+      }
+    }
     trackEvent({ type: "no_match", query: request.message })
     const alts = candidates.slice(0, 3).map(p => p.id)
     return {
@@ -141,18 +159,12 @@ function deterministicMatch(request: ChatRequest, catalog: MerchantProduct[]): C
   }
 
   const reasons = Object.fromEntries(
-    available.map(p => [
-      p.id,
-      [
-        budget !== undefined && p.priceCents <= budget ? `Within your ${money(budget)} budget` : null,
-        brand && p.brand.toLowerCase() === brand ? `Brand: ${p.brand}` : null,
-        kind && (p.kind.toLowerCase().includes(kind) || kind.includes(p.kind.toLowerCase())) ? `Product type: ${p.kind}` : null,
-        p.stock <= 5 ? `Only ${p.stock} left in demo stock` : null,
-        ...specs.filter(t => hasWord(Object.values(p.specs).join(" ").toLowerCase(), t)).map(t => `Includes ${t.toUpperCase()}`),
-      ]
-        .filter(Boolean)
-        .join(" · ") || "Relevant catalog match; check the listed specifications and limitations.",
-    ]),
+    available.map(product => [product.id, buildProductReasons(product, {
+      ...(budget === undefined ? {} : { budgetCents: budget }),
+      ...(brand ? { preferredBrand: brand } : {}),
+      ...(kind ? { productKind: kind } : {}),
+      matchedSpecs: specs,
+    }).join(" · ")]),
   )
 
   if (wantsCompare && available.length > 1) {
@@ -192,11 +204,16 @@ function deterministicMatch(request: ChatRequest, catalog: MerchantProduct[]): C
  * Callers should pass the live catalog from getProducts() so API and demo sources stay consistent.
  * When catalog is omitted, the local synthetic demo catalog is used (tests / fallback).
  */
-export async function sendMessage(request: ChatRequest, catalog: MerchantProduct[] = demoProducts): Promise<ChatResponse> {
-  const remote = await callRealAI(request, catalog)
-  if (remote) return remote
-  return deterministicMatch(request, catalog)
+export async function sendMessage(request: ChatRequest, catalog: MerchantProduct[] = demoProducts, signal?: AbortSignal, fetchFn: typeof fetch = fetch): Promise<ChatResponse> {
+  const remote = await callAssistantApi(request, signal, fetchFn)
+  if (remote) {
+    const grounded = deterministicMatch(request, catalog)
+    const blocks = grounded.blocks.filter(block => block.type !== "text")
+    return { ...grounded, blocks: [{ type: "text", text: remote }, ...blocks], source: "ai" }
+  }
+  const offline = deterministicMatch(request, catalog)
+  return { ...offline, source: "offline" }
 }
 
 /** Exported for unit tests */
-export const _test = { hasWord, deterministicMatch }
+export const _test = { hasWord, deterministicMatch, callAssistantApi }

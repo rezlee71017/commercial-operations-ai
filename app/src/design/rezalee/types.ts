@@ -69,8 +69,16 @@ export type CartLine = {
   unitPriceCents: number
 }
 
-export type ChatRequest = { sessionId: string; message: string; context?: { productId?: string; cartIds?: string[] } }
-export type ChatResponse = { messageId: string; blocks: Block[]; usedProductIds: string[]; needsInput?: boolean }
+export type ChatContext = {
+  budgetDollars?: number;
+  preferredCategories: string[];
+  preferredBrands: string[];
+  cart: Array<{ productId: string; qty: number }>;
+  viewedProductIds: string[];
+  comparedProductIds: string[];
+};
+export type ChatRequest = { sessionId: string; message: string; context?: ChatContext; history?: Array<{ role: "user" | "assistant"; content: string }> }
+export type ChatResponse = { messageId: string; blocks: Block[]; usedProductIds: string[]; needsInput?: boolean; source?: "ai" | "offline" }
 export type Block =
   | { type: "text"; text: string }
   | { type: "product_cards"; productIds: string[]; reasons: Record<string, string> }

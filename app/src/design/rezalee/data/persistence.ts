@@ -109,6 +109,7 @@ export type AssistantMessage = {
   projectTitle?: string;
   budgetCents?: number;
   errorBlock?: boolean;
+  offline?: boolean;
 };
 
 export type AssistantConversation = {
@@ -118,10 +119,18 @@ export type AssistantConversation = {
   messages: AssistantMessage[];
 };
 
+export type AssistantContextState = {
+  budgetDollars?: number;
+  preferredCategories: string[];
+  preferredBrands: string[];
+  viewedProductIds: string[];
+};
+
 export type AssistantState = {
   activeId: string;
   conversations: AssistantConversation[];
   projectIds: string[];
+  context?: AssistantContextState;
 };
 
 export function isStorefrontState(value: unknown): value is StorefrontState {
@@ -148,13 +157,20 @@ function isAssistantMessage(value: unknown): value is AssistantMessage {
     (message.noMatch === undefined || typeof message.noMatch === "boolean") &&
     (message.projectTitle === undefined || typeof message.projectTitle === "string") &&
     (message.budgetCents === undefined || (typeof message.budgetCents === "number" && Number.isFinite(message.budgetCents))) &&
-    (message.errorBlock === undefined || typeof message.errorBlock === "boolean");
+    (message.errorBlock === undefined || typeof message.errorBlock === "boolean") &&
+    (message.offline === undefined || typeof message.offline === "boolean");
 }
 
 export function isAssistantState(value: unknown): value is AssistantState {
   if (!value || typeof value !== "object") return false;
   const state = value as Partial<AssistantState>;
-  return typeof state.activeId === "string" && isStringArray(state.projectIds) &&
+  const context = state.context;
+  const validContext = context === undefined || (typeof context === "object" && context !== null &&
+    (context.budgetDollars === undefined || (typeof context.budgetDollars === "number" && Number.isFinite(context.budgetDollars) && context.budgetDollars > 0 && context.budgetDollars <= 1_000_000)) &&
+    isStringArray(context.preferredCategories) && context.preferredCategories.length <= 10 && context.preferredCategories.every(item => item.length <= 100) &&
+    isStringArray(context.preferredBrands) && context.preferredBrands.length <= 10 && context.preferredBrands.every(item => item.length <= 100) &&
+    isStringArray(context.viewedProductIds) && context.viewedProductIds.length <= 20);
+  return validContext && typeof state.activeId === "string" && isStringArray(state.projectIds) &&
     Array.isArray(state.conversations) && state.conversations.every((item) => {
       if (!item || typeof item !== "object") return false;
       const conversation = item as Partial<AssistantConversation>;

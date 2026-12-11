@@ -23,6 +23,7 @@ export default function RezaleeApp() {
   const [merchant, setMerchant] = useState(false)
   const [aiMode, setAiMode] = useState(false)
   const [initialAiMessage, setInitialAiMessage] = useState("")
+  const [initialProductId, setInitialProductId] = useState("")
   const [theme, setTheme] = usePersistedState<"light" | "dark">("theme", "light", isTheme)
   const darkTheme = theme === "dark"
   const setDarkTheme = (update: (dark: boolean) => boolean) => setTheme(update(theme === "dark") ? "dark" : "light")
@@ -69,6 +70,20 @@ export default function RezaleeApp() {
   const [notice, setNotice] = useState("")
   const decisions = useRef(new Set<string>())
   const add = (id: string) => addBundle({ items: [{ productId: id, qty: 1 }], discountPct: 0, explanation: "" })
+  const setCartLineQuantity = (productId: string, unitPriceCents: number, quantity: number) => {
+    const product = products.find(item => item.id === productId)
+    if (!product) return
+    setCart(current => {
+      const otherQuantity = current.filter(line => line.productId === productId && line.unitPriceCents !== unitPriceCents).reduce((sum, line) => sum + line.qty, 0)
+      const maxForLine = Math.max(0, product.stock - otherQuantity)
+      const nextQuantity = Math.max(0, Math.min(maxForLine, Math.floor(quantity)))
+      const exists = current.some(line => line.productId === productId && line.unitPriceCents === unitPriceCents)
+      if (!exists) return current
+      if (nextQuantity === 0) return current.filter(line => !(line.productId === productId && line.unitPriceCents === unitPriceCents))
+      return current.map(line => line.productId === productId && line.unitPriceCents === unitPriceCents ? { ...line, qty: nextQuantity } : line)
+    })
+  }
+  const removeCartLine = (productId: string, unitPriceCents: number) => setCart(current => current.filter(line => !(line.productId === productId && line.unitPriceCents === unitPriceCents)))
   const addBundle = async (proposal: Proposal) => {
     const quote = await getBundleQuote(proposal, products)
     const enough = quote.missingProductIds.length === 0 && quote.items.every(line => line.product.stock >= line.qty + cart.filter(existing => existing.productId === line.product.id).reduce((sum, existing) => sum + existing.qty, 0))
@@ -133,10 +148,10 @@ export default function RezaleeApp() {
     return null
   }
   if (catalogState !== "ready") return <div className="grid min-h-screen place-items-center bg-[#023530] px-5 text-[#f5f0e6]"><div className="max-w-md text-center"><Wordmark /><LottieSlot label="Catalog loading" className="mx-auto mt-5 w-56 border-white/30 text-white/70" /><p className="mt-4 text-sm">{catalogState === "loading" ? "Loading synthetic catalog…" : "The catalog could not be loaded."}</p>{catalogState === "error" && <button onClick={loadCatalog} className="mt-5 min-h-11 rounded-lg border border-white/40 px-4 text-sm">Retry catalog load</button>}<p className="mt-4 text-xs text-white/60">Synthetic demo catalog · No live inventory connection</p></div></div>
-  if (!merchant && aiMode) return <div data-theme={darkTheme ? "dark" : "light"}><AIChat products={products} cartCount={cart.reduce((s,l)=>s+l.qty,0)} onAddToCart={add} onCompare={toggleCompare} onOpenCompare={() => { setAiMode(false); window.setTimeout(() => window.dispatchEvent(new CustomEvent("rezalee:open-compare")), 50) }} selectedCompareIds={compareIds} onToggleTheme={() => setDarkTheme(v => !v)} darkTheme={darkTheme} onView={id => { setAiMode(false); window.setTimeout(() => window.dispatchEvent(new CustomEvent("rezalee:open-product", { detail: id })), 50) }} onShop={() => { setInitialAiMessage(""); setAiMode(false) }} initialMessage={initialAiMessage} onInitialMessageHandled={() => setInitialAiMessage("")} /></div>
+  if (!merchant && aiMode) return <div data-theme={darkTheme ? "dark" : "light"}><AIChat products={products} cartLines={cart} onSetCartLineQuantity={setCartLineQuantity} onRemoveCartLine={removeCartLine} initialProductId={initialProductId} cartCount={cart.reduce((s,l)=>s+l.qty,0)} onAddToCart={add} onCompare={toggleCompare} onOpenCompare={() => { setAiMode(false); window.setTimeout(() => window.dispatchEvent(new CustomEvent("rezalee:open-compare")), 50) }} selectedCompareIds={compareIds} onToggleTheme={() => setDarkTheme(v => !v)} darkTheme={darkTheme} onView={id => { setAiMode(false); window.setTimeout(() => window.dispatchEvent(new CustomEvent("rezalee:open-product", { detail: id })), 50) }} onShop={() => { setInitialAiMessage(""); setInitialProductId(""); setAiMode(false) }} initialMessage={initialAiMessage} onInitialMessageHandled={() => { setInitialAiMessage(""); setInitialProductId("") }} /></div>
   return <div data-theme={darkTheme ? "dark" : "light"} className="min-h-screen overflow-x-hidden bg-[var(--rz-bg)] font-sans text-[var(--rz-text)] selection:bg-orange-200 [&_button]:cursor-pointer [&_button:disabled]:cursor-not-allowed [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-orange-500 [&_input:focus-visible]:outline-2 [&_input:focus-visible]:outline-orange-500 [&_select:focus-visible]:outline-2 [&_select:focus-visible]:outline-orange-500 [&_textarea:focus-visible]:outline-2 [&_textarea:focus-visible]:outline-orange-500">
     {merchant ? <Workspace darkTheme={darkTheme} onToggleTheme={() => setDarkTheme(v => !v)} products={products} runs={runs} rules={rules} bundles={bundles} onEditProduct={editProduct} persisted={catalogSource === "api"} onEditProposal={updateRun} onSaveRules={async r => { if (getCatalogSource() === "api") { const saved = await saveRulesRemote(r); if (!saved) return false; } setRules(r); const at = new Date().toISOString(); setRuns(rs => rs.length ? rs.map((run, i) => i ? run : { ...run, events: [...run.events, { step: "Policy updated", status: "ok", message: `Minimum margin ${r.minMarginPct}%, maximum discount ${r.maxDiscountPct}%`, at }] }) : rs); return true; }} onSubmitRequest={submit} onApprove={(id, note) => decide(id, "approve", note)} onReject={(id, note) => decide(id, "reject", note)} onRetry={id => decide(id, "retry")} onExit={() => setMerchant(false)} /> :
-      <Storefront products={products} bundles={bundles} rules={rules} cartCount={cart.reduce((s, l) => s + l.qty, 0)} onAddToCart={add} onAddBundle={addBundle} onOpenCart={() => { setNotice(""); setCartOpen(true) }} onSignIn={() => setGate(true)} onOpenAI={message => { setInitialAiMessage(message?.trim() || ""); setAiMode(true) }} darkTheme={darkTheme} onToggleTheme={() => setDarkTheme(v=>!v)} selectedCompareIds={compareIds} onToggleCompare={toggleCompare} />}
+      <Storefront products={products} bundles={bundles} rules={rules} cartCount={cart.reduce((s, l) => s + l.qty, 0)} onAddToCart={add} onAddBundle={addBundle} onOpenCart={() => { setNotice(""); setCartOpen(true) }} onSignIn={() => setGate(true)} onOpenAI={(message, productId) => { setInitialAiMessage(message?.trim() || ""); setInitialProductId(productId || ""); setAiMode(true) }} darkTheme={darkTheme} onToggleTheme={() => setDarkTheme(v=>!v)} selectedCompareIds={compareIds} onToggleCompare={toggleCompare} />}
     {process.env.NODE_ENV !== "production" && <div className="pointer-events-none fixed bottom-2 left-2 z-50 rounded-full bg-black/70 px-3 py-1 text-[11px] text-white">Catalog: {catalogSource === "api" ? "database (/api/products)" : "local demo fallback"}</div>}{gate && <Modal title="Commerce, from the other side." onClose={() => setGate(false)}><Wordmark /><p className="my-6 leading-7 text-slate-600">One catalog. One intelligence layer. Enter the REZLEE merchant workspace to review opportunities, edit products, and publish bundles back to this store.</p><p className="mb-6 rounded-xl bg-orange-50 p-4 text-sm text-orange-900">Demo access only, not authentication. Price, stock and rule edits are saved to the database when it is connected; everything else stays in memory.</p><Button onClick={() => { setGate(false); setMerchant(true); window.scrollTo({ top: 0 }) }}>Enter demo workspace →</Button></Modal>}
     {cartOpen && <Modal title="Your shopping bag" onClose={() => setCartOpen(false)}>
       <p className="mb-5 text-sm text-slate-600">Purchasing preparation only. No payment or order will be placed.</p>
