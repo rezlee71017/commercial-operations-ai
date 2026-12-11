@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode, type ButtonHTMLAttributes } from "react"
 import Icon from "./Icon"
 
-export function Button({ children, className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <button {...props} className={`inline-flex min-h-11 items-center justify-center gap-3 rounded-xl bg-[var(--rz-orange)] px-5 py-3 text-sm font-semibold text-white transition hover:brightness-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-600 motion-reduce:transition-none ${className}`}>{children}</button>
+export function Button({ children, className = "", block = false, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { block?: boolean }) {
+  return <button {...props} className={`inline-flex min-h-11 items-center justify-center gap-3 rounded-xl bg-[var(--rz-orange)] px-5 py-3 text-sm font-semibold text-white transition hover:brightness-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-600 motion-reduce:transition-none ${block ? "w-full" : ""} ${className}`}>{children}</button>
 }
 export function Photo({ src, alt, className = "", illustrative = false }: { src: string; alt: string; className?: string; illustrative?: boolean }) {
-  const [failed, setFailed] = useState(false)
-  const [seenSrc, setSeenSrc] = useState(src)
-  if (seenSrc !== src) { setSeenSrc(src); setFailed(false) }
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
+  const failed = failedSrc === src
   // Always reserve the aspect box (className usually includes aspect-*) so failed and success states share the same layout footprint — no CLS.
   if (failed) {
     return (
@@ -22,7 +21,7 @@ export function Photo({ src, alt, className = "", illustrative = false }: { src:
   const showIllustrativeLabel = illustrative && (className.includes("aspect-") || className.includes("w-full") || className.includes("h-full"))
   const wrapperClass = className.includes("absolute") ? `overflow-hidden ${className}` : `relative overflow-hidden ${className}`
   return <div className={wrapperClass}>
-    <img src={src} alt={alt} onError={() => setFailed(true)} decoding="async" className="h-full w-full object-cover" />
+    <img src={src} alt={alt} onError={() => setFailedSrc(src)} decoding="async" className="h-full w-full object-cover" />
     {showIllustrativeLabel && <span className="absolute bottom-2 right-2 rounded-full bg-[#073b33]/90 px-2 py-1 text-xs font-medium text-white shadow-sm">Illustrative image</span>}
   </div>
 }

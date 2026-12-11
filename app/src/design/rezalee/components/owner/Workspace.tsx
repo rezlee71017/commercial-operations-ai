@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react"
+import { useMemo, useState, type FormEvent } from "react"
 import { usePersistedState } from "../../hooks/usePersistedState"
 import AnalyticsPanel from "./AnalyticsPanel"
 import type { MerchantProduct, Proposal, Rules, Run } from "../../types"
@@ -73,6 +73,10 @@ export default function Workspace(props: Props) {
   const [request, setRequest] = useState("")
   const [failure, setFailure] = useState(false)
   const [draft, setDraft] = useState(rules)
+  // Re-sync the draft when the active rules change (e.g. remote rules load after mount).
+  // Adjusting state during render is React's recommended alternative to a reset effect.
+  const [syncedRules, setSyncedRules] = useState(rules)
+  if (syncedRules !== rules) { setSyncedRules(rules); setDraft(rules) }
   const [confirm, setConfirm] = useState(false)
   const [savingRules, setSavingRules] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -86,10 +90,6 @@ export default function Workspace(props: Props) {
   const [saving, setSaving] = useState(false)
   const [editError, setEditError] = useState<string | null>(null)
   const [whatIfDiscount, setWhatIfDiscount] = useState(0)
-
-  useEffect(() => {
-    setDraft(rules)
-  }, [rules])
 
   const pending = runs.filter(run => run.status === "awaiting_approval")
   const low = products.filter(product => product.stock > 0 && product.stock <= 5)

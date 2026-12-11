@@ -60,6 +60,7 @@ export default function Storefront({ products, bundles, rules, cartCount, onAddT
   const { view, category, query, brand, maxPrice, stockOnly } = filters
   const updateFilters = (patch: Partial<StorefrontState>) => setFilters(current => ({ ...current, ...patch }))
   const [detail, setDetail] = useState<PublicProduct | null>(null)
+  const [compareOpen, setCompareOpen] = useState(false)
   useEffect(() => {
     const openProduct = (event: Event) => {
       const id = (event as CustomEvent<string>).detail
@@ -74,7 +75,6 @@ export default function Storefront({ products, bundles, rules, cartCount, onAddT
       window.removeEventListener("rezalee:open-compare", openCompare)
     }
   }, [products])
-  const [compareOpen, setCompareOpen] = useState(false)
   const [request, setRequest] = useState("")
   const [selectionNote, setSelectionNote] = useState("")
   const selected = selectedCompareIds
@@ -134,7 +134,7 @@ export default function Storefront({ products, bundles, rules, cartCount, onAddT
         </section>
         <section className="pb-12"><div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><p className="mb-2 text-xs uppercase tracking-[.17em] text-[#31534b]">A more informed shortlist</p><h2 className="font-display text-3xl font-medium tracking-tight">Designed for your next decision.</h2></div><button onClick={() => browse(categories[0])} className="min-h-11 text-sm">See audio collection ↗</button></div><div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">{products.slice(0, 4).map(p => card(p))}</div></section>
       </main>
-      <BundleSection products={products} proposal={bundles[0]} rules={rules} onAddToCart={onAddBundle} />
+      <BundleSection key={bundles[0].id} products={products} proposal={bundles[0]} rules={rules} onAddToCart={onAddBundle} />
     </>}
     {view === "Explore" && <main className="mx-auto max-w-[1440px] px-5 py-10 md:px-12">
       <p className="text-xs uppercase tracking-widest text-orange-800">The connected catalog</p><h1 className="mb-3 mt-3 font-display text-4xl tracking-tight">{category === "All" ? "Good decisions start here." : category}</h1><p className="mb-8 text-sm text-slate-600">Fictional brands and specifications. Product photography is representative, not an exact SKU image.</p>

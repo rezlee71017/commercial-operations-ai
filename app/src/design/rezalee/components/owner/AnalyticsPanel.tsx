@@ -33,6 +33,7 @@ export default function AnalyticsPanel({ products, runs, synthetic = true }: { p
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [selectedStatus, setSelectedStatus] = useState<HealthStatus | null>(null);
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
+  const [capturedAt] = useState(() => Date.now());
   const inventory = buildInventoryAnalytics(products);
   const categoryOptions = inventory.categories.map(item => item.category);
   const visibleCategories = categoryFilter === "All"
@@ -41,12 +42,12 @@ export default function AnalyticsPanel({ products, runs, synthetic = true }: { p
   const filteredRuns = useMemo(() => {
     if (runRange === "all") return runs;
     const duration = runRange === "24h" ? 24 * 60 * 60 * 1000 : runRange === "7d" ? 7 * 24 * 60 * 60 * 1000 : 30 * 24 * 60 * 60 * 1000;
-    const cutoff = Date.now() - duration;
+    const cutoff = capturedAt - duration;
     return runs.filter(run => {
       const created = new Date(run.createdAt).getTime();
       return Number.isFinite(created) && created >= cutoff;
     });
-  }, [runs, runRange]);
+  }, [capturedAt, runs, runRange]);
   const runStatuses = buildRunStatusAnalytics(filteredRuns);
   const orderData = orders.map(order => {
     const product = products.find(item => item.id === order.productId);

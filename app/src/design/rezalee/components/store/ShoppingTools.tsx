@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import type { PublicProduct } from "../../types"
 import { compatibility, money, getComparisonSummary } from "../../data/api"
 import { Button, Modal, Photo } from "../shared/UI"
@@ -13,13 +13,14 @@ export function CompareView({ products, onClose, onAddToCart }: {
   const validProducts = products.filter(product => Boolean(product.id && product.kind))
   const orderedProducts = [...validProducts].sort((a, b) => a.id === pinnedId ? -1 : b.id === pinnedId ? 1 : 0)
   const keys = Array.from(new Set(orderedProducts.flatMap(product => Object.keys(product.specs))))
-  const [summary, setSummary] = useState<Awaited<ReturnType<typeof getComparisonSummary>>>(null)
+  const productsKey = useMemo(() => JSON.stringify(products.map(product => [product.id, product.priceCents])), [products])
+  const [summaryState, setSummaryState] = useState<{ key: string; value: Awaited<ReturnType<typeof getComparisonSummary>> } | null>(null)
   useEffect(() => {
     let active = true
-    setSummary(null)
-    getComparisonSummary(products).then(result => { if (active) setSummary(result) })
+    getComparisonSummary(products).then(result => { if (active) setSummaryState({ key: productsKey, value: result }) })
     return () => { active = false }
-  }, [products])
+  }, [products, productsKey])
+  const summary = summaryState?.key === productsKey ? summaryState.value : null
 
   const comparableBest = (key: string): string | null => {
     const normalized = key.toLowerCase()

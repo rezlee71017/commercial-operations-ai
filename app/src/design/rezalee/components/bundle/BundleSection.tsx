@@ -5,7 +5,7 @@ import { Button, Photo } from "../shared/UI"
 
 type Step = 1 | 2 | 3 | 4
 
-type QuoteState = { key: string; value: BundleQuote }
+type QuoteState = { key: string; status: "success"; value: BundleQuote } | { key: string; status: "error"; message: string }
 
 export default function BundleSection({ products, proposal, rules, onAddToCart }: {
   products: MerchantProduct[]
@@ -18,34 +18,25 @@ export default function BundleSection({ products, proposal, rules, onAddToCart }
   const [budget, setBudget] = useState("")
   const [draft, setDraft] = useState<Proposal>(proposal)
   const [addition, setAddition] = useState("")
-  const [quote, setQuote] = useState<QuoteState | null>(null)
-  const [quoteLoading, setQuoteLoading] = useState(false)
-  const [quoteError, setQuoteError] = useState("")
+  const [quoteState, setQuoteState] = useState<QuoteState | null>(null)
   const [inputError, setInputError] = useState("")
   const [approving, setApproving] = useState(false)
   const [approved, setApproved] = useState(false)
   const [approvalError, setApprovalError] = useState("")
 
-  useEffect(() => {
-    setDraft(proposal)
-    setStep(1)
-    setApproved(false)
-  }, [proposal])
-
   const draftKey = useMemo(() => JSON.stringify({ items: draft.items, discountPct: draft.discountPct }), [draft.items, draft.discountPct])
   useEffect(() => {
     let active = true
-    setQuote(null)
-    setQuoteError("")
-    setQuoteLoading(true)
     getBundleQuote(draft, products)
-      .then(value => { if (active) setQuote({ key: draftKey, value }) })
-      .catch(() => { if (active) setQuoteError("The bundle quote could not be refreshed. Retry before approving.") })
-      .finally(() => { if (active) setQuoteLoading(false) })
+      .then(value => { if (active) setQuoteState({ key: draftKey, status: "success", value }) })
+      .catch(() => { if (active) setQuoteState({ key: draftKey, status: "error", message: "The bundle quote could not be refreshed. Retry before approving." }) })
     return () => { active = false }
   }, [draft, draftKey, products])
 
-  const currentQuote = quote?.key === draftKey ? quote.value : null
+  const matchingQuoteState = quoteState?.key === draftKey ? quoteState : null
+  const currentQuote = matchingQuoteState?.status === "success" ? matchingQuoteState.value : null
+  const quoteLoading = matchingQuoteState === null
+  const quoteError = matchingQuoteState?.status === "error" ? matchingQuoteState.message : ""
   const checks = useMemo(() => checkProposal(draft, rules, products), [draft, rules, products])
   const budgetCents = budget.trim() && Number.isFinite(Number(budget)) && Number(budget) > 0 ? Math.round(Number(budget) * 100) : null
   const budgetExceeded = Boolean(currentQuote && budgetCents !== null && currentQuote.totalCents > budgetCents)

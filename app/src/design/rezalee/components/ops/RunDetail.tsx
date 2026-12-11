@@ -5,7 +5,7 @@ import { Button, Modal, Photo } from "../shared/UI"
 
 type ConfirmAction = "approve" | "reject" | null
 
-type QuoteState = { key: string; value: BundleQuote }
+type QuoteState = { key: string; status: "success"; value: BundleQuote } | { key: string; status: "error"; message: string }
 
 const statusLabels: Record<Run["status"], string> = {
   running: "Running",
@@ -31,31 +31,21 @@ export default function RunDetail({ run, products, checks, onApprove, onReject, 
   const [draft, setDraft] = useState(run.proposal)
   const [addition, setAddition] = useState("")
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null)
-  const [quote, setQuote] = useState<QuoteState | null>(null)
-  const [quoteLoading, setQuoteLoading] = useState(false)
-  const [quoteError, setQuoteError] = useState("")
-
-  useEffect(() => {
-    setDraft(run.proposal)
-    setNote("")
-    setAddition("")
-    setConfirmAction(null)
-  }, [run.id, run.proposal])
+  const [quoteState, setQuoteState] = useState<QuoteState | null>(null)
 
   const draftKey = useMemo(() => JSON.stringify({ items: draft.items, discountPct: draft.discountPct }), [draft.items, draft.discountPct])
   useEffect(() => {
     let active = true
-    setQuote(null)
-    setQuoteError("")
-    setQuoteLoading(true)
     getBundleQuote(draft, products)
-      .then(value => { if (active) setQuote({ key: draftKey, value }) })
-      .catch(() => { if (active) setQuoteError("The proposal quote could not be refreshed.") })
-      .finally(() => { if (active) setQuoteLoading(false) })
+      .then(value => { if (active) setQuoteState({ key: draftKey, status: "success", value }) })
+      .catch(() => { if (active) setQuoteState({ key: draftKey, status: "error", message: "The proposal quote could not be refreshed." }) })
     return () => { active = false }
   }, [draft, draftKey, products])
 
-  const currentQuote = quote?.key === draftKey ? quote.value : null
+  const matchingQuoteState = quoteState?.key === draftKey ? quoteState : null
+  const currentQuote = matchingQuoteState?.status === "success" ? matchingQuoteState.value : null
+  const quoteLoading = matchingQuoteState === null
+  const quoteError = matchingQuoteState?.status === "error" ? matchingQuoteState.message : ""
   const editable = run.status === "awaiting_approval" || run.status === "rejected_by_policy"
   const passed = checks.every(check => check.passed)
   const dirty = JSON.stringify(draft) !== JSON.stringify(run.proposal)

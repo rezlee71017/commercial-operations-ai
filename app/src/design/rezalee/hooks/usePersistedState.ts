@@ -24,7 +24,6 @@ export function usePersistedState<T>(
 
   useIsomorphicLayoutEffect(() => {
     // Reading localStorage must happen after mount to keep server and client markup identical.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     const restored = readPersistedState(key, fallback, validate);
     setValue(restored);
     if (key === "theme" && typeof document !== "undefined") {
@@ -32,7 +31,6 @@ export function usePersistedState<T>(
     }
     setHydrated(true);
     // The key and fallback define this hook instance; validators are stable module functions.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
