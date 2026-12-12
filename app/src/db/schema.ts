@@ -32,6 +32,12 @@ export const products = pgTable("products", {
   sortOrder: integer("sort_order").notNull().default(0),
   isSynthetic: boolean("is_synthetic").notNull().default(true),
   source: text("source").notNull().default("synthetic-demo"),
+  brand: text("brand").notNull().default(""),
+  kind: text("kind").notNull().default(""),
+  imageUrl: text("image_url").notNull().default(""),
+  specs: jsonb("specs").$type<Record<string, string>>().notNull().default({}),
+  strengths: jsonb("strengths").$type<string[]>().notNull().default([]),
+  limitation: text("limitation").notNull().default(""),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }).enableRLS();
 
@@ -104,11 +110,11 @@ export const approvals = pgTable("approvals", {
   decidedAt: timestamp("decided_at").notNull().defaultNow(),
 }).enableRLS();
 
-// At most one order per run (so approving twice can never create two orders)
+// At most one order per run (so approving twice can never create two orders).
+// run_id is empty for synthetic history orders, which exist only so the merchant charts have data.
 export const orders = pgTable("orders", {
   id: text("id").primaryKey(),
   runId: text("run_id")
-    .notNull()
     .unique()
     .references(() => workflowRuns.id),
   status: text("status").notNull(),
@@ -116,6 +122,8 @@ export const orders = pgTable("orders", {
   totalCents: integer("total_cents").notNull(),
   discountPct: doublePrecision("discount_pct").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+  isSynthetic: boolean("is_synthetic").notNull().default(false),
+  source: text("source").notNull().default("workflow"),
 }).enableRLS();
 
 // Prices are copied into the order so later price changes do not rewrite history

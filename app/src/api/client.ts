@@ -103,6 +103,12 @@ export function createApiClient(opts: ClientOptions = {}) {
       summary: () => request<Summary>("/api/operator/summary", {}, true),
       inventory: () => request<{ products: OperatorProduct[] }>("/api/operator/inventory", {}, true),
       getRules: () => request<Rules>("/api/operator/rules", {}, true),
+      updateProduct: (id: string, input: { priceCents: number; stock: number }) =>
+        request<{ priceCents: number; stock: number }>(
+          `/api/operator/inventory/${encodeURIComponent(id)}`,
+          { method: "PATCH", body: JSON.stringify(input) },
+          true,
+        ),
       saveRules: (rules: Rules) =>
         request<Rules>("/api/operator/rules", { method: "PUT", body: JSON.stringify(rules) }, true),
       orders: (limit = 50) => request<{ orders: unknown[] }>(`/api/operator/orders?limit=${limit}`, {}, true),

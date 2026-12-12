@@ -17,7 +17,7 @@ export default async function OrdersPage() {
           <h1 className="text-2xl font-semibold tracking-tight">Orders and activity</h1>
           <Badge variant="outline">demo data</Badge>
         </div>
-        <p className="text-sm text-muted-foreground">Orders created by approved workflows, and the audit trail behind them.</p>
+        <p className="text-sm text-muted-foreground">Approved workflow orders and demo customer checkouts. Demo orders do not represent payment collection.</p>
       </div>
 
       <Card>
@@ -34,7 +34,8 @@ export default async function OrdersPage() {
                 <TableRow>
                   <TableHead>Order</TableHead>
                   <TableHead>Items</TableHead>
-                  <TableHead className="text-right">Discount</TableHead>
+                  <TableHead className="text-right">Subtotal</TableHead>
+                  <TableHead className="text-right">Seller discount</TableHead>
                   <TableHead className="text-right">Total</TableHead>
                   <TableHead>Created (UTC)</TableHead>
                 </TableRow>
@@ -43,8 +44,9 @@ export default async function OrdersPage() {
                 {orders.map((o) => (
                   <TableRow key={o.id}>
                     <TableCell className="font-mono">{o.id}</TableCell>
-                    <TableCell>{o.items.map((i) => `${i.productId} x${i.qty}`).join(", ")}</TableCell>
-                    <TableCell className="text-right">{o.discountPct}%</TableCell>
+                    <TableCell>{o.items.map((i) => `${i.productName} x${i.qty}`).join(", ")}<span className="ml-2 text-xs text-muted-foreground">{o.source === "demo-customer-checkout" ? "Demo customer checkout" : o.isSynthetic ? "Synthetic history" : "Workflow order"}</span></TableCell>
+                    <TableCell className="text-right">{formatCents(o.subtotalCents)}</TableCell>
+                    <TableCell className="text-right"><span>{o.discountPct}%{o.discountPct > 0 ? " · seller rule" : ""}</span>{o.sellerRuleReason && <p className="max-w-[240px] text-left text-xs text-muted-foreground">{o.sellerRuleReason}</p>}</TableCell>
                     <TableCell className="text-right">{formatCents(o.totalCents)}</TableCell>
                     <TableCell>{o.createdAt.toISOString().replace("T", " ").slice(0, 19)}</TableCell>
                   </TableRow>

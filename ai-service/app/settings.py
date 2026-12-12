@@ -26,6 +26,7 @@ class Settings(BaseSettings):
 
     # Where the Next.js app (catalog, rules, orders) lives.
     next_api_url: str = Field(default="http://localhost:3000", alias="NEXT_API_URL")
+    cors_origins: str = Field(default="http://localhost:3000,http://127.0.0.1:3000", alias="AI_SERVICE_CORS_ORIGINS")
 
     request_timeout_s: float = 30.0
     max_retry_wait_s: float = 20.0

@@ -8,7 +8,7 @@ from langgraph.graph import END, START, StateGraph
 
 from app.errors import ProviderError
 from app.providers.router import ProviderRouter
-from app.schemas import AgentRunResponse, AgentStep, ChatRequest, Message
+from app.schemas import AgentRunResponse, AgentStep, AssistantContext, ChatRequest, Message, ToolTrace
 from app.tools import CatalogClient, run_tool, tool_result_text, tool_specs
 
 SYSTEM_PROMPT = "\n".join(
@@ -31,6 +31,9 @@ class AgentState(TypedDict):
     provider: str | None
     answer: str | None
     status: str | None
+    tool_trace: list[ToolTrace]
+    recommended_product_ids: list[str]
+    system_context: str
 
 
 class ShoppingAgent:
@@ -53,9 +56,9 @@ class ShoppingAgent:
     async def _model_node(self, state: AgentState) -> dict[str, Any]:
         if state["model_calls"] >= self.max_steps:
             return {"status": "step_limit", "answer": "I could not finish this in the allowed number of steps. Please narrow the request."}
-        system = SYSTEM_PROMPT
+        system = SYSTEM_PROMPT + state.get("system_context", "")
         if self._budget is not None:
-            system += f"\nThe customer's budget is {self._budget:.2f} dollars. Never recommend anything over it."
+            system += f"\nThe customer's stated budget is {self._budget:.2f} dollars. Never recommend anything over it."
         try:
             res = await self.router.chat(ChatRequest(system=system, messages=state["messages"], tools=self._tools))
         except ProviderError as e:
@@ -76,25 +79,95 @@ class ShoppingAgent:
     async def _tools_node(self, state: AgentState) -> dict[str, Any]:
         last = state["messages"][-1]
         messages, steps = list(state["messages"]), list(state["steps"])
+        tool_trace = list(state["tool_trace"])
+        recommended_product_ids = list(state["recommended_product_ids"])
         for call in last.tool_calls:
             try:
                 result = await asyncio.wait_for(run_tool(call.name, call.args, self.catalog, self._budget), self.tool_timeout_s)
                 ok = "error" not in result
             except Exception as e:  # tool/catalog failure becomes data for the model, not a crash
                 result, ok = {"error": f"tool failed: {type(e).__name__}"}, False
+            product_ids = self._product_ids(result)
+            recommended_product_ids.extend(product_ids)
+            summary = self._summarize_result(result)
+            tool_trace.append(ToolTrace(tool=call.name, inputs=call.args, result_summary=summary, product_ids=product_ids, ok=ok))
             messages.append(Message(role="tool", name=call.name, tool_call_id=call.id, content=tool_result_text(result)))
             steps.append(AgentStep(kind="tool", detail=f"{call.name}({', '.join(call.args)})", ok=ok))
-        return {"messages": messages, "steps": steps}
+        return {"messages": messages, "steps": steps, "tool_trace": tool_trace, "recommended_product_ids": list(dict.fromkeys(recommended_product_ids))}
 
-    async def run(self, message: str, history: list[Message] | None = None, budget_dollars: float | None = None) -> AgentRunResponse:
-        self._budget = budget_dollars
+    @staticmethod
+    def _product_ids(result: dict[str, Any]) -> list[str]:
+        products = result.get("products")
+        if isinstance(products, list):
+            return [item["id"] for item in products if isinstance(item, dict) and isinstance(item.get("id"), str)]
+        product_id = result.get("id")
+        return [product_id] if isinstance(product_id, str) else []
+
+    @staticmethod
+    def _summarize_result(result: dict[str, Any]) -> str:
+        if "error" in result:
+            return str(result["error"])[:180]
+        products = result.get("products")
+        if "cheapest_id" in result:
+            return f"Compared {len(products) if isinstance(products, list) else 0} catalog product(s)."
+        if isinstance(products, list):
+            return f"Returned {len(products)} catalog product(s)."
+        if isinstance(result.get("id"), str):
+            return "Retrieved one catalog product."
+        return "Completed catalog lookup."
+
+    async def _context_prompt(self, context: AssistantContext) -> str:
+        """Resolve every browser-supplied ID against the current server catalog."""
+        has_catalog_refs = any((context.product_id, context.cart, context.viewed_ids, context.compared_ids))
+        if not any((context.budget_cents, context.preferred_categories, context.preferred_brands, has_catalog_refs)):
+            return ""
+        catalog = await self.catalog.products() if has_catalog_refs else []
+        by_id = {item.get("id"): item for item in catalog if isinstance(item.get("id"), str)}
+        ids = [context.product_id, *[line.product_id for line in context.cart], *context.viewed_ids, *context.compared_ids]
+        resolved = []
+        for product_id in dict.fromkeys(item for item in ids if item):
+            item = by_id.get(product_id)
+            if item is None:
+                continue
+            resolved.append({
+                "id": item["id"],
+                "name": item.get("name"),
+                "category": item.get("category"),
+                "brand": item.get("brand"),
+                "priceCents": item.get("priceCents"),
+                "stock": item.get("stock"),
+                "compatibleWith": item.get("compatibleWith", []),
+            })
+        cart_quantities = {line.product_id: line.qty for line in context.cart}
+        return "\nUser-stated context (catalog facts below were re-read server-side; IDs or quantities from the browser are not product facts):\n" + str({
+            "budget_cents": context.budget_cents,
+            "preferred_categories": context.preferred_categories,
+            "preferred_brands": context.preferred_brands,
+            "cart_quantities": cart_quantities,
+            "viewed_ids": context.viewed_ids,
+            "compared_ids": context.compared_ids,
+            "product_facts": resolved,
+        })
+
+    async def run(self, message: str, history: list[Message] | None = None, budget_dollars: float | None = None, context: AssistantContext | None = None, session_id: str | None = None) -> AgentRunResponse:
+        context = context or AssistantContext()
+        self._budget = context.budget_cents / 100 if context.budget_cents is not None else budget_dollars
+        context_text = await self._context_prompt(context)
+        clean_history = [item for item in (history or []) if item.role in ("user", "assistant") and item.content]
+        while clean_history and clean_history[0].role != "user":
+            clean_history.pop(0)
         init: AgentState = {
-            "messages": [*(history or []), Message(role="user", content=message)],
+            "messages": [*clean_history, Message(role="user", content=message)],
+            "system_context": context_text,
+        }
+        init.update({
             "steps": [],
             "model_calls": 0,
             "provider": None,
             "answer": None,
             "status": None,
-        }
+            "tool_trace": [],
+            "recommended_product_ids": [],
+        })
         final = await self.graph.ainvoke(init, {"recursion_limit": 4 * self.max_steps + 10})
-        return AgentRunResponse(status=final["status"] or "failed", answer=final["answer"] or "", steps=final["steps"], provider=final["provider"])
+        return AgentRunResponse(status=final["status"] or "failed", answer=final["answer"] or "", steps=final["steps"], provider=final["provider"], session_id=session_id, tool_trace=final["tool_trace"], recommended_product_ids=final["recommended_product_ids"])

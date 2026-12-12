@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { categories, products, defaultRules, bundle, checkProposal } from "./demo"
 
-describe("REZLEE demo catalog", () => {
+describe("Rezalee demo catalog", () => {
   it("has unique ids and sane money/stock values", () => {
     const ids = new Set(products.map(p => p.id))
     expect(ids.size).toBe(products.length)

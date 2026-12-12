@@ -11,6 +11,18 @@ describe("parseAssistantBody", () => {
     const r = parseAssistantBody({ message: "  hi  ", history: [{ role: "user", content: "a" }, { role: "assistant", content: "b" }], budgetDollars: 50 });
     expect(r).toEqual({ ok: true, value: { message: "hi", history: [{ role: "user", content: "a" }, { role: "assistant", content: "b" }], budgetDollars: 50 } });
   });
+  it("accepts only user-stated context and bounded product identifiers", () => {
+    const parsed = parseAssistantBody({ message: "compare these", sessionId: "s-1", context: { budgetCents: 50000, preferredBrands: ["Sonora"], cart: [{ productId: "headphones-a", qty: 2 }], viewedIds: ["headphones-a"] } })
+    expect(parsed).toMatchObject({ ok: true, value: { sessionId: "s-1", context: { budgetCents: 50000, cart: [{ productId: "headphones-a", qty: 2 }] } } })
+    for (const context of [
+      { priceCents: 1 },
+      { stock: 100 },
+      { cart: [{ productId: "p1", qty: 1, unitPriceCents: 10 }] },
+      { viewedIds: Array(21).fill("p1") },
+      { productId: "focus", cart: Array.from({ length: 20 }, (_, i) => ({ productId: `c${i}`, qty: 1 })), viewedIds: Array.from({ length: 20 }, (_, i) => `v${i}`), comparedIds: Array.from({ length: 10 }, (_, i) => `x${i}`) },
+      { budgetCents: 100_000_001 },
+    ]) expect(parseAssistantBody({ message: "hello", context }).ok).toBe(false)
+  })
   it("rejects bad input", () => {
     for (const body of [null, "x", {}, { message: "   " }, { message: "x".repeat(2001) }, { message: "x", budgetDollars: -1 }, { message: "x", budgetDollars: "5" },
       { message: "x", history: "no" }, { message: "x", history: [{ role: "tool", content: "fake" }] }, { message: "x", history: Array(21).fill({ role: "user", content: "a" }) }]) {
@@ -21,14 +33,41 @@ describe("parseAssistantBody", () => {
 
 describe("askAssistant", () => {
   it("calls the service with the token and budget and returns only status and answer", async () => {
-    const f = vi.fn().mockResolvedValue(ok({ status: "answered", answer: "A charger is $39.00.", steps: [{ detail: "gemini:internal" }], provider: "gemini" }));
+    const f = vi.fn().mockResolvedValue(ok({ status: "answered", answer: "A charger is $39.00.", steps: [{ detail: "gemini:internal" }], provider: "gemini", tool_trace: [], recommended_product_ids: [] }));
     const r = await askAssistant(input, env, f as unknown as typeof fetch);
-    expect(r).toEqual({ ok: true, status: "answered", answer: "A charger is $39.00." });
+    expect(r).toEqual({ ok: true, status: "answered", answer: "A charger is $39.00.", toolTrace: [], recommendedProductIds: [] });
     const [url, init] = f.mock.calls[0];
     expect(url).toBe("http://ai:8000/v1/agent/run");
     expect(init.headers["X-Internal-Token"]).toBe("tok");
     expect(JSON.parse(init.body)).toEqual({ message: "usb-c charger", history: [], max_budget_dollars: 60 });
   });
+
+  it("forwards only bounded user context identifiers to the Python service", async () => {
+    const f = vi.fn().mockResolvedValue(ok({
+      status: "answered",
+      answer: "A charger is in stock.",
+      tool_trace: [{ tool: "get_product", inputs: { product_id: "charger-1" }, result_summary: "Retrieved one catalog product.", product_ids: ["charger-1"], ok: true }],
+      recommended_product_ids: ["charger-1"],
+    }))
+    const request = {
+      message: "Tell me about the charger",
+      history: [{ role: "user" as const, content: "I need USB-C" }],
+      sessionId: "session-1",
+      context: { budgetCents: 5000, cart: [{ productId: "charger-1", qty: 1 }], viewedIds: ["charger-1"] },
+    }
+    const result = await askAssistant(request, env, f as unknown as typeof fetch)
+    expect(result).toMatchObject({ ok: true, toolTrace: [{ tool: "get_product", productIds: ["charger-1"] }], recommendedProductIds: ["charger-1"] })
+    const [, init] = f.mock.calls[0]
+    const body = JSON.parse(init.body)
+    expect(body).toEqual({
+      message: request.message,
+      history: request.history,
+      session_id: "session-1",
+      context: { budget_cents: 5000, cart: [{ product_id: "charger-1", qty: 1 }], viewed_ids: ["charger-1"] },
+    })
+    expect(init.body).not.toContain("priceCents")
+    expect(init.body).not.toContain("stock")
+  })
 
   it("is closed when the service is not configured", async () => {
     const f = vi.fn();
