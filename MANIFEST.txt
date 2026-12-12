@@ -1,4 +1,4 @@
-REZLEE R2-B2B — file manifest
+Rezalee R2-B2B — file manifest
 Paths are repository-root-relative. This archive contains only B2B additions and modifications after B2A.
 No files are deleted.
 

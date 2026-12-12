@@ -142,3 +142,51 @@ describe("explicit memory extraction", () => {
     expect(extractStatedBudgetCents("under $0")).toBeUndefined()
   })
 })
+
+
+
+describe("conversation-scoped offline follow-ups", () => {
+  beforeEach(() => _test.previousRequestBySession.clear())
+
+  it("keeps the original product topic for the Better specifications suggestion", () => {
+    deterministicMatch({ sessionId: "chat-a", message: "I need headphones" }, products)
+    const result = deterministicMatch({ sessionId: "chat-a", message: "Better specifications" }, products)
+    const selected = result.usedProductIds.map(id => products.find(product => product.id === id))
+    expect(selected.length).toBeGreaterThan(0)
+    expect(selected.every(product => product?.kind.toLowerCase().includes("headphone"))).toBe(true)
+  })
+
+  it("treats a new explicit product request as a new topic in the same conversation", () => {
+    deterministicMatch({ sessionId: "chat-a", message: "I need headphones" }, products)
+    const result = deterministicMatch({ sessionId: "chat-a", message: "I need a keyboard" }, products)
+    const selected = result.usedProductIds.map(id => products.find(product => product.id === id))
+    expect(selected.length).toBeGreaterThan(0)
+    expect(selected.every(product => product?.kind.toLowerCase().includes("keyboard"))).toBe(true)
+  })
+
+  it("does not leak one conversation topic into another", () => {
+    deterministicMatch({ sessionId: "chat-a", message: "I need headphones" }, products)
+    const result = deterministicMatch({ sessionId: "chat-b", message: "Better specifications" }, products)
+    expect(result.usedProductIds).not.toEqual([])
+    expect(_test.previousRequestBySession.get("chat-a")).toContain("headphones")
+    expect(_test.previousRequestBySession.get("chat-b")).toBe("Better specifications")
+  })
+
+  it.each([
+    "Show a cheaper option",
+    "Compare these options",
+    "What goes well with this?",
+    "What goes well with these?",
+    "Better specifications",
+    "Show accessories",
+    "Show related products",
+    "Raise my budget",
+    "Change my requirements",
+    "Compare alternatives",
+    "Lower price",
+  ])("recognizes the suggestion chip: %s", (suggestion: string) => {
+    deterministicMatch({ sessionId: "chip-chat", message: "I need headphones" }, products)
+    const result = deterministicMatch({ sessionId: "chip-chat", message: suggestion }, products)
+    expect(result.usedProductIds.length).toBeGreaterThan(0)
+  })
+})

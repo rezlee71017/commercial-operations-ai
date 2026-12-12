@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest"
-import { getCatalogSource, getProducts, mapApiProducts, resetCatalogCache } from "./api"
+import { deriveDynamicProductClaims, getCatalogSource, getProducts, mapApiProducts, resetCatalogCache } from "./api"
 import { products } from "./demo"
 
 const costs = new Map(products.map(p => [p.id, p.costCents]))
@@ -19,7 +19,10 @@ describe("catalog API mapping", () => {
   beforeEach(() => resetCatalogCache())
 
   it("maps the public API shape back to the UI product shape", () => {
-    expect(mapApiProducts({ products: publicRows(), categories: [] }, costs)).toEqual(products)
+    const mapped = mapApiProducts({ products: publicRows(), categories: [] }, costs)
+    expect(mapped).toHaveLength(products.length)
+    expect(mapped?.find(product => product.id === "a1")?.strengths).not.toContain("Within a $150 budget")
+    expect(mapped?.find(product => product.id === "a3")?.limitation).toBe("Out of stock; Above the $150 reference price")
   })
 
   it("rejects unexpected payloads so the caller can fall back", () => {
@@ -33,5 +36,21 @@ describe("catalog API mapping", () => {
     const list = await getProducts()
     expect(list).toHaveLength(products.length)
     expect(getCatalogSource()).toBe("demo")
+  })
+})
+
+
+describe("dynamic product claims", () => {
+  it("derives legacy budget and stock/price claims from current catalog values", () => {
+    const original = products.find(product => product.id === "a1")!
+    const underBudget = deriveDynamicProductClaims(original)
+    expect(underBudget.strengths).toContain("At or below the $150 reference price")
+    expect(deriveDynamicProductClaims({ ...underBudget, priceCents: 16000 }).strengths).toContain("Above the $150 reference price")
+
+    const unavailable = products.find(product => product.id === "a3")!
+    expect(deriveDynamicProductClaims(unavailable).limitation).toBe("Out of stock; Above the $150 reference price")
+    expect(deriveDynamicProductClaims({ ...unavailable, stock: 3 }).limitation).toBe("Above the $150 reference price")
+    expect(deriveDynamicProductClaims({ ...unavailable, stock: 3, priceCents: 12000 }).limitation).toBe("No recorded limitation")
+    expect(deriveDynamicProductClaims({ ...deriveDynamicProductClaims(unavailable), stock: 3, priceCents: 12000 }).limitation).toBe("No recorded limitation")
   })
 })

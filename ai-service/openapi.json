@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "REZLEE AI service",
+    "title": "Rezalee AI service",
     "version": "0.2.0"
   },
   "paths": {

@@ -6,7 +6,7 @@ import { loadCatalog, loadCategories } from "./repo";
 import { seedRezleeIfEmpty } from "./seed-rezlee";
 import { orders } from "./schema";
 
-describe("REZLEE catalog seed", () => {
+describe("Rezalee catalog seed", () => {
   it("loads the catalog, compatibility links and labeled synthetic order history", async () => {
     const db = await createDb();
     expect(await seedRezleeIfEmpty(db)).toBe(true);

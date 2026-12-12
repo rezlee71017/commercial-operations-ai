@@ -36,10 +36,12 @@ function Skeleton() {
   </div>;
 }
 
-export default function AIHubPanel() {
+export default function AIHubPanel({ operatorToken, onOperatorTokenChange }: {
+  operatorToken: string
+  onOperatorTokenChange: (token: string) => void
+}) {
   const [period, setPeriod] = useState<Period>(30);
   const [view, setView] = useState<View>("Overview");
-  const [operatorToken, setOperatorToken] = useState("");
   const [tokenDraft, setTokenDraft] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
@@ -171,7 +173,7 @@ export default function AIHubPanel() {
   const chartEmpty = !data || data.current.orderCount === 0;
 
   if (loading) return <Skeleton />;
-  if (error || !data) return <section role="alert" className={panelClass}><h2 className="text-lg font-semibold">AI Hub data unavailable</h2><p className="mt-2 text-sm text-[var(--rz-muted)]">{error || "No response from the seller analytics endpoint."}</p><div className="mt-4 flex flex-wrap items-end gap-2"><label className="min-w-0 flex-1 text-xs text-[var(--rz-muted)]">Operator token (held in memory only)<input aria-label="Operator token" type="password" autoComplete="off" value={tokenDraft} onChange={event => setTokenDraft(event.target.value)} className="mt-1 min-h-10 w-full rounded-lg border border-[var(--rz-border)] bg-[var(--rz-bg)] px-3 text-sm"/></label><Button onClick={() => { setOperatorToken(tokenDraft.trim()); setReloadTick(value => value + 1); }}>Connect / Retry</Button></div></section>;
+  if (error || !data) return <section role="alert" className={panelClass}><h2 className="text-lg font-semibold">AI Hub data unavailable</h2><p className="mt-2 text-sm text-[var(--rz-muted)]">{error || "No response from the seller analytics endpoint."}</p><div className="mt-4 flex flex-wrap items-end gap-2"><label className="min-w-0 flex-1 text-xs text-[var(--rz-muted)]">Operator token (held in memory only)<input aria-label="Operator token" type="password" autoComplete="off" value={tokenDraft} onChange={event => setTokenDraft(event.target.value)} className="mt-1 min-h-10 w-full rounded-lg border border-[var(--rz-border)] bg-[var(--rz-bg)] px-3 text-sm"/></label><Button onClick={() => { onOperatorTokenChange(tokenDraft.trim()); setReloadTick(value => value + 1); }}>Connect / Retry</Button></div></section>;
 
   return <section className="space-y-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -181,8 +183,8 @@ export default function AIHubPanel() {
 
     <div className="flex flex-wrap items-end gap-2 rounded-xl border border-[var(--rz-border)] bg-[var(--rz-surface)] p-3">
       <label className="min-w-0 flex-1 text-xs text-[var(--rz-muted)]">Operator token (optional in local development; held in memory only)<input aria-label="Operator token" type="password" autoComplete="off" value={tokenDraft} onChange={event => setTokenDraft(event.target.value)} placeholder="Enter OPERATOR_TOKEN when required" className="mt-1 min-h-10 w-full rounded-lg border border-[var(--rz-border)] bg-[var(--rz-bg)] px-3 text-sm"/></label>
-      <button onClick={() => { setOperatorToken(tokenDraft.trim()); setReloadTick(value => value + 1); }} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs">Connect</button>
-      {operatorToken && <button onClick={() => { setOperatorToken(""); setTokenDraft(""); }} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs">Disconnect</button>}
+      <button onClick={() => { onOperatorTokenChange(tokenDraft.trim()); setReloadTick(value => value + 1); }} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs">Connect</button>
+      {operatorToken && <button onClick={() => { onOperatorTokenChange(""); setTokenDraft(""); }} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs">Disconnect</button>}
     </div>
 
     <nav aria-label="AI Hub views" className="flex flex-wrap gap-2">{(["Overview", "Sales", "Inventory", "Recommendations"] as const).map(item => <button key={item} aria-current={view === item ? "page" : undefined} onClick={() => setView(item)} className={`min-h-10 rounded-full border px-4 text-xs font-medium ${view === item ? "border-[var(--rz-green)] bg-[var(--rz-green)] text-white" : "border-[var(--rz-border)] text-[var(--rz-muted)]"}`}>{item}</button>)}</nav>

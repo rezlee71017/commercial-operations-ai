@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Validates image references in the REZLEE synthetic catalog.
+ * Validates image references in the Rezalee synthetic catalog.
  * Ensures URLs use supported extensions and that local brand assets exist.
  * Exit 0 on success, 1 on failure.
  */

@@ -46,7 +46,7 @@ export default function RunDetail({ run, products, checks, onApprove, onReject, 
   const currentQuote = matchingQuoteState?.status === "success" ? matchingQuoteState.value : null
   const quoteLoading = matchingQuoteState === null
   const quoteError = matchingQuoteState?.status === "error" ? matchingQuoteState.message : ""
-  const editable = run.status === "awaiting_approval" || run.status === "rejected_by_policy"
+  const editable = run.status === "awaiting_approval"
   const passed = checks.every(check => check.passed)
   const dirty = JSON.stringify(draft) !== JSON.stringify(run.proposal)
   const validDraft = Number.isFinite(draft.discountPct) && draft.discountPct >= 0 && draft.discountPct <= 90 && draft.items.length >= 2 && draft.items.every(item => Number.isInteger(item.qty) && item.qty > 0) && new Set(draft.items.map(item => item.productId)).size === draft.items.length

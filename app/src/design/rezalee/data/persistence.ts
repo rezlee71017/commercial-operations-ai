@@ -1,5 +1,5 @@
 /**
- * Small, versioned browser persistence helpers for REZLEE UI preferences.
+ * Small, versioned browser persistence helpers for Rezalee UI preferences.
  * Safe during SSR: every browser API is guarded and failures are non-fatal.
  * Do not persist credentials, tokens, private customer data, or operator secrets.
  */

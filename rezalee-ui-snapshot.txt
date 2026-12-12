@@ -163,8 +163,8 @@ export default function Workspace(props: Props) {
   const openRun = (r: Run) => { setSelectedId(r.id); choose("Approvals") }
   return <div className="min-h-screen bg-[#071f1c] text-[#f3f2fa] md:flex">
     <aside className="flex shrink-0 flex-col border-b border-[#24443d] bg-[#0b2924] p-5 md:sticky md:top-0 md:h-screen md:w-60 md:border-b-0 md:border-r md:p-6">
-      <button onClick={onExit} aria-label="REZLEE storefront" className="min-h-11 text-left"><Wordmark /></button>
-      <div className="mb-6 mt-7 flex items-center gap-3 rounded-xl border border-[#31534b] bg-[#123b33] p-3"><span className="grid h-9 w-9 place-items-center rounded-lg bg-[#e85706] text-sm">R</span><div><p className="text-sm font-medium">REZLEE Store</p><p className="text-xs text-slate-300">Demo workspace</p></div></div>
+      <button onClick={onExit} aria-label="Rezalee storefront" className="min-h-11 text-left"><Wordmark /></button>
+      <div className="mb-6 mt-7 flex items-center gap-3 rounded-xl border border-[#31534b] bg-[#123b33] p-3"><span className="grid h-9 w-9 place-items-center rounded-lg bg-[#e85706] text-sm">R</span><div><p className="text-sm font-medium">Rezalee Store</p><p className="text-xs text-slate-300">Demo workspace</p></div></div>
       <p className="mb-3 text-xs uppercase tracking-[.15em] text-slate-300">Commercial operations</p>
       <nav aria-label="Merchant" className="flex gap-1 overflow-x-auto md:flex-col">{navigation.map(([t, icon]) => <button key={t} onClick={() => choose(t)} aria-current={tab === t ? "page" : undefined} className={`flex min-h-11 shrink-0 items-center gap-3 rounded-lg px-3 text-left text-sm ${tab === t ? "bg-[#e85706] font-medium text-white" : "text-slate-300 hover:bg-white/5"}`}><Icon name={icon} size={18} />{t}{t === "Approvals" && <span className="ml-auto rounded bg-white/15 px-2 text-xs">{pending.length}</span>}</button>)}</nav>
       <div className="mt-auto pt-7"><button onClick={onExit} className="flex min-h-11 items-center gap-2 text-sm text-slate-300">â†— View customer store</button><div className="mt-4 border-t border-white/10 pt-4"><p className="text-sm">Alex Morgan <span className="ml-2 text-xs text-slate-300">Demo owner</span></p><p className="mt-2 text-xs text-slate-300">{persisted ? "Connected to database" : "In-memory prototype \u00b7 Not connected"}</p></div></div>
@@ -373,7 +373,7 @@ export function Badge() {
 }
 export function Wordmark() {
   return <span className="inline-flex items-center overflow-hidden rounded-xl bg-[#023530] p-1.5">
-    <img src="/brand/rezalee.svg" alt="ReZalee!" className="h-10 w-auto max-w-[190px] object-contain" />
+    <img src="/brand/rezalee.svg" alt="Rezalee" className="h-10 w-auto max-w-[190px] object-contain" />
   </span>
 }
 
@@ -437,7 +437,7 @@ export default function AIChat({
     {
       id: "welcome",
       role: "assistant",
-      text: "Hi, I'm REZLEE's shopping assistant. Tell me what you're trying to accomplish, your budget, or the products you're considering. I'll work from the current catalog and clearly distinguish confirmed compatibility from unknown details.",
+      text: "Hi, I'm Rezalee's shopping assistant. Tell me what you're trying to accomplish, your budget, or the products you're considering. I'll work from the current catalog and clearly distinguish confirmed compatibility from unknown details.",
     },
   ])
   const [project, setProject] = useState<string[]>([])
@@ -539,7 +539,7 @@ export default function AIChat({
       <main className="mx-auto grid max-w-6xl gap-6 px-4 pb-36 pt-8 lg:grid-cols-[minmax(0,1.7fr)_minmax(17rem,.8fr)]">
         <section className="min-w-0">
         <div className="mb-8 rounded-2xl border border-[var(--rz-border)] bg-[var(--rz-surface)] p-6 text-left sm:p-8">
-          <p className="mb-3 text-xs font-semibold uppercase tracking-[.18em] text-[var(--rz-orange)]">REZLEE Â· AI shopping workspace</p>
+          <p className="mb-3 text-xs font-semibold uppercase tracking-[.18em] text-[var(--rz-orange)]">Rezalee Â· AI shopping workspace</p>
           <h1 className="font-display text-4xl font-semibold tracking-tight sm:text-5xl">Letâ€™s find the right fit.</h1>
           <p className="mt-3 text-sm text-[var(--rz-muted)]">
             Describe your goal. Explore options, compare trade-offs, and build a setup from one connected catalog.
@@ -744,7 +744,7 @@ export default function AIChat({
           <input
             value={input}
             onChange={e => setInput(e.target.value)}
-            placeholder="Ask REZLEE about a product, setup, budget, or comparisonâ€¦"
+            placeholder="Ask Rezalee about a product, setup, budget, or comparisonâ€¦"
             className="min-h-11 flex-1 rounded-full border border-[var(--rz-border)] bg-[var(--rz-bg)] px-4 text-sm outline-none focus:border-[var(--rz-orange)]"
             disabled={busy}
           />
@@ -792,7 +792,7 @@ export function CompareView({ products, onClose, onAddToCart }: {
       <tr className="border-t border-slate-200"><th className="p-3 font-medium">Trade-off</th>{products.map(p => <td key={p.id} className="p-3 align-top">{p.limitation}</td>)}</tr>
       <tr className="border-t border-slate-200"><th className="p-3 font-medium">Availability</th>{products.map(p => <td key={p.id} className="p-3">{p.stock} in stock<Button disabled={!p.stock} onClick={() => onAddToCart(p.id)} className="mt-3">Add to bag</Button></td>)}</tr>
     </tbody></table></div>
-    <div className="mt-6 rounded-xl border border-orange-200 bg-orange-50 p-5"><h3 className="font-semibold">The REZLEE take</h3><p className="mt-2 text-sm leading-6">For lowest listed price, choose {products.find(p => p.id === summary?.lowestProductId)?.name}. {products[0]?.kind === "Headphones" ? "For focus, look for ANC; passive isolation is not active cancellation. Longer battery life may come with more weight. Microphone quality has not been independently tested." : "Compare the highlighted requirements against your devices. An unrecorded specification is unknown, not an implied match."}</p></div>
+    <div className="mt-6 rounded-xl border border-orange-200 bg-orange-50 p-5"><h3 className="font-semibold">The Rezalee take</h3><p className="mt-2 text-sm leading-6">For lowest listed price, choose {products.find(p => p.id === summary?.lowestProductId)?.name}. {products[0]?.kind === "Headphones" ? "For focus, look for ANC; passive isolation is not active cancellation. Longer battery life may come with more weight. Microphone quality has not been independently tested." : "Compare the highlighted requirements against your devices. An unrecorded specification is unknown, not an implied match."}</p></div>
   </Modal>
 }
 export function ProductDetail({ product: p, products, onClose, onAddToCart, onOpen }: {
@@ -900,9 +900,9 @@ export default function Storefront({ products, bundles, cartCount, onAddToCart, 
   const navigate = (v: string) => { setView(v); window.scrollTo({ top: 0, behavior: "instant" }) }
   const browse = (c: string) => { setCategory(c); setView("Explore"); window.scrollTo({ top: 0 }) }
   return <>
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#d8e0da] bg-[#e8eee8] px-5 py-2 text-xs text-[#31534b] md:px-12"><span>One connected platform. Smarter decisions on both sides.</span><button onClick={onSignIn} className="min-h-6 font-medium">Meet REZLEE for business â†—</button></div>
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#d8e0da] bg-[#e8eee8] px-5 py-2 text-xs text-[#31534b] md:px-12"><span>One connected platform. Smarter decisions on both sides.</span><button onClick={onSignIn} className="min-h-6 font-medium">Meet Rezalee for business â†—</button></div>
     <header className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-4 px-5 py-5 md:px-12">
-      <button onClick={() => navigate("Discover")} aria-label="REZLEE home" className="min-h-11"><Wordmark /></button>
+      <button onClick={() => navigate("Discover")} aria-label="Rezalee home" className="min-h-11"><Wordmark /></button>
       <nav aria-label="Store" className="order-3 flex w-full gap-6 overflow-x-auto md:order-none md:w-auto">{["Discover", "Explore", "Build a bundle"].map(v => <button key={v} onClick={() => navigate(v)} className={`min-h-11 shrink-0 text-sm ${view === v ? "font-semibold text-orange-800" : "text-slate-600"}`}>{v === "Discover" && <span className="mr-1">âœ§</span>}{v}</button>)}</nav>
       <div className="flex items-center gap-3"><button aria-label="Merchant workspace" onClick={onSignIn} className="hidden min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-4 text-sm lg:flex"><Icon name="grid" size={16} />Workspace â†—</button><button onClick={onOpenCart} aria-label={`Shopping bag, ${cartCount} items`} className="flex min-h-11 items-center gap-2 rounded-lg px-2"><Icon name="bag" /><span className="text-sm">{cartCount}</span></button></div>
     </header>
@@ -915,14 +915,14 @@ export default function Storefront({ products, bundles, cartCount, onAddToCart, 
             <h1 className="mb-5 mt-7 font-display text-[45px] font-medium leading-[1.07] tracking-[-.06em] md:text-[66px]">Less searching.<br />More <span className="text-[#e85706]">knowing.</span></h1>
             <p className="max-w-md text-base leading-7 text-[#52665f]">Meet your next upgrade with clarity. Discover, compare, and connect the tech that actually fits your life.</p>
             <form onSubmit={e => { e.preventDefault(); onOpenAI(request.trim()); setRequest("") }} className="mt-8 rounded-2xl border border-[#b9cbc0] bg-white p-3 shadow-xl shadow-[#31534b]/10">
-              <label htmlFor="shopping-request" className="flex items-center gap-2 px-2 text-xs font-medium text-[#31534b]"><Icon name="spark" size={16} /> REZLEE ADVISOR</label>
+              <label htmlFor="shopping-request" className="flex items-center gap-2 px-2 text-xs font-medium text-[#31534b]"><Icon name="spark" size={16} /> Rezalee ADVISOR</label>
               <textarea id="shopping-request" aria-label="Shopping requirements" value={request} onChange={e => setRequest(e.target.value)} placeholder="Tell us what you need, not just a product nameâ€¦" className="mt-2 min-h-16 w-full resize-none bg-transparent px-2 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-orange-500" />
               <div className="flex flex-wrap items-center justify-between gap-2"><span className="px-2 text-xs text-slate-600">Your budget. Your priorities. Clear answers.</span><Button disabled={!request.trim()} className="min-w-11 px-3" aria-label="Find my match"><Icon name="arrow" size={18} /></Button></div>
             </form>
             <div className="mt-4 flex flex-wrap gap-2">{ADVISOR_PROMPTS.map((p, i) => <button key={p} onClick={() => { onOpenAI(p); setRequest("") }} className="min-h-11 rounded-lg border border-[#c7d6cd] px-3 text-xs text-[#31534b]">{["â—‰", "âŒ˜", "â–£"][i]} {p} â†—</button>)}</div>
           </div>
           <div className="relative isolate min-h-[410px] overflow-hidden rounded-[24px] bg-[#20252a] text-white">
-            <Photo src={heroImage} alt="Over-ear headphones, representative of the REZLEE audio collection" className="absolute inset-0 -z-20 h-full w-full" />
+            <Photo src={heroImage} alt="Over-ear headphones, representative of the Rezalee audio collection" className="absolute inset-0 -z-20 h-full w-full" />
             <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#121827] via-[#121827]/10 to-transparent" />
             <div className="absolute left-6 right-6 top-6 flex justify-between"><span className="rounded-full border border-white/40 bg-black/40 px-3 py-2 text-xs backdrop-blur-md">THE FOCUS EDIT</span><span className="grid h-10 w-10 place-items-center rounded-full bg-white/90 text-black"><Icon name="spark" size={20} /></span></div>
             <div className="absolute bottom-7 left-7 right-7"><p className="mb-2 text-xs tracking-[.18em]">TUNE IN. TUNE EVERYTHING ELSE OUT.</p><h2 className="font-display text-4xl leading-tight tracking-tight">Find your focus.<br />Keep your world.</h2><div className="mt-5 flex items-center justify-between gap-3"><span className="text-sm text-white">Headphones chosen around your priorities.</span><button onClick={() => browse(categories[0])} aria-label="Explore audio" className="grid min-h-11 min-w-11 place-items-center rounded-full bg-white text-black"><Icon name="arrow" /></button></div></div>
@@ -958,7 +958,7 @@ export default function Storefront({ products, bundles, cartCount, onAddToCart, 
       {filtered.length ? <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">{filtered.map(p => card(p))}</div> : <div className="rounded-2xl border border-dashed border-slate-300 p-12 text-center"><h2 className="text-2xl">No products fit these filters.</h2><p className="mt-3 text-slate-600">Reset your filters to explore the full demo catalog.</p></div>}
     </main>}
     {view === "Build a bundle" && <main className="py-10">{bundles.map(p => <BundleSection key={p.id} products={products} proposal={p} onAddToCart={onAddBundle} />)}</main>}
-    <footer className="mt-10 border-t border-slate-200 bg-white px-5 py-9 md:px-12"><div className="mx-auto flex max-w-[1344px] flex-wrap items-center justify-between gap-6"><div><Wordmark /><p className="mt-3 text-sm text-slate-600">Smarter Commerce.</p></div><Badge /><button onClick={onSignIn} className="min-h-11 text-sm underline">Open merchant workspace â†—</button></div><p className="mx-auto mt-7 max-w-[1344px] text-xs leading-5 text-slate-600">REZLEE prototype Â· Fictional brands, specs, prices, and inventory. Representative editorial imagery. No verified ratings, live AI, payments, or backend connection. Changes reset on reload.</p></footer>
+    <footer className="mt-10 border-t border-slate-200 bg-white px-5 py-9 md:px-12"><div className="mx-auto flex max-w-[1344px] flex-wrap items-center justify-between gap-6"><div><Wordmark /><p className="mt-3 text-sm text-slate-600">Smarter Commerce.</p></div><Badge /><button onClick={onSignIn} className="min-h-11 text-sm underline">Open merchant workspace â†—</button></div><p className="mx-auto mt-7 max-w-[1344px] text-xs leading-5 text-slate-600">Rezalee prototype Â· Fictional brands, specs, prices, and inventory. Representative editorial imagery. No verified ratings, live AI, payments, or backend connection. Changes reset on reload.</p></footer>
     {(selected.length > 0 || selectionNote) && <div role="status" className="fixed bottom-4 left-1/2 z-30 w-[calc(100%-24px)] max-w-xl -translate-x-1/2 rounded-2xl border border-white/20 bg-[#222135] p-3 text-white shadow-2xl">{selectionNote && <p className="px-2 pb-2 text-sm">{selectionNote}</p>}<div className="flex flex-wrap items-center justify-between gap-2"><span className="px-2 text-sm">{selected.length}/4 selected Â· {products.find(p => p.id === selected[0])?.kind || "None"}</span><button className="min-h-11 px-2 text-sm underline" onClick={() => { setSelected([]); setSelectionNote("") }}>Clear</button><Button disabled={selected.length < 2} onClick={() => setCompareOpen(true)}>Compare â†’</Button></div></div>}
     {compareOpen && <CompareView products={products.filter(p => selected.includes(p.id))} onClose={() => setCompareOpen(false)} onAddToCart={id => { setCompareOpen(false); onAddToCart(id) }} />}
     {detail && <ProductDetail product={detail} products={products} onClose={() => setDetail(null)} onAddToCart={id => { setDetail(null); onAddToCart(id) }} onOpen={setDetail} />}
@@ -1082,7 +1082,7 @@ async function fetchCatalog(): Promise<MerchantProduct[]> {
     return remote
   }
   source = "demo"
-  if (typeof window !== "undefined") console.warn("REZLEE: /api/products is unavailable, showing the local synthetic catalog.")
+  if (typeof window !== "undefined") console.warn("Rezalee: /api/products is unavailable, showing the local synthetic catalog.")
   return products.map(copy)
 }
 
@@ -1384,7 +1384,7 @@ export async function sendMessage(request: ChatRequest): Promise<ChatResponse> {
 import { describe, expect, it } from "vitest"
 import { categories, products, defaultRules, bundle, checkProposal } from "./demo"
 
-describe("REZLEE demo catalog", () => {
+describe("Rezalee demo catalog", () => {
   it("has unique ids and sane money/stock values", () => {
     const ids = new Set(products.map(p => p.id))
     expect(ids.size).toBe(products.length)
@@ -1695,7 +1695,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 [data-theme="dark"] .border-slate-200,[data-theme="dark"] .border-slate-100 { border-color:#31534b !important; }
 [data-theme="dark"] input,[data-theme="dark"] textarea,[data-theme="dark"] select { background-color:#0d2b26; color:#f5f0e6; border-color:#31534b; }
 
-/* REZLEE shared storefront/operations design tokens. */
+/* Rezalee shared storefront/operations design tokens. */
 :root { --rz-green:#073b33; --rz-green-light:#145448; --rz-orange:#e96a2c; --rz-cream:#f6f1e7; --rz-purple:#6b5b95; --rz-bg:#f6f1e7; --rz-surface:#fffdf8; --rz-text:#102d29; --rz-muted:#687873; --rz-border:#d8e0da; }
 [data-theme="dark"] { --rz-bg:#071f1c; --rz-surface:#0d2b26; --rz-text:#f5f0e6; --rz-muted:#b2c2bc; --rz-border:#31534b; }
 .lottie-slot { display:grid; place-items:center; min-height:5rem; border:1px dashed var(--rz-border); border-radius:1rem; color:var(--rz-muted); background:color-mix(in srgb,var(--rz-surface) 82%,transparent); font-size:.75rem; text-align:center; }
@@ -1808,7 +1808,7 @@ export default function RezaleeApp() {
   return <div data-theme={darkTheme ? "dark" : "light"} className="min-h-screen overflow-x-hidden bg-[#f5f0e6] font-sans text-[#12332e] selection:bg-orange-200 [&_button]:cursor-pointer [&_button:disabled]:cursor-not-allowed [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-orange-500 [&_input:focus-visible]:outline-2 [&_input:focus-visible]:outline-orange-500 [&_select:focus-visible]:outline-2 [&_select:focus-visible]:outline-orange-500 [&_textarea:focus-visible]:outline-2 [&_textarea:focus-visible]:outline-orange-500">
     {merchant ? <Workspace products={products} runs={runs} rules={rules} bundles={bundles} onEditProduct={editProduct} persisted={catalogSource === "api"} onEditProposal={updateRun} onSaveRules={r => { void saveRulesRemote(r); setRules(r); setRuns(rs => rs.map((run, i) => i ? run : { ...run, events: [...run.events, { step: "Policy updated", status: "ok", message: `Minimum margin ${r.minMarginPct}%, maximum discount ${r.maxDiscountPct}%`, at: new Date().toISOString() }] })) }} onSubmitRequest={submit} onApprove={(id, note) => decide(id, "approve", note)} onReject={(id, note) => decide(id, "reject", note)} onRetry={id => decide(id, "retry")} onExit={() => setMerchant(false)} /> :
       <Storefront products={products} bundles={bundles} cartCount={cart.reduce((s, l) => s + l.qty, 0)} onAddToCart={add} onAddBundle={addBundle} onOpenCart={() => { setNotice(""); setCartOpen(true) }} onSignIn={() => setGate(true)} onOpenAI={message => { setInitialAiMessage(message?.trim() || ""); setAiMode(true) }} darkTheme={darkTheme} onToggleTheme={() => setDarkTheme(v=>!v)} />}
-    {process.env.NODE_ENV !== "production" && <div className="pointer-events-none fixed bottom-2 left-2 z-50 rounded-full bg-black/70 px-3 py-1 text-[11px] text-white">Catalog: {catalogSource === "api" ? "database (/api/products)" : "local demo fallback"}</div>}{gate && <Modal title="Commerce, from the other side." onClose={() => setGate(false)}><Wordmark /><p className="my-6 leading-7 text-slate-600">One catalog. One intelligence layer. Enter the REZLEE merchant workspace to review opportunities, edit products, and publish bundles back to this store.</p><p className="mb-6 rounded-xl bg-orange-50 p-4 text-sm text-orange-900">Demo access only, not authentication. Price, stock and rule edits are saved to the database when it is connected; everything else stays in memory.</p><Button onClick={() => { setGate(false); setMerchant(true); window.scrollTo({ top: 0 }) }}>Enter demo workspace â†’</Button></Modal>}
+    {process.env.NODE_ENV !== "production" && <div className="pointer-events-none fixed bottom-2 left-2 z-50 rounded-full bg-black/70 px-3 py-1 text-[11px] text-white">Catalog: {catalogSource === "api" ? "database (/api/products)" : "local demo fallback"}</div>}{gate && <Modal title="Commerce, from the other side." onClose={() => setGate(false)}><Wordmark /><p className="my-6 leading-7 text-slate-600">One catalog. One intelligence layer. Enter the Rezalee merchant workspace to review opportunities, edit products, and publish bundles back to this store.</p><p className="mb-6 rounded-xl bg-orange-50 p-4 text-sm text-orange-900">Demo access only, not authentication. Price, stock and rule edits are saved to the database when it is connected; everything else stays in memory.</p><Button onClick={() => { setGate(false); setMerchant(true); window.scrollTo({ top: 0 }) }}>Enter demo workspace â†’</Button></Modal>}
     {cartOpen && <Modal title="Your shopping bag" onClose={() => setCartOpen(false)}>
       <p className="mb-5 text-sm text-slate-600">Purchasing preparation only. No payment or order will be placed.</p>
       {!cart.length && <div className="py-8 text-center"><LottieSlot label="Empty shopping bag" className="mx-auto max-w-xs" /><p className="mt-4">Your bag is empty. Start with a need, and find your fit.</p></div>}

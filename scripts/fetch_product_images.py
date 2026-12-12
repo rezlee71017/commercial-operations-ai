@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-REZLEE product image fetcher (Pexels, free).
+Rezalee product image fetcher (Pexels, free).
 
 Gives every catalog product its OWN photo (no photo is ever used twice),
 saves it as app/public/products/<id>.webp (4:3, 800x600), records the

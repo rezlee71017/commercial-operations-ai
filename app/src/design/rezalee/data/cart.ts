@@ -51,3 +51,9 @@ export class CartOperationGate {
     this.pending.delete(key)
   }
 }
+
+
+/** A changed cart invalidates any success message from a previous order. */
+export function cartUpdateState<T>(nextCart: T[]): { cart: T[]; checkoutMessage: "" } {
+  return { cart: nextCart, checkoutMessage: "" }
+}

@@ -52,7 +52,7 @@ def create_app(settings: Settings | None = None, router: ProviderRouter | None =
         yield
         await client.aclose()
 
-    app = FastAPI(title="REZLEE AI service", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="Rezalee AI service", version="0.2.0", lifespan=lifespan)
     origins = [origin.strip() for origin in settings.cors_origins.split(",") if origin.strip()]
     if origins:
         app.add_middleware(

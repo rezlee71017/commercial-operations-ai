@@ -28,7 +28,7 @@ web app 140 tests (Vitest), Python service 34 tests (pytest). All tests use mock
 | Python AI service: providers, router, read-only LangGraph shopping agent, FastAPI | Done, tested with mocks |
 | `POST /api/assistant`: web app to Python service to catalog tools (rate limited, token protected) | Done. Tested with mocks and once end to end locally with a scripted model. **Not yet run with a live model through the Python service** |
 | Agent evaluation harness (`npm run eval:agent`) | Done. Recorded runs: best 9 pass and 4 inconclusive, latest 3 pass and 9 inconclusive (free-tier limits). Inconclusive is never counted as a pass; reliability is **not** proven yet |
-| Website mounted at `/` (REZLEE UI: store, AI Mode chat, bundles, compare, merchant overview) | **Front-end demo, not connected to the backend**: synthetic catalog in `app/src/design/rezalee/data/demo.ts`, deterministic catalog matching in the chat (no live AI), no calls to the API routes. An optional `NEXT_PUBLIC_AI_ENDPOINT` hook exists in `chatAdapter.ts` but is not used by default |
+| Website mounted at `/` (Rezalee UI: store, AI Mode chat, bundles, compare, merchant overview) | **Front-end demo, not connected to the backend**: synthetic catalog in `app/src/design/rezalee/data/demo.ts`, deterministic catalog matching in the chat (no live AI), no calls to the API routes. An optional `NEXT_PUBLIC_AI_ENDPOINT` hook exists in `chatAdapter.ts` but is not used by default |
 | Supabase hosted database | Code path exists (`DATABASE_URL`); not connected to a real project |
 | Merchant and customer authentication, carts, checkout | Planned |
 | RAG (documents, policies), Ragas evaluation, comparison and compatibility features in the agent | Planned |
@@ -37,7 +37,7 @@ web app 140 tests (Vitest), Python service 34 tests (pytest). All tests use mock
 
 ```mermaid
 flowchart LR
-  UI[REZLEE website with local demo data] -.->|not connected yet| API
+  UI[Rezalee website with local demo data] -.->|not connected yet| API
   subgraph Web[Next.js app]
     API[API routes] --> RUN[Workflow runner]
     RUN --> AGENT[TS tool-using agent]
@@ -66,7 +66,7 @@ the Python agent is read-only and enforces a customer's budget inside its tools.
 
 | Path | What is there |
 |---|---|
-| `app/` | Next.js web app: `src/core` (policy, agent, providers), `src/db` (Drizzle, execution), `src/app/api` (routes), `src/design/rezalee` (REZLEE UI) |
+| `app/` | Next.js web app: `src/core` (policy, agent, providers), `src/db` (Drizzle, execution), `src/app/api` (routes), `src/design/rezalee` (Rezalee UI) |
 | `ai-service/` | Python service (FastAPI, Pydantic, LangGraph): see its README |
 | `docs/` | API reference, decision records, Figma integration and Figma Make prompts, Supabase notes |
 | `eval/` | Recorded agent evaluation results and `eval_history.py` (summary across the recorded runs) |
@@ -134,7 +134,7 @@ The baseline and the B/C comparison are not built yet.
 ## Roadmap
 
 1. Define the API contract (typed endpoints and schemas) shared by the website, the Python service and the database.
-2. Connect the REZLEE website to the API (products first, then the chat, the run stream and approvals); the server owns catalog, price and stock.
+2. Connect the Rezalee website to the API (products first, then the chat, the run stream and approvals); the server owns catalog, price and stock.
 3. Run the Python service with a live model (Gemini, then OpenRouter) and measure it with an evaluation set.
 4. Authentication (merchant login first), then Supabase for real.
 5. Comparison, compatibility and bundle tools in the Python agent; RAG with pgvector; Ragas evaluation.

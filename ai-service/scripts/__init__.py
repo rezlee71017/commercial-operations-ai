@@ -1,1 +1,1 @@
-"""Operational scripts for the REZLEE AI service."""
+"""Operational scripts for the Rezalee AI service."""

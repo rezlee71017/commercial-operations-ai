@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { applyCartQuote, CartOperationGate } from "./cart"
+import { applyCartQuote, CartOperationGate, cartUpdateState } from "./cart"
 
 const quote = (qty: number, stock = 5) => ({
   items: [{ product: { id: "p1", stock }, qty, unitPriceCents: 2500 }],
@@ -33,5 +33,13 @@ describe("cart quote reducer", () => {
     expect(gate.begin("p1:1")).toBe(false)
     gate.finish("p1:1")
     expect(gate.begin("p1:1")).toBe(true)
+  })
+})
+
+
+describe("cart change messaging", () => {
+  it("clears a previous checkout success message whenever cart contents change", () => {
+    const next = cartUpdateState([{ productId: "p2", qty: 1, unitPriceCents: 3200 }])
+    expect(next).toEqual({ cart: [{ productId: "p2", qty: 1, unitPriceCents: 3200 }], checkoutMessage: "" })
   })
 })

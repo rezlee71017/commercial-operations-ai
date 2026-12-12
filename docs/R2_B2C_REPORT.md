@@ -1,4 +1,4 @@
-# REZLEE R2-B2C — Verification preparation and documentation alignment
+# Rezalee R2-B2C — Verification preparation and documentation alignment
 
 ## Scope
 

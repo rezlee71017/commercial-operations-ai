@@ -1,6 +1,6 @@
-# REZLEE AI service
+# Rezalee AI service
 
-FastAPI + Pydantic + LangGraph service for the REZLEE customer assistant. The Next.js app is the only browser-facing bridge: the browser calls `POST /api/assistant`, and Next.js calls this service server-side. Provider credentials and the service URL stay server-side.
+FastAPI + Pydantic + LangGraph service for the Rezalee customer assistant. The Next.js app is the only browser-facing bridge: the browser calls `POST /api/assistant`, and Next.js calls this service server-side. Provider credentials and the service URL stay server-side.
 
 ## Implemented surface
 

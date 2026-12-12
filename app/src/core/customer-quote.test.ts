@@ -9,6 +9,10 @@ describe("customer bundle quote", () => {
     expect(quote.sellerDiscount).toMatchObject({ appliedPct: 0, source: "seller_rules", outcome: "none_offered" })
     expect(quote.totalCents).toBe(quote.subtotalCents)
     expect(quote.status).toBe("validated")
+    const ruleIds = quote.checks.map(check => check.rule)
+    expect(ruleIds.filter(rule => rule === "products_exist")).toHaveLength(1)
+    expect(ruleIds.filter(rule => rule === "stock_available")).toHaveLength(1)
+    expect(new Set(ruleIds).size).toBe(ruleIds.length)
     expect(JSON.stringify(quote)).not.toContain("costCents")
     expect(JSON.stringify(quote)).not.toContain("marginPct")
   })
@@ -22,6 +26,16 @@ describe("customer bundle quote", () => {
     expect(buildCustomerQuote(outOfStock, seedProducts, defaultRules).checks.some(check => check.rule === "stock_available" && !check.passed)).toBe(true)
     const cartQuote = CustomerQuoteInput.parse({ purpose: "cart", items: [{ productId: "phone-a1", qty: 1 }] })
     expect(buildCustomerQuote(cartQuote, seedProducts, defaultRules).checks.some(check => check.rule === "min_margin")).toBe(false)
+  })
+
+  it("keeps product and stock checks for cart quotes without duplicating bundle checks", () => {
+    const missing = buildCustomerQuote(CustomerQuoteInput.parse({ purpose: "cart", items: [{ productId: "unknown", qty: 1 }] }), seedProducts, defaultRules)
+    expect(missing.status).toBe("blocked")
+    expect(missing.checks.map(check => check.rule)).toEqual(["products_exist", "stock_available"])
+
+    const outOfStock = buildCustomerQuote(CustomerQuoteInput.parse({ purpose: "cart", items: [{ productId: "screen-a1", qty: 1 }] }), seedProducts, defaultRules)
+    expect(outOfStock.status).toBe("blocked")
+    expect(outOfStock.checks.find(check => check.rule === "stock_available")?.passed).toBe(false)
   })
 
   it("rejects browser-supplied prices, discounts and stock", () => {

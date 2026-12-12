@@ -1,10 +1,10 @@
-# REZLEE R2 Known Issues
+# Rezalee R2 Known Issues
 
 Last updated: 2026-12-12
 
 ## Data and analytics
 
-- The default REZLEE catalog and 90-day order history are deterministic synthetic demo records. AI Hub marks synthetic order counts and synthetic catalog product counts in every view. Do not present these as live merchant performance.
+- The default Rezalee catalog and 90-day order history are deterministic synthetic demo records. AI Hub marks synthetic order counts and synthetic catalog product counts in every view. Do not present these as live merchant performance.
 - AI Hub reads the latest 5,000 orders, the latest 100 workflow runs and the latest 40 audit records. Order lines are indexed once per request for bundle aggregation. The API labels when the order history reaches its 5,000-record cap; pagination is not implemented.
 - The 7-day forecast is a simple trailing 7-calendar-day revenue average multiplied by 7. It is an estimate, not a predictive model; it does not model seasonality, campaigns, inventory constraints or demand changes.
 - Bundle performance means multi-product order co-occurrence. It is not proof of causal cross-sell lift or a curated bundle's conversion rate.

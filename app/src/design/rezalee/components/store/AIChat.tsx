@@ -16,7 +16,7 @@ const EMPTY_MEMORY: AssistantMemory = { preferredCategories: [], preferredBrands
 const WELCOME: Msg = {
   id: "welcome",
   role: "assistant",
-  text: "Hi, I'm REZLEE's shopping assistant. Tell me what you're trying to accomplish, your budget, or the products you're considering. I'll work from the current catalog and clearly distinguish confirmed compatibility from unknown details.",
+  text: "Hi, I'm Rezalee's shopping assistant. Tell me what you're trying to accomplish, your budget, or the products you're considering. I'll work from the current catalog and clearly distinguish confirmed compatibility from unknown details.",
 }
 
 const INITIAL_ASSISTANT_STATE: AssistantState = {
@@ -81,6 +81,7 @@ export default function AIChat({
   onToggleTheme: () => void
 }) {
   const [assistant, setAssistant, assistantHydrated] = usePersistedState<AssistantState>("assistant", INITIAL_ASSISTANT_STATE, isAssistantState)
+  const [aiServiceStatus, setAiServiceStatus] = useState<"checking" | "online" | "offline" | "not_configured">("checking")
   const [input, setInput] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
@@ -109,6 +110,19 @@ export default function AIChat({
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" })
   }, [messages, busy])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch("/api/assistant/status", { signal: controller.signal, cache: "no-store" })
+      .then(async response => {
+        if (!response.ok) throw new Error("status unavailable")
+        const body: unknown = await response.json()
+        const status = typeof body === "object" && body !== null && "status" in body ? body.status : null
+        setAiServiceStatus(status === "online" || status === "offline" || status === "not_configured" ? status : "offline")
+      })
+      .catch(() => { if (!controller.signal.aborted) setAiServiceStatus("offline") })
+    return () => controller.abort()
+  }, [])
 
   useEffect(() => () => requestController.current?.abort(), [])
 
@@ -309,9 +323,10 @@ export default function AIChat({
       <header className="sticky top-0 z-30 border-b border-[var(--rz-border)] bg-[var(--rz-surface)]/95 backdrop-blur">
         <div className="mx-auto flex max-w-[1500px] items-center justify-between gap-3 px-4 py-3 md:px-6">
           <div className="flex min-w-0 items-center gap-3">
-            <button onClick={onShop} aria-label="Return to REZLEE storefront" className="shrink-0"><Wordmark /></button>
+            <button onClick={onShop} aria-label="Return to Rezalee storefront" className="shrink-0"><Wordmark /></button>
             <span className="hidden rounded-full bg-[var(--rz-green)] px-3 py-1.5 text-xs font-semibold text-white sm:inline-flex">AI Mode</span>
             <span className="hidden rounded-full border border-[var(--rz-border)] px-3 py-1.5 text-xs text-[var(--rz-muted)] sm:inline-flex">{products.length > 0 && products.every(product => product.isSynthetic) ? "SYNTHETIC DEMO DATA" : "CATALOG DATA"}</span>
+            <span role="status" aria-live="polite" className="inline-flex rounded-full border border-[var(--rz-border)] px-2 py-1.5 text-[10px] sm:px-3 sm:text-xs">{aiServiceStatus === "checking" ? "AI checking" : aiServiceStatus === "online" ? "AI online" : aiServiceStatus === "not_configured" ? "AI setup needed" : "AI offline"}</span>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <button onClick={() => setHistoryOpen(value => !value)} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs lg:hidden" aria-expanded={historyOpen}>History</button>
@@ -340,7 +355,7 @@ export default function AIChat({
         <main className="min-w-0 px-4 pb-36 pt-7 sm:px-6 lg:px-10 lg:pt-10">
           <section className="mx-auto max-w-4xl">
             <div className="mb-8 text-center">
-              <p className="mb-3 text-xs font-semibold uppercase tracking-[.2em] text-[var(--rz-orange)]">REZLEE · AI shopping workspace</p>
+              <p className="mb-3 text-xs font-semibold uppercase tracking-[.2em] text-[var(--rz-orange)]">Rezalee · AI shopping workspace</p>
               <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-5xl">What are you trying to make happen?</h1>
               <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-[var(--rz-muted)]">Describe the outcome, not just the product. Discover options, compare trade-offs, and build a setup from one connected catalog.</p>
               <div className="mt-5 flex flex-wrap justify-center gap-2">

@@ -64,7 +64,7 @@ export function buildSyntheticHistory(now = new Date()) {
   return { orderRows, itemRows };
 }
 
-// Fills an empty database with the REZLEE catalog (the one the storefront shows). Safe to call many times.
+// Fills an empty database with the Rezalee catalog (the one the storefront shows). Safe to call many times.
 export async function seedRezleeIfEmpty(db: Db): Promise<boolean> {
   const [row] = await db.select({ n: count() }).from(products);
   if (Number(row.n) > 0) return false;

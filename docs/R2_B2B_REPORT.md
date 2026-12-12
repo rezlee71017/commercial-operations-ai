@@ -1,4 +1,4 @@
-# REZLEE R2-B2B Report — Seller AI Hub + Polish
+# Rezalee R2-B2B Report — Seller AI Hub + Polish
 
 ## Source baseline
 
@@ -13,7 +13,7 @@ Reference: <https://ranjit-redekar.github.io/IntelliCart/admin/#/ai-hub>
 
 The reference AI Hub presents 24 capability cards in four groups. Its page identifies the signals as mock; the list below is used only as a UX/pattern reference.
 
-| Group | Reference widgets | REZLEE mapping |
+| Group | Reference widgets | Rezalee mapping |
 |---|---|---|
 | Analytics & Insights | Sales Copilot; Trend Spotter; Daily Briefing; Forecasting; Anomaly Alerts | Implemented: order-backed sales trend and a clearly estimated trailing-7-day forecast. Not implemented: conversational Sales Copilot, Daily Briefing and anomaly detection (no validated anomaly baseline). |
 | Operations | Inventory & Reorder; Pricing Agent; Return Analyzer; Vendor Scorecard; Logistics Agent; Fraud & Risk Triage | Implemented: days of cover and transparent stock/relative-overstock risk. Partial: pricing what-if is only unit-economics simulation, not automated pricing. Not implemented: returns, supplier, logistics and fraud analytics (no source data). |
@@ -40,7 +40,7 @@ The reference AI Hub presents 24 capability cards in four groups. Its page ident
 | Seller bundle tier editor | IMPLEMENTED-UNTESTED | Rules page adds seller-configured tiers; no default tier values are invented. Server clamps by max discount and validates minimum margin. |
 | Inventory vs Catalog clarity | IMPLEMENTED-UNTESTED | Workspace descriptions distinguish stock operations from customer-facing product content. |
 | Orders navigation | IMPLEMENTED-UNTESTED | Seller Workspace links to `/orders`, which now displays item names, subtotal, seller discount and total from B2A. |
-| Dark/light, responsive and accessibility basics | IMPLEMENTED-UNTESTED | Uses REZLEE CSS tokens, responsive grids/tables, labels, status/alert roles and keyboard-operable controls. |
+| Dark/light, responsive and accessibility basics | IMPLEMENTED-UNTESTED | Uses Rezalee CSS tokens, responsive grids/tables, labels, status/alert roles and keyboard-operable controls. |
 | Error boundary and loading skeleton | IMPLEMENTED-UNTESTED | AI Hub section boundary and async loading skeleton. |
 | Full browser E2E smoke | PLANNED | No browser automation dependency or end-to-end runner added. |
 

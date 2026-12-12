@@ -16,6 +16,22 @@ const CACHE_MS = 10_000
 const TIMEOUT_MS = 20_000 // the first request after a server start also prepares the database
 
 const copy = (p: MerchantProduct): MerchantProduct => ({ ...p, specs: { ...p.specs }, strengths: [...p.strengths] })
+
+export function deriveDynamicProductClaims(product: MerchantProduct): MerchantProduct {
+  const hasReferencePriceClaim = product.strengths.some(value => /(?:within a \$150 budget|(?:at or below|above) the \$150 reference price)/i.test(value))
+  const strengths = product.strengths.filter(value => !/(?:within a \$150 budget|(?:at or below|above) the \$150 reference price)/i.test(value))
+  if (hasReferencePriceClaim) strengths.push(product.priceCents <= 15_000 ? "At or below the $150 reference price" : "Above the $150 reference price")
+
+  const generatedLimitation = /^(?:out of stock(?:; above the \$150 reference price)?|above the \$150 reference price|no recorded limitation)$/i.test(product.limitation)
+  const legacyLimitation = /out of stock; above \$150/i.test(product.limitation)
+  const limitation = generatedLimitation || legacyLimitation
+    ? [product.stock <= 0 ? "Out of stock" : "", product.priceCents > 15_000 ? "Above the $150 reference price" : ""].filter(Boolean).join("; ") || "No recorded limitation"
+    : product.stock <= 0 && !/out of stock/i.test(product.limitation)
+      ? `Out of stock · ${product.limitation || "No additional limitation recorded"}`
+      : product.limitation
+  return { ...product, strengths, limitation }
+}
+
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v)
 const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every(x => typeof x === "string")
 
@@ -39,14 +55,14 @@ export function mapApiProducts(payload: unknown, costById: Map<string, number>):
     if (costCents === undefined) return null
     const compat: Record<string, Compatibility> = {}
     for (const c of compatibleWith) compat[c] = "confirmed"
-    out.push({
+    out.push(deriveDynamicProductClaims({
       id, name, brand, category, kind, priceCents, costCents, stock, imageUrl: productImage(id) ?? imageUrl,
       isSynthetic: raw.isSynthetic === true,
       specs: specs as Record<string, string>,
       strengths, limitation, compatibleWith,
       complementaryWith: compatibleWith,
       compatibility: compat,
-    })
+    }))
   }
   return out
 }
@@ -73,8 +89,8 @@ async function fetchCatalog(): Promise<MerchantProduct[]> {
     return remote
   }
   source = "demo"
-  if (typeof window !== "undefined") console.warn("REZLEE: /api/products is unavailable, showing the local synthetic catalog.")
-  return products.map(copy)
+  if (typeof window !== "undefined") console.warn("Rezalee: /api/products is unavailable, showing the local synthetic catalog.")
+  return products.map(product => deriveDynamicProductClaims(copy(product)))
 }
 
 let cache: { at: number; promise: Promise<MerchantProduct[]> } | null = null

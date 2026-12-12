@@ -1,4 +1,4 @@
-# REZLEE R2 State
+# Rezalee R2 State
 
 Last updated: 2026-12-12
 

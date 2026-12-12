@@ -3,7 +3,7 @@
 Status: accepted (2026-11-28). Updates 0005 (the path and the source of the UI).
 
 ## Context
-Three UI lines existed: the earlier Figma export (`design/figma`, branch `feat/rezlee-ui-refresh`), a lean Ink & Coral port (commit 2bc5550, tag `archive/ink-coral-ui`) and the Vite preview (`snapshot/rezalee-preview`: REZLEE brand, 100-product catalog, AI Mode, merchant workspace with approvals). The preview is the newest and the most complete line, and it is the design direction going forward.
+Three UI lines existed: the earlier Figma export (`design/figma`, branch `feat/rezlee-ui-refresh`), a lean Ink & Coral port (commit 2bc5550, tag `archive/ink-coral-ui`) and the Vite preview (`snapshot/rezalee-preview`: Rezalee brand, 100-product catalog, AI Mode, merchant workspace with approvals). The preview is the newest and the most complete line, and it is the design direction going forward.
 
 ## Decision
 - `app/src/design/rezalee` is the only storefront and merchant UI, mounted by `app/src/app/(figma)`.

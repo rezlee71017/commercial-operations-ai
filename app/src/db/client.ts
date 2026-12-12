@@ -71,7 +71,7 @@ export function openConfigured(): DbHandle {
   return url ? openHosted(url) : openLocal(process.env.DB_DIR ?? ".data/pgdata");
 }
 
-// REZLEE catalog by default; CATALOG=legacy loads the old 15-product test catalog.
+// Rezalee catalog by default; CATALOG=legacy loads the old 15-product test catalog.
 export function seedCatalog(db: Db): Promise<boolean> {
   return process.env.CATALOG === "legacy" ? seedIfEmpty(db) : seedRezleeIfEmpty(db);
 }

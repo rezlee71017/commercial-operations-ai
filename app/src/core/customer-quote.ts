@@ -95,9 +95,10 @@ export function buildCustomerQuote(input: CustomerQuoteInput, catalog: Product[]
         : result.rule === "within_budget"
           ? result.passed ? "The server-calculated total is within the stated budget." : "The server-calculated total exceeds the stated budget."
           : result.detail,
-  })) : []
-  checks.push({ rule: "products_exist", passed: missingProductIds.length === 0, detail: missingProductIds.length ? "One or more products are no longer in the catalog." : "All products exist in the current catalog." })
-  checks.push({ rule: "stock_available", passed: cartStockOk, detail: cartStockOk ? "All requested quantities are available." : "One or more requested quantities exceed current stock." })
+  })) : [
+    { rule: "products_exist", passed: missingProductIds.length === 0, detail: missingProductIds.length ? "One or more products are no longer in the catalog." : "All products exist in the current catalog." },
+    { rule: "stock_available", passed: cartStockOk, detail: cartStockOk ? "All requested quantities are available." : "One or more requested quantities exceed current stock." },
+  ]
   const subtotalCents = evaluation?.subtotalCents ?? items.reduce((sum, item) => sum + item.lineTotalCents, 0)
   const totalCents = evaluation?.totalCents ?? subtotalCents
   return {

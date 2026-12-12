@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import "@/design/rezalee/rezalee.css"
 
 export const metadata: Metadata = {
-  title: "REZLEE: shopping intelligence and commercial operations",
+  title: "Rezalee: shopping intelligence and commercial operations",
   description: "AI-assisted product discovery, comparison, bundles and human-approved merchant operations",
   icons: { icon: "/rezalee-favicon.svg" },
 }

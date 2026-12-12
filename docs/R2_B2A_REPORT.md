@@ -1,4 +1,4 @@
-# REZLEE R2-B2A Report — Seller-rule fixes + demo commerce loop
+# Rezalee R2-B2A Report — Seller-rule fixes + demo commerce loop
 
 ## Source baseline and scope
 

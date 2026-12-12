@@ -10,7 +10,7 @@ import type { ChatRequest, ChatResponse, MerchantProduct } from "../types"
 import { products as demoProducts } from "./demo"
 import { trackEvent } from "./events"
 
-let previousRequest = ""
+const previousRequestBySession = new Map<string, string>()
 const money = (n: number) => `$${(n / 100).toFixed(n % 100 ? 2 : 0)}`
 
 const AI_ENDPOINT = "/api/assistant"
@@ -121,9 +121,15 @@ async function callRealAI(request: ChatRequest, catalog: MerchantProduct[], opti
 
 function deterministicMatch(request: ChatRequest, catalog: MerchantProduct[]): ChatResponse {
   trackEvent({ type: "ask", query: request.message })
-  const isFollowUp = /cheaper|with |under \$|compare|more battery|better specs|another|else/i.test(request.message)
+  const sessionId = request.sessionId?.trim()
+  const previousRequest = sessionId ? previousRequestBySession.get(sessionId) ?? "" : ""
+  const isFollowUp = /^(?:show a cheaper option|cheaper option|lower price|less expensive|better spec(?:ification)?s?|compare (?:these options|the options|alternatives)|what goes well with (?:this|these)|show accessories|show related products|raise my budget|change my requirements|more battery|another option|anything else|under \$\s*\d+(?:\.\d+)?|with (?:this|these|my current))/i.test(request.message.trim())
   const effectiveMessage = isFollowUp && previousRequest ? `${previousRequest} ${request.message}` : request.message
-  previousRequest = effectiveMessage
+  if (sessionId) {
+    previousRequestBySession.delete(sessionId)
+    previousRequestBySession.set(sessionId, effectiveMessage)
+    if (previousRequestBySession.size > 100) previousRequestBySession.delete(previousRequestBySession.keys().next().value!)
+  }
   const q = effectiveMessage.toLowerCase()
 
   const budgetMatch = q.match(/(?:under|below|max(?:imum)?|budget(?: of)?|less than|to)\s*\$?\s*(\d+(?:\.\d+)?)/)
@@ -274,4 +280,4 @@ export async function sendMessage(
 }
 
 /** Exported pure helpers for unit tests. */
-export const _test = { hasWord, deterministicMatch }
+export const _test = { hasWord, deterministicMatch, previousRequestBySession }

@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react"
+import { useEffect, useMemo, useState, type FormEvent } from "react"
 import { usePersistedState } from "../../hooks/usePersistedState"
 import AnalyticsPanel from "./AnalyticsPanel"
 import AIHubPanel from "./AIHubPanel"
@@ -18,13 +18,17 @@ type Props = {
   rules: Rules
   bundles: Proposal[]
   onSaveRules: (rules: Rules) => Promise<boolean> | boolean
-  onSubmitRequest: (request: string, failure: boolean) => void
+  onSubmitRequest: (request: string) => Promise<void> | void
   onApprove: (id: string, note: string) => void
   onReject: (id: string, note: string) => void
   onRetry: (id: string) => void
   onEditProposal: (id: string, proposal: Proposal) => void
   onEditProduct: (id: string, priceCents: number, stock: number) => Promise<string | null>
   persisted?: boolean
+  notice?: string
+  onRefreshRuns?: () => Promise<boolean>
+  operatorToken: string
+  onOperatorTokenChange: (token: string) => void
   onExit: () => void
   darkTheme: boolean
   onToggleTheme: () => void
@@ -68,12 +72,12 @@ function stockLabel(product: MerchantProduct, products: MerchantProduct[]): stri
 }
 
 export default function Workspace(props: Props) {
-  const { products, runs, rules, bundles, onSaveRules, onSubmitRequest, onExit, persisted, darkTheme, onToggleTheme } = props
+  const { products, runs, rules, bundles, onSaveRules, onSubmitRequest, onExit, persisted, notice, onRefreshRuns, operatorToken, onOperatorTokenChange, darkTheme, onToggleTheme } = props
   const [tab, setTab] = usePersistedState<WorkspaceTab>("workspace", "Overview", isWorkspaceTab)
   const [category, setCategory] = useState("All")
   const [query, setQuery] = useState("")
   const [request, setRequest] = useState("")
-  const [failure, setFailure] = useState(false)
+  const [copilotError, setCopilotError] = useState("")
   const [draft, setDraft] = useState(rules)
   const [syncedRules, setSyncedRules] = useState(rules)
   if (syncedRules !== rules) { setSyncedRules(rules); setDraft(rules) }
@@ -93,6 +97,10 @@ export default function Workspace(props: Props) {
   const [tierMinItems, setTierMinItems] = useState("")
   const [tierMinCategories, setTierMinCategories] = useState("")
   const [tierDiscount, setTierDiscount] = useState("")
+
+  useEffect(() => {
+    if ((tab === "Overview" || tab === "Approvals") && onRefreshRuns) void onRefreshRuns()
+  }, [tab, onRefreshRuns])
 
   const pending = runs.filter(run => run.status === "awaiting_approval")
   const low = products.filter(product => product.stock > 0 && product.stock <= 5)
@@ -117,18 +125,27 @@ export default function Workspace(props: Props) {
     setPrice((product.priceCents / 100).toString())
     setStock(product.stock.toString())
   }
-  const submitCopilot = (event: FormEvent<HTMLFormElement>) => {
+  const submitCopilot = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!request.trim()) return
-    onSubmitRequest(request.trim(), failure)
-    setRequest("")
-    setFailure(false)
-    choose("Approvals")
+    setCopilotError("")
+    try {
+      await onSubmitRequest(request.trim())
+      setRequest("")
+      choose("Approvals")
+    } catch (error) {
+      setCopilotError(error instanceof Error ? error.message : "The operations request could not be completed.")
+    }
   }
-  const prepareOpportunity = (proposal: Proposal) => {
+  const prepareOpportunity = async (proposal: Proposal) => {
     const requestText = proposal.id === "creator" ? "Prepare a creator kit" : "Create a remote-work bundle"
-    onSubmitRequest(requestText, false)
-    choose("Approvals")
+    setCopilotError("")
+    try {
+      await onSubmitRequest(requestText)
+      choose("Approvals")
+    } catch (error) {
+      setCopilotError(error instanceof Error ? error.message : "The operations request could not be completed.")
+    }
   }
   const addBundleTier = () => {
     const minItemCount = Number(tierMinItems)
@@ -165,8 +182,8 @@ export default function Workspace(props: Props) {
 
   return <div data-theme={darkTheme ? "dark" : "light"} className="rz-workspace min-h-screen bg-[var(--rz-bg)] text-[var(--rz-text)] md:flex">
     <aside className="flex shrink-0 flex-col border-b border-[var(--rz-border)] bg-[var(--rz-surface)] p-5 md:sticky md:top-0 md:h-screen md:w-60 md:border-b-0 md:border-r md:p-6">
-      <button onClick={onExit} aria-label="REZLEE storefront" className="min-h-11 text-left"><Wordmark /></button>
-      <div className="mb-6 mt-7 flex items-center gap-3 rounded-xl border border-[var(--rz-border)] bg-[var(--rz-bg)] p-3"><span className="grid h-9 w-9 place-items-center rounded-lg bg-[var(--rz-orange)] text-sm text-white">R</span><div><p className="text-sm font-medium">REZLEE Store</p><p className="text-xs text-[var(--rz-muted)]">Demo workspace</p></div></div>
+      <button onClick={onExit} aria-label="Rezalee storefront" className="min-h-11 text-left"><Wordmark /></button>
+      <div className="mb-6 mt-7 flex items-center gap-3 rounded-xl border border-[var(--rz-border)] bg-[var(--rz-bg)] p-3"><span className="grid h-9 w-9 place-items-center rounded-lg bg-[var(--rz-orange)] text-sm text-white">R</span><div><p className="text-sm font-medium">Rezalee Store</p><p className="text-xs text-[var(--rz-muted)]">Demo workspace</p></div></div>
       <p className="mb-3 text-xs uppercase tracking-[.15em] text-[var(--rz-muted)]">Commercial operations</p>
       <nav aria-label="Merchant" className="flex gap-1 overflow-x-auto md:flex-col">{navigation.map(([name, icon]) => <button key={name} onClick={() => choose(name)} aria-current={tab === name ? "page" : undefined} className={`flex min-h-11 shrink-0 items-center gap-3 rounded-lg px-3 text-left text-sm ${tab === name ? "bg-[var(--rz-green)] font-medium text-white" : "text-[var(--rz-muted)] hover:bg-[var(--rz-bg)]"}`}><Icon name={icon} size={18} />{name}{name === "Approvals" && <span className="ml-auto rounded bg-white/15 px-2 text-xs">{pending.length}</span>}</button>)}</nav>
       <div className="mt-auto pt-7"><a href="/orders" className="flex min-h-11 items-center gap-2 text-sm text-[var(--rz-muted)]">Orders ↗</a><button onClick={onExit} className="flex min-h-11 items-center gap-2 text-sm text-[var(--rz-muted)]">↗ View customer store</button><div className="mt-4 border-t border-[var(--rz-border)] pt-4"><p className="text-sm">Alex Morgan <span className="ml-2 text-xs text-[var(--rz-muted)]">Demo owner</span></p><p className="mt-2 text-xs text-[var(--rz-muted)]">{persisted ? "Connected to database" : "In-memory prototype · Not connected"}</p></div></div>
@@ -175,6 +192,7 @@ export default function Workspace(props: Props) {
     <main className="min-w-0 flex-1">
       <header className="flex min-h-20 flex-wrap items-center justify-between gap-3 border-b border-[var(--rz-border)] px-5 md:px-9"><p className="text-sm text-[var(--rz-muted)]">Workspace <span className="px-3">/</span><span className="text-[var(--rz-text)]">{tab}</span></p><div className="flex items-center gap-3"><button type="button" onClick={onToggleTheme} aria-pressed={darkTheme} aria-label={darkTheme ? "Switch to light mode" : "Switch to dark mode"} className="min-h-11 rounded-lg border border-[var(--rz-border)] px-3 text-xs">{darkTheme ? "☀ Light" : "☾ Dark"}</button><Badge /></div></header>
       <div className="mx-auto max-w-[1500px] p-5 md:p-9">
+        {notice && <p role="alert" className="mb-5 rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-800">{notice}</p>}
         <div className="mb-7 flex flex-wrap items-start justify-between gap-4"><div><p className="mb-2 text-xs uppercase tracking-[.15em] text-[var(--rz-orange)]">Intelligence. With oversight.</p><h1 className="font-display text-3xl font-medium tracking-tight md:text-4xl">{tab === "Overview" ? "Your business, in focus." : tab}</h1><p className="mt-3 max-w-2xl text-sm text-[var(--rz-muted)]">{tab === "Overview" ? "A shared view of your catalog, inventory, and decisions that need you." : tab === "Catalog" ? "Merchandising and customer-facing product content. Edit what shoppers see." : tab === "Inventory" ? "On-hand stock and stock adjustments. Demand-derived cover and sales velocity are in AI Hub." : tab === "AI Hub" ? "Order-backed analytics, operational signals and recommendations that remain subject to seller rules and human approval." : "Connected to the same catalog customers explore. Actions remain reviewable and policy-checked."}</p></div>{tab === "Overview" && <Button onClick={() => document.getElementById("overview-copilot")?.scrollIntoView({ behavior: "smooth", block: "start" })}>Open operations copilot <Icon name="arrow" size={16} /></Button>}</div>
 
         {tab === "Overview" && <>
@@ -187,9 +205,9 @@ export default function Workspace(props: Props) {
             <section className={panel}><div className="mb-4 flex items-center justify-between gap-3"><h2 className="text-lg">Inventory attention</h2><button onClick={() => choose("Inventory")} className="min-h-11 text-xs text-[var(--rz-orange)]">Manage ↗</button></div>{[...outOfStock, ...low, ...excess.filter(product => !low.includes(product) && !outOfStock.includes(product))].slice(0, 5).map(product => <div key={product.id} className="flex items-center gap-3 border-t border-[var(--rz-border)] py-3"><Photo src={product.imageUrl} alt={product.name} className="h-12 w-12 rounded-lg" illustrative={false}/><div className="min-w-0 flex-1"><p className="truncate text-sm">{product.name}</p><p className="mt-1 text-xs text-[var(--rz-muted)]">{product.category}</p></div><span className="text-right text-xs text-[var(--rz-muted)]">{product.stock} units<br/>{stockLabel(product, products)}</span></div>)}<p className="mt-3 text-xs leading-5 text-[var(--rz-muted)]">Low-stock threshold: 5 units. Relative excess is compared with the category median, not a demand forecast.</p></section>
           </div>
 
-          <section id="overview-copilot" className={`${panel} mb-6 scroll-mt-6`}><div className="mb-4 flex items-center gap-3 text-[var(--rz-orange)]"><Icon name="spark" /><span className="text-xs uppercase tracking-widest">Operations copilot · Deterministic demo</span></div><h2 className="mb-3 text-xl">What should we prepare?</h2><form onSubmit={submitCopilot}><textarea aria-label="Operations request" value={request} onChange={event => setRequest(event.target.value)} placeholder="Create a remote-work bundle, or prepare a creator kit…" className="min-h-24 w-full rounded-xl border border-[var(--rz-border)] bg-[var(--rz-bg)] p-4 text-sm"/><div className="mt-4 flex flex-wrap items-center justify-between gap-4"><label className="flex min-h-11 items-center gap-2 text-sm text-[var(--rz-muted)]"><input type="checkbox" checked={failure} onChange={event => setFailure(event.target.checked)}/>Simulate provider failure</label><Button disabled={!request.trim()}>Evaluate & prepare proposal →</Button></div></form><p className="mt-3 text-xs leading-5 text-[var(--rz-muted)]">Uses the supplied bundle templates and current catalog policy. No fake background reasoning or external execution.</p></section>
+          <section id="overview-copilot" className={`${panel} mb-6 scroll-mt-6`}><div className="mb-4 flex items-center gap-3 text-[var(--rz-orange)]"><Icon name="spark" /><span className="text-xs uppercase tracking-widest">Operations copilot · AI-backed workflow</span></div><h2 className="mb-3 text-xl">What should we prepare?</h2><form onSubmit={event => void submitCopilot(event)}><textarea aria-label="Operations request" value={request} onChange={event => setRequest(event.target.value)} placeholder="Create a remote-work bundle, or prepare a creator kit…" className="min-h-24 w-full rounded-xl border border-[var(--rz-border)] bg-[var(--rz-bg)] p-4 text-sm"/><div className="mt-4 flex flex-wrap items-center justify-between gap-4"><Button disabled={!request.trim()}>Send to operations agent →</Button></div>{copilotError && <p role="alert" className="mt-3 text-sm text-red-700">{copilotError}</p>}</form><p className="mt-3 text-xs leading-5 text-[var(--rz-muted)]">Requests are processed by the server workflow and recorded in the shared approval queue. Policy checks and human approval remain required.</p></section>
 
-          <section className={`${panel} mb-6`}><div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg">Catalog-based opportunities</h2><p className="mt-1 text-xs text-[var(--rz-muted)]">Suggestions use recorded complementary relationships, not co-purchase claims.</p></div></div><div className="grid gap-4 lg:grid-cols-2">{[bundle, creatorBundle].map(proposal => { const checks = checkProposal(proposal, rules, products); const ready = checks.every(check => check.passed); return <article key={proposal.id} className="rounded-xl border border-[var(--rz-border)] bg-[var(--rz-bg)] p-4"><p className="text-xs font-semibold uppercase tracking-wider text-[var(--rz-orange)]">Demo proposal template</p><h3 className="mt-2 text-lg font-semibold">{proposal.name}</h3><p className="mt-2 text-sm leading-6 text-[var(--rz-muted)]">{proposal.explanation}</p><div className="my-4 flex gap-2">{proposal.items.map(item => { const product = products.find(candidate => candidate.id === item.productId); return product ? <Photo key={item.productId} src={product.imageUrl} alt={product.name} className="h-16 w-16 rounded-lg" illustrative={false}/> : null })}</div><p className="mb-3 text-xs text-[var(--rz-muted)]">{ready ? "Current policy checks pass." : "Policy review required."} {checks.filter(check => !check.passed).map(check => check.rule).join(" · ")}</p><Button onClick={() => prepareOpportunity(proposal)}>Prepare for approval →</Button></article>})}</div></section>
+          <section className={`${panel} mb-6`}><div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg">Catalog-based opportunities</h2><p className="mt-1 text-xs text-[var(--rz-muted)]">Suggestions use recorded complementary relationships, not co-purchase claims.</p></div></div><div className="grid gap-4 lg:grid-cols-2">{[bundle, creatorBundle].map(proposal => { const checks = checkProposal(proposal, rules, products); const ready = checks.every(check => check.passed); return <article key={proposal.id} className="rounded-xl border border-[var(--rz-border)] bg-[var(--rz-bg)] p-4"><p className="text-xs font-semibold uppercase tracking-wider text-[var(--rz-orange)]">Demo proposal template</p><h3 className="mt-2 text-lg font-semibold">{proposal.name}</h3><p className="mt-2 text-sm leading-6 text-[var(--rz-muted)]">{proposal.explanation}</p><div className="my-4 flex gap-2">{proposal.items.map(item => { const product = products.find(candidate => candidate.id === item.productId); return product ? <Photo key={item.productId} src={product.imageUrl} alt={product.name} className="h-16 w-16 rounded-lg" illustrative={false}/> : null })}</div><p className="mb-3 text-xs text-[var(--rz-muted)]">{ready ? "Current policy checks pass." : "Policy review required."} {checks.filter(check => !check.passed).map(check => check.rule).join(" · ")}</p><Button onClick={() => void prepareOpportunity(proposal)}>Prepare for approval →</Button></article>})}</div></section>
 
           <div className="mb-6 grid gap-6 lg:grid-cols-2"><section className={panel}><h2 className="text-lg">Unmet demand signals</h2><p className="mt-1 text-xs text-[var(--rz-muted)]">No-match requests recorded in this browser session.</p>{getTrackedEvents().filter(event => event.type === "no_match").length ? getTrackedEvents().filter(event => event.type === "no_match").slice(-5).reverse().map((event, index) => <p key={`${event.query}-${index}`} className="mt-3 border-t border-[var(--rz-border)] pt-3 text-sm">{event.query}</p>) : <p className="mt-4 text-sm text-[var(--rz-muted)]">No unanswered shopping requests recorded yet.</p>}</section><section className={panel}><h2 className="text-lg">Recent recorded activity</h2>{activity.slice(0, 5).length ? activity.slice(0, 5).map(event => <button key={event.id} onClick={() => { const run = runs.find(item => item.id === event.runId); if (run) openRun(run) }} className="block min-h-12 w-full border-t border-[var(--rz-border)] py-3 text-left"><span className="block text-xs text-[var(--rz-muted)]">{event.runId} · {new Date(event.at).toLocaleString()}</span><span className="mt-1 block text-sm">{event.step}</span></button>) : <p className="mt-4 text-sm text-[var(--rz-muted)]">No recorded activity yet.</p>}</section></div>
 
@@ -200,9 +218,9 @@ export default function Workspace(props: Props) {
 
         {tab === "Inventory" && <section className="space-y-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-semibold">Inventory operations</h2><p className="mt-1 text-xs text-[var(--rz-muted)]">Operational stock snapshot · not a demand forecast.</p></div><div className="flex flex-wrap gap-2"><input aria-label="Search inventory" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search product" className="min-h-11 min-w-0 rounded-lg border border-[var(--rz-border)] bg-[var(--rz-surface)] px-3 text-sm"/><select aria-label="Inventory category" value={category} onChange={event => setCategory(event.target.value)} className="min-h-11 max-w-full rounded-lg border border-[var(--rz-border)] bg-[var(--rz-surface)] px-3 text-sm"><option value="All">All categories</option>{categories.map(item => <option key={item}>{item}</option>)}</select></div></div><div className="grid gap-3 sm:grid-cols-3"><article className={panel}><p className="text-xs text-[var(--rz-muted)]">Low stock · ≤ 5 units</p><p className="mt-2 font-display text-3xl">{low.length}</p></article><article className={panel}><p className="text-xs text-[var(--rz-muted)]">Out of stock</p><p className="mt-2 font-display text-3xl">{outOfStock.length}</p></article><article className={panel}><p className="text-xs text-[var(--rz-muted)]">Relative excess · &gt; 2× category median</p><p className="mt-2 font-display text-3xl">{excess.length}</p></article></div><div className={`${panel} overflow-hidden`}><div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left text-sm"><thead><tr className="border-b border-[var(--rz-border)] text-xs text-[var(--rz-muted)]">{["Product", "On hand", "Reserved", "Reorder point", "Days cover", "Stock alert", "Quick adjust"].map(label => <th key={label} className="px-3 pb-4 font-medium">{label}</th>)}</tr></thead><tbody>{filtered.map(product => <tr key={product.id} className="border-b border-[var(--rz-border)] last:border-0"><td className="px-3 py-3"><div className="flex items-center gap-3"><Photo src={product.imageUrl} alt={product.name} className="h-12 w-12 rounded-lg" illustrative={false}/><div className="min-w-0"><p className="max-w-64 truncate font-medium">{product.name}</p><p className="mt-1 text-xs text-[var(--rz-muted)]">{product.category}</p></div></div></td><td className="px-3 py-3 font-semibold tabular-nums">{product.stock}</td><td className="px-3 py-3 text-[var(--rz-muted)]" title="Reserved units are not present in the supplied data model">Not recorded</td><td className="px-3 py-3">5 units</td><td className="px-3 py-3 text-[var(--rz-muted)]" title="No timestamped demand series is available">Not derivable</td><td className="px-3 py-3"><span className={`rounded-full px-2.5 py-1.5 text-xs ${product.stock <= 0 ? "bg-red-100 text-red-800" : product.stock <= 5 ? "bg-amber-100 text-amber-800" : isRelativeExcess(product, products) ? "bg-orange-100 text-orange-800" : "bg-emerald-100 text-emerald-800"}`}>{stockLabel(product, products)}</span></td><td className="px-3 py-3"><button onClick={() => openEdit(product, "stock")} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs">Adjust stock</button></td></tr>)}</tbody></table></div>{!filtered.length && <p className="py-10 text-center text-sm text-[var(--rz-muted)]">No inventory records match the current filters.</p>}<p className="mt-4 text-xs leading-5 text-[var(--rz-muted)]">Reserved units and days of cover are not available in the supplied schema and are intentionally not estimated. Reorder point uses the existing 5-unit low-stock threshold. Relative excess is a category-median heuristic only.</p></div></section>}
 
-        {tab === "Approvals" && <section className="space-y-6"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-semibold">Human approval queue</h2><p className="mt-1 text-xs text-[var(--rz-muted)]">Approvals re-check the latest policy and current catalog stock.</p></div><span className="rounded-full bg-[var(--rz-green)] px-3 py-2 text-xs text-white">{pending.length} awaiting review</span></div><div className="flex flex-wrap gap-2">{runs.map(run => <button key={run.id} aria-pressed={run.id === selected?.id} onClick={() => setSelectedId(run.id)} className={`min-h-11 rounded-xl border px-3 text-xs ${run.id === selected?.id ? "border-[var(--rz-green)] bg-[var(--rz-green)] text-white" : "border-[var(--rz-border)] text-[var(--rz-muted)]"}`}>{run.id} · {run.status.replace(/_/g, " ")}</button>)}</div>{selected ? <RunDetail {...props} key={selected.id} run={selected} checks={checkProposal(selected.proposal, rules, products)}/> : <div className={`${panel} py-12 text-center text-sm text-[var(--rz-muted)]`}>No workflow runs have been recorded.</div>}<section className={panel}><h2 className="mb-5 text-lg">Recorded activity history</h2>{activity.length ? activity.map(event => <article key={event.id} className="grid gap-3 border-t border-[var(--rz-border)] py-4 md:grid-cols-[170px_1fr]"><time className="text-xs text-[var(--rz-muted)]">{new Date(event.at).toLocaleString()}</time><div><button onClick={() => setSelectedId(event.runId)} className="text-left text-sm font-medium hover:text-[var(--rz-orange)]">{event.runId} · {event.step}</button><p className="mt-1 text-sm leading-6 text-[var(--rz-muted)]">{event.message}</p></div></article>) : <p className="text-sm text-[var(--rz-muted)]">No activity events recorded.</p>}</section></section>}
+        {tab === "Approvals" && <section className="space-y-6"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-semibold">Human approval queue</h2><p className="mt-1 text-xs text-[var(--rz-muted)]">Approvals re-check the latest policy and current catalog stock.</p></div><span className="rounded-full bg-[var(--rz-green)] px-3 py-2 text-xs text-white">{pending.length} awaiting review</span></div><div className="flex flex-wrap gap-2">{runs.map(run => <button key={run.id} aria-pressed={run.id === selected?.id} onClick={() => setSelectedId(run.id)} className={`min-h-11 rounded-xl border px-3 text-xs ${run.id === selected?.id ? "border-[var(--rz-green)] bg-[var(--rz-green)] text-white" : "border-[var(--rz-border)] text-[var(--rz-muted)]"}`}>{run.id} · {run.status.replace(/_/g, " ")}</button>)}</div>{selected ? <RunDetail key={selected.id} run={selected} checks={checkProposal(selected.proposal, rules, products)} products={products} onApprove={props.onApprove} onReject={props.onReject} onRetry={props.onRetry} onEditProposal={props.onEditProposal}/> : <div className={`${panel} py-12 text-center text-sm text-[var(--rz-muted)]`}>No workflow runs have been recorded.</div>}<section className={panel}><h2 className="mb-5 text-lg">Recorded activity history</h2>{activity.length ? activity.map(event => <article key={event.id} className="grid gap-3 border-t border-[var(--rz-border)] py-4 md:grid-cols-[170px_1fr]"><time className="text-xs text-[var(--rz-muted)]">{new Date(event.at).toLocaleString()}</time><div><button onClick={() => setSelectedId(event.runId)} className="text-left text-sm font-medium hover:text-[var(--rz-orange)]">{event.runId} · {event.step}</button><p className="mt-1 text-sm leading-6 text-[var(--rz-muted)]">{event.message}</p></div></article>) : <p className="text-sm text-[var(--rz-muted)]">No activity events recorded.</p>}</section></section>}
 
-        {tab === "AI Hub" && <ErrorBoundary label="AI Hub"><AIHubPanel /></ErrorBoundary>}
+        {tab === "AI Hub" && <ErrorBoundary label="AI Hub"><AIHubPanel operatorToken={operatorToken} onOperatorTokenChange={onOperatorTokenChange} /></ErrorBoundary>}
 
         {tab === "Insights" && <AnalyticsPanel products={products} runs={runs} synthetic={!persisted}/>}
 

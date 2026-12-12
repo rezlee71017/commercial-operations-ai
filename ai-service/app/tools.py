@@ -66,6 +66,9 @@ def _view(p: dict[str, Any]) -> dict[str, Any]:
         "id": p["id"],
         "name": p["name"],
         "category": p["category"],
+        "brand": p.get("brand", ""),
+        "kind": p.get("kind", ""),
+        "specs": dict(p.get("specs") or {}),
         "price_dollars": round(cents / 100, 2),  # display only; money is integer cents in the backend
         "price_cents": cents,
         "stock": int(p["stock"]),
@@ -93,7 +96,14 @@ async def run_tool(name: str, raw_args: dict[str, Any], catalog: CatalogClient, 
         words = [w for w in args.query.lower().split() if w]
         scored = []
         for p in items:
-            hay = f"{p['name']} {p['category']}".lower()
+            specs = p.get("specs") or {}
+            spec_text = " ".join(
+                f"{key} {value}" for key, value in specs.items()
+            ) if isinstance(specs, dict) else " ".join(map(str, specs))
+            hay = " ".join(str(value) for value in (
+                p.get("name", ""), p.get("brand", ""), p.get("kind", ""),
+                p.get("category", ""), spec_text,
+            )).lower()
             score = sum(1 for w in words if w in hay)
             if score == 0:
                 continue

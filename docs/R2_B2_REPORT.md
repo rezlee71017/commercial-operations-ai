@@ -1,4 +1,4 @@
-# REZLEE R2-B2 Combined Report
+# Rezalee R2-B2 Combined Report
 
 This file summarizes the two incremental B2 deliveries. For exact implementation detail and command output, read `docs/R2_B2A_REPORT.md` and `docs/R2_B2B_REPORT.md`.
 

@@ -57,7 +57,7 @@ export function Badge() {
 }
 export function Wordmark() {
   return <span className="inline-flex items-center overflow-hidden rounded-xl bg-[#023530] px-3 py-1.5">
-    <img src="/brand/rezalee.png" alt="ReZalee!" className="h-12 w-auto max-w-[220px] object-contain" />
+    <img src="/brand/rezalee.svg" alt="Rezalee" className="h-12 w-auto max-w-[220px] object-contain" />
   </span>
 }
 

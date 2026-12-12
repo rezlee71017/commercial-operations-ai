@@ -67,7 +67,7 @@ function Read-DotEnvFile {
     return $values
 }
 
-Write-Host 'REZLEE R2 verification — no browser will be opened.' -ForegroundColor Green
+Write-Host 'Rezalee R2 verification — no browser will be opened.' -ForegroundColor Green
 Write-Host "Repository: $RepoRoot"
 Write-Host "Logs: $LogDir"
 
