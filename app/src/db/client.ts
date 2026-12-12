@@ -9,6 +9,7 @@ import { migrate as migratePostgres } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 import * as schema from "./schema";
 import { seedIfEmpty } from "./seed";
+import { seedRezleeIfEmpty } from "./seed-rezlee";
 
 // Both drivers expose the same query API, so the rest of the code only sees this type.
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
@@ -70,6 +71,11 @@ export function openConfigured(): DbHandle {
   return url ? openHosted(url) : openLocal(process.env.DB_DIR ?? ".data/pgdata");
 }
 
+// REZLEE catalog by default; CATALOG=legacy loads the old 15-product test catalog.
+export function seedCatalog(db: Db): Promise<boolean> {
+  return process.env.CATALOG === "legacy" ? seedIfEmpty(db) : seedRezleeIfEmpty(db);
+}
+
 const g = globalThis as unknown as { __commerceDb?: Promise<Db> };
 
 // One database per server process (survives hot reloads in development).
@@ -79,7 +85,7 @@ export function getDb(): Promise<Db> {
       const handle = openConfigured();
       if (handle.kind === "pglite") {
         await handle.migrate();
-        await seedIfEmpty(handle.db);
+        await seedCatalog(handle.db);
       }
       return handle.db;
     })();

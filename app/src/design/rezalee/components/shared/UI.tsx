@@ -1,14 +1,29 @@
 import { useEffect, useRef, useState, type ReactNode, type ButtonHTMLAttributes } from "react"
 import Icon from "./Icon"
 
-export function Button({ children, className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <button {...props} className={`inline-flex min-h-11 items-center justify-center gap-3 rounded-xl bg-[#e85706] px-5 py-3 text-sm font-semibold text-white transition hover:brightness-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-600 motion-reduce:transition-none ${className}`}>{children}</button>
+export function Button({ children, className = "", block = false, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { block?: boolean }) {
+  return <button {...props} className={`inline-flex min-h-11 items-center justify-center gap-3 rounded-xl bg-[var(--rz-orange)] px-5 py-3 text-sm font-semibold text-white transition hover:brightness-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-600 motion-reduce:transition-none ${block ? "w-full" : ""} ${className}`}>{children}</button>
 }
-export function Photo({ src, alt, className = "" }: { src: string; alt: string; className?: string }) {
-  const [failed, setFailed] = useState(false)
-  const [seenSrc, setSeenSrc] = useState(src)
-  if (seenSrc !== src) { setSeenSrc(src); setFailed(false) }
-  return failed ? <div className={`grid place-items-center bg-[#e6e2d8] text-slate-700 ${className}`}><div className="p-5 text-center"><svg className="mx-auto h-10 w-10" viewBox="0 0 40 40" fill="none" stroke="currentColor" aria-hidden="true"><rect x="4" y="6" width="32" height="28" rx="3"/><path d="m5 29 10-11 8 8 6-6 7 9"/><circle cx="28" cy="14" r="3"/></svg><p className="mt-2 text-sm">{alt} · Photo unavailable</p></div></div> : <img src={src} alt={alt} onError={() => setFailed(true)} className={`object-cover ${className}`} />
+export function Photo({ src, alt, className = "", illustrative = false }: { src: string; alt: string; className?: string; illustrative?: boolean }) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
+  const failed = failedSrc === src
+  // Always reserve the aspect box (className usually includes aspect-*) so failed and success states share the same layout footprint — no CLS.
+  if (failed) {
+    return (
+      <div className={`grid place-items-center bg-[#e6e2d8] text-slate-700 ${className}`} role="img" aria-label={`${alt} · Photo unavailable`}>
+        <div className="p-5 text-center">
+          <svg className="mx-auto h-10 w-10" viewBox="0 0 40 40" fill="none" stroke="currentColor" aria-hidden="true"><rect x="4" y="6" width="32" height="28" rx="3"/><path d="m5 29 10-11 8 8 6-6 7 9"/><circle cx="28" cy="14" r="3"/></svg>
+          <p className="mt-2 text-sm">{alt} · Photo unavailable</p>
+        </div>
+      </div>
+    )
+  }
+  const showIllustrativeLabel = illustrative && (className.includes("aspect-") || className.includes("w-full") || className.includes("h-full"))
+  const wrapperClass = className.includes("absolute") ? `overflow-hidden ${className}` : `relative overflow-hidden ${className}`
+  return <div className={wrapperClass}>
+    <img src={src} alt={alt} onError={() => setFailedSrc(src)} decoding="async" className="h-full w-full object-cover" />
+    {showIllustrativeLabel && <span className="absolute bottom-2 right-2 rounded-full bg-[#073b33]/90 px-2 py-1 text-xs font-medium text-white shadow-sm">Illustrative image</span>}
+  </div>
 }
 export function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -41,8 +56,8 @@ export function Badge() {
   return <span className="inline-flex rounded-full border border-current/25 px-3 py-1 text-xs">Demo data · Simulated intelligence</span>
 }
 export function Wordmark() {
-  return <span className="inline-flex items-center overflow-hidden rounded-xl bg-[#023530] p-1.5">
-    <img src="/brand/rezalee.svg" alt="ReZalee!" className="h-10 w-auto max-w-[190px] object-contain" />
+  return <span className="inline-flex items-center overflow-hidden rounded-xl bg-[#023530] px-3 py-1.5">
+    <img src="/brand/rezalee.png" alt="ReZalee!" className="h-12 w-auto max-w-[220px] object-contain" />
   </span>
 }
 

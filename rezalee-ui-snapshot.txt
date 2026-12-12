@@ -1,0 +1,1910 @@
+﻿
+===== FILE: app\src\design\rezalee\components\bundle\BundleSection.tsx =====
+
+import { useEffect, useState } from "react"
+import type { Proposal, PublicProduct } from "../../types"
+import { compatibility, money, getBundleQuote, type BundleQuote } from "../../data/api"
+import { Button, Photo } from "../shared/UI"
+
+export default function BundleSection({ products, proposal, onAddToCart }: {
+  products: PublicProduct[]
+  proposal: Proposal
+  onAddToCart: (proposal: Proposal) => void
+}) {
+  const [draft, setDraft] = useState(proposal)
+  const [addition, setAddition] = useState("")
+  const [quote, setQuote] = useState<BundleQuote | null>(null)
+  const [quoteError, setQuoteError] = useState("")
+  const [seen, setSeen] = useState(proposal)
+  if (seen !== proposal) { setSeen(proposal); setDraft(proposal) }
+  // Reset the quote when its inputs change (during render, not inside an effect)
+  const [quoteKey, setQuoteKey] = useState({ draft, products })
+  if (quoteKey.draft !== draft || quoteKey.products !== products) { setQuoteKey({ draft, products }); setQuote(null); setQuoteError("") }
+
+  useEffect(() => {
+    let active = true
+    getBundleQuote(draft, products).then(result => { if (active) setQuote(result) }).catch(() => { if (active) setQuoteError("Bundle pricing is temporarily unavailable.") })
+    return () => { active = false }
+  }, [draft, products])
+
+  const items = quote?.items ?? []
+  const primary = items[0]?.product
+  const confirmed = items.length > 1 && !!primary && items.slice(1).every(line => compatibility(primary, line.product))
+  const invalid = !quote || quote.missingProductIds.length > 0 || items.length !== draft.items.length
+
+  return <section className="border-y border-[#d8e0da] bg-[#e8eee8] px-5 py-12 md:px-12">
+    <div className="mx-auto grid max-w-[1344px] items-start gap-8 lg:grid-cols-[.9fr_1.1fr]">
+      <div>
+        <p className="mb-4 text-xs font-semibold uppercase tracking-[.18em] text-[#31534b]">Connected by design Â· Bundle studio</p>
+        <h2 className="font-display text-4xl font-medium leading-tight tracking-tight">{draft.name || "Your connected setup"}</h2>
+        <p className="my-5 max-w-lg text-sm leading-7 text-[#52665f]">{draft.explanation}</p>
+        <div className="mb-5 inline-flex rounded-full border border-[#b9cbc0] bg-white px-3 py-2 text-xs text-[#31534b]">{confirmed ? "âœ“ Demo compatibility relationships confirmed" : "Compatibility not confirmed for every item"}</div>
+        <div className="mb-5 flex flex-wrap items-center gap-4">
+          {quote ? <><span className="text-slate-600 line-through">{money(quote.subtotalCents)}</span><strong className="font-display text-4xl">{money(quote.totalCents)}</strong><span className="rounded-full bg-[#fbe4d5] px-3 py-2 text-xs font-semibold text-[#9a3b08]">{draft.discountPct}% bundle discount</span></> : <span className="text-sm text-slate-600">Loading bundle quoteâ€¦</span>}
+        </div>
+        {quoteError && <p role="alert" className="mb-3 text-sm text-red-800">{quoteError}</p>}
+        {quote?.missingProductIds.length ? <p role="alert" className="mb-3 text-sm text-red-800">Some products in this published bundle are missing from the current catalog.</p> : null}
+        <Button disabled={invalid || items.length < 2 || items.some(line => line.product.stock < line.qty)} onClick={() => onAddToCart(draft)}>Add {items.length} items to bag â†’</Button>
+        <p className="mt-3 text-xs text-slate-600">Quote supplied by the catalog data layer. Minimum two items. No real checkout.</p>
+      </div>
+      <div className="space-y-3">
+        {items.map(({ product, qty }) => <article key={product.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#d8e0da] bg-white p-3 shadow-sm md:gap-5"><Photo src={product.imageUrl} alt={product.name} className="h-20 w-20 shrink-0 rounded-xl" /><div className="min-w-0 flex-1"><p className="text-xs text-slate-600">{product.brand} Â· {product.kind}</p><h3 className="my-1 text-sm font-semibold">{product.name}</h3><p className="text-sm">{money(quote?.items.find(line => line.product.id === product.id)?.unitPriceCents ?? product.priceCents)} Ã— {qty}</p></div><button aria-label={`Remove ${product.name} from bundle`} onClick={() => setDraft(current => ({ ...current, items: current.items.filter(item => item.productId !== product.id) }))} className="min-h-11 px-2 text-xs text-slate-600 underline">Remove</button></article>)}
+        <div className="flex gap-2"><select value={addition} onChange={event => setAddition(event.target.value)} aria-label="Add product to bundle" className="min-h-11 min-w-0 flex-1 rounded-xl border border-[#b9cbc0] bg-white px-3 text-sm"><option value="">Add an available productâ€¦</option>{products.filter(product => product.stock > 0 && !draft.items.some(item => item.productId === product.id)).map(product => <option key={product.id} value={product.id}>{product.name} Â· {money(product.priceCents)}</option>)}</select><Button disabled={!addition} onClick={() => { setDraft(current => ({ ...current, items: [...current.items, { productId: addition, qty: 1 }] })); setAddition("") }}>Add</Button></div>
+        <button onClick={() => setDraft(proposal)} className="min-h-11 text-xs text-[#31534b] underline">Reset to published bundle</button>
+      </div>
+    </div>
+  </section>
+}
+
+
+===== FILE: app\src\design\rezalee\components\ops\RunDetail.tsx =====
+
+import { useEffect, useState } from "react"
+import type { MerchantProduct, Proposal, RuleCheck, Run } from "../../types"
+import { money, getBundleQuote, type BundleQuote } from "../../data/api"
+import { Button, Photo } from "../shared/UI"
+
+export default function RunDetail({ run, products, checks, onApprove, onReject, onRetry, onEditProposal }: {
+  run: Run
+  products: MerchantProduct[]
+  checks: RuleCheck[]
+  onApprove: (id: string, note: string) => void
+  onReject: (id: string, note: string) => void
+  onRetry: (id: string) => void
+  onEditProposal: (id: string, proposal: Proposal) => void
+}) {
+  const [note, setNote] = useState("")
+  const [draft, setDraft] = useState(run.proposal)
+  const [addition, setAddition] = useState("")
+  // Reset the draft and note when another run (or a new proposal) is selected
+  const [seen, setSeen] = useState({ id: run.id, proposal: run.proposal })
+  if (seen.id !== run.id || seen.proposal !== run.proposal) { setSeen({ id: run.id, proposal: run.proposal }); setDraft(run.proposal); setNote("") }
+  const editable = ["awaiting_approval", "rejected_by_policy"].includes(run.status)
+  const passed = checks.every(c => c.passed)
+  const dirty = JSON.stringify(draft) !== JSON.stringify(run.proposal)
+  const [quote, setQuote] = useState<BundleQuote | null>(null)
+  const [quoteKey, setQuoteKey] = useState({ draft, products })
+  if (quoteKey.draft !== draft || quoteKey.products !== products) { setQuoteKey({ draft, products }); setQuote(null) }
+  useEffect(() => { let active = true; getBundleQuote(draft, products).then(result => { if (active) setQuote(result) }); return () => { active = false } }, [draft, products])
+  return <div className="grid gap-6 lg:grid-cols-[.75fr_1.25fr]">
+    <section className="min-w-0 rounded-2xl border border-[#24443d] bg-[#0d2b26] p-6"><p className="text-xs uppercase tracking-widest text-[#e96a2c]">{run.id}</p><h2 className="my-4 font-display text-2xl tracking-tight">{run.request}</h2><span className="inline-flex rounded-full border border-[#45685e] bg-[#173c34] px-3 py-2 text-xs">{run.status.replace(/_/g, " ")}</span><h3 className="mb-5 mt-8 text-lg">Recorded workflow</h3>{run.events.map((e, i) => <div key={i} className="border-l border-[#e96a2c] pb-7 pl-5"><p className="text-sm font-medium">{e.status === "ok" ? "âœ“" : e.status === "failed" ? "Ã—" : "â€¦"} {e.step}</p><p className="mt-2 text-sm leading-6 text-slate-300">{e.message}</p><time className="mt-2 block text-xs text-slate-300">{new Date(e.at).toLocaleTimeString()}</time></div>)}<p className="text-xs leading-5 text-slate-300">Only recorded local events are shown. No live external agent or fulfillment service is running.</p></section>
+    <section className="min-w-0 rounded-2xl border border-[#24443d] bg-[#0d2b26] p-6">
+      <p className="text-xs uppercase tracking-widest text-[#e96a2c]">Action preview</p><h2 className="mb-3 mt-2 text-xl">{draft.name || "Proposed setup"}</h2><p className="mb-5 text-sm leading-6 text-slate-300">{draft.explanation}</p>
+      {draft.items.map(i => { const line = quote?.items.find(item => item.product.id === i.productId); const p = line?.product; if (!quote) return <div key={i.productId} className="border-t border-white/10 py-3 text-sm text-slate-300">Loading quote for {i.productId}â€¦</div>; if (!p) return <div key={i.productId} className="border-t border-white/10 py-3 text-sm text-[#ffc0b2]">Missing catalog item: {i.productId}</div>; return <div key={i.productId} className="flex flex-wrap items-center gap-3 border-t border-white/10 py-3"><Photo src={p.imageUrl} alt={p.name} className="h-12 w-12 rounded-lg" /><span className="min-w-0 flex-1 text-sm">{p.name}<span className="mt-1 block text-xs text-slate-300">{i.qty} Ã— {money(line?.unitPriceCents ?? p.priceCents)}</span></span>{editable && <button aria-label={`Remove ${p.name} from proposal`} onClick={() => setDraft(d => ({ ...d, items: d.items.filter(x => x.productId !== p.id) }))} className="min-h-11 text-xs text-slate-300 underline">Remove</button>}</div> })}
+      {editable && <><div className="mt-3 flex gap-2"><select aria-label="Product to add to proposal" value={addition} onChange={e => setAddition(e.target.value)} className="min-h-11 min-w-0 flex-1 rounded-lg border border-[#454254] bg-[#071f1c] px-3 text-sm"><option value="">Add productâ€¦</option>{products.filter(p => !draft.items.some(i => i.productId === p.id)).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select><button disabled={!addition} onClick={() => { setDraft(d => ({ ...d, items: [...d.items, { productId: addition, qty: 1 }] })); setAddition("") }} className="min-h-11 rounded-lg border border-[#454254] px-4 text-sm disabled:text-slate-500">Add</button></div><label className="my-4 flex items-center justify-between text-sm">Bundle discount %<input aria-label="Proposal discount" type="number" min="0" max="90" value={Number.isNaN(draft.discountPct) ? "" : draft.discountPct} onChange={e => setDraft(d => ({ ...d, discountPct: e.target.value === "" ? NaN : +e.target.value }))} className="min-h-11 w-24 rounded-lg border border-[#454254] bg-[#071f1c] p-3" /></label>{dirty && <Button disabled={!Number.isFinite(draft.discountPct) || draft.discountPct < 0 || draft.discountPct > 90 || draft.items.length < 2} onClick={() => onEditProposal(run.id, draft)}>Save edits & revalidate</Button>}</>}
+      <div className="my-5 flex justify-between border-y border-white/10 py-4 text-sm"><span>Customer bundle price</span><strong>{quote && quote.missingProductIds.length === 0 && Number.isFinite(draft.discountPct) ? money(quote.totalCents) : "Quote unavailable"}</strong></div>
+      <h3 className="mb-3 text-lg">Policy validation</h3>{checks.map(c => <div key={c.rule} className="border-t border-white/10 py-3"><p className={`text-sm font-medium ${c.passed ? "text-[#c9e5dc]" : "text-[#ffc0b2]"}`}>{c.passed ? "âœ“ PASS" : "Ã— FAIL"} Â· {c.rule}</p><p className="mt-1 text-xs leading-5 text-slate-300">{c.detail}</p></div>)}
+      {(!passed || run.status === "rejected_by_policy") && <p className="my-4 rounded-lg border border-[#b37972] bg-[#442c32] p-4 text-sm text-[#ffd5cd]">Publishing blocked. Edit and revalidate the proposal, or review the policy. Every check must pass.</p>}
+      {editable && <><label className="mb-2 mt-5 block text-sm" htmlFor={`note-${run.id}`}>Decision note Â· {note.length}/500</label><textarea id={`note-${run.id}`} value={note} onChange={e => setNote(e.target.value)} maxLength={500} className="min-h-24 w-full rounded-lg border border-[#454254] bg-[#071f1c] p-3 text-sm" /><div className="mt-4 flex flex-wrap gap-3"><Button disabled={!passed || dirty || run.status === "rejected_by_policy"} onClick={() => onApprove(run.id, note)}>Approve & publish locally â†’</Button><Button onClick={() => onReject(run.id, note)} className="border border-[#555064] bg-[#292535]">Reject</Button></div><p className="mt-3 text-xs leading-5 text-slate-300">Approval publishes to the customer Bundle Studio in this session. It does not sell inventory, place an order, or execute an external API.</p></>}
+      {run.status === "failed" && <div className="mt-5"><p className="mb-4 text-sm">Simulated provider failure. Retry will re-evaluate the same proposal.</p><Button onClick={() => onRetry(run.id)}>Retry evaluation</Button></div>}
+      {run.status === "needs_input" && <p className="mt-5 text-sm">Needs input: submit a new Copilot request with â€œremote-work bundleâ€ or â€œcreator kitâ€ to select a recorded template.</p>}
+      {run.status === "executed" && <p role="status" className="mt-5 rounded-lg border border-[#67746d] bg-[#263a35] p-4 text-sm">Published locally. Open the customer store â†’ Build a bundle to see this proposal. Already decided; duplicate approval is blocked.</p>}
+      {run.status === "rejected" && <p className="mt-5 text-sm">Rejected by operator. No bundle was published. This decision is final for this run.</p>}
+    </section>
+  </div>
+}
+
+
+===== FILE: app\src\design\rezalee\components\owner\Workspace.tsx =====
+
+import { useState } from "react"
+import type { MerchantProduct, Proposal, Rules, Run } from "../../types"
+import { categories, money, orders, checkProposal, bundle, creatorBundle } from "../../data/api"
+import { Badge, Button, Modal, Photo, Wordmark } from "../shared/UI"
+import Icon from "../shared/Icon"
+import RunDetail from "../ops/RunDetail"
+import { getTrackedEvents } from "../../data/events"
+
+type Props = {
+  products: MerchantProduct[]
+  runs: Run[]
+  rules: Rules
+  bundles: Proposal[]
+  onSaveRules: (rules: Rules) => void
+  onSubmitRequest: (request: string, failure: boolean) => void
+  onApprove: (id: string, note: string) => void
+  onReject: (id: string, note: string) => void
+  onRetry: (id: string) => void
+  onEditProposal: (id: string, proposal: Proposal) => void
+  onEditProduct: (id: string, priceCents: number, stock: number) => Promise<string | null>
+  persisted?: boolean
+  onExit: () => void
+}
+const navigation = [
+  ["Overview", "grid"], ["Inventory", "inventory"], ["Catalog", "search"], ["Opportunities", "spark"],
+  ["Copilot", "spark"], ["Approvals", "shield"], ["Insights", "compare"], ["Rules", "menu"], ["Activity", "timeline"],
+] as const
+export default function Workspace(props: Props) {
+  const { products, runs, rules, bundles, onSaveRules, onSubmitRequest, onExit, persisted } = props
+  const [tab, setTab] = useState("Overview")
+  const [category, setCategory] = useState("All")
+  const [query, setQuery] = useState("")
+  const [request, setRequest] = useState("")
+  const [failure, setFailure] = useState(false)
+  const [draft, setDraft] = useState(rules)
+  const [confirm, setConfirm] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const [selectedId, setSelectedId] = useState(runs[0]?.id)
+  const [edit, setEdit] = useState<MerchantProduct | null>(null)
+  const [price, setPrice] = useState("")
+  const [stock, setStock] = useState("")
+  const [saving, setSaving] = useState(false)
+  const [editError, setEditError] = useState<string | null>(null)
+  const [whatIfDiscount, setWhatIfDiscount] = useState(0)
+  const unmetDemand = getTrackedEvents().filter(e => e.type === "no_match")
+  const low = products.filter(p => p.stock <= 5)
+  const pending = runs.filter(r => r.status === "awaiting_approval")
+  const invalid = !Number.isFinite(draft.minMarginPct) || !Number.isFinite(draft.maxDiscountPct) || draft.minMarginPct < 0 || draft.minMarginPct > 95 || draft.maxDiscountPct < 0 || draft.maxDiscountPct > 90
+  const selected = runs.find(r => r.id === selectedId) ?? runs[0]
+  const panel = "min-w-0 rounded-2xl border border-[#24443d] bg-[#0d2b26] p-5 md:p-6"
+  const filtered = products.filter(p => (category === "All" || p.category === category) && `${p.name} ${p.brand}`.toLowerCase().includes(query.toLowerCase()))
+  const invalidProduct = price === "" || stock === "" || !Number.isFinite(+price) || +price < 5 || +price > 2500 || !Number.isInteger(+stock) || +stock < 0 || +stock > 999
+  const choose = (t: string) => { setTab(t); window.scrollTo({ top: 0 }) }
+  const openRun = (r: Run) => { setSelectedId(r.id); choose("Approvals") }
+  return <div className="min-h-screen bg-[#071f1c] text-[#f3f2fa] md:flex">
+    <aside className="flex shrink-0 flex-col border-b border-[#24443d] bg-[#0b2924] p-5 md:sticky md:top-0 md:h-screen md:w-60 md:border-b-0 md:border-r md:p-6">
+      <button onClick={onExit} aria-label="REZLEE storefront" className="min-h-11 text-left"><Wordmark /></button>
+      <div className="mb-6 mt-7 flex items-center gap-3 rounded-xl border border-[#31534b] bg-[#123b33] p-3"><span className="grid h-9 w-9 place-items-center rounded-lg bg-[#e85706] text-sm">R</span><div><p className="text-sm font-medium">REZLEE Store</p><p className="text-xs text-slate-300">Demo workspace</p></div></div>
+      <p className="mb-3 text-xs uppercase tracking-[.15em] text-slate-300">Commercial operations</p>
+      <nav aria-label="Merchant" className="flex gap-1 overflow-x-auto md:flex-col">{navigation.map(([t, icon]) => <button key={t} onClick={() => choose(t)} aria-current={tab === t ? "page" : undefined} className={`flex min-h-11 shrink-0 items-center gap-3 rounded-lg px-3 text-left text-sm ${tab === t ? "bg-[#e85706] font-medium text-white" : "text-slate-300 hover:bg-white/5"}`}><Icon name={icon} size={18} />{t}{t === "Approvals" && <span className="ml-auto rounded bg-white/15 px-2 text-xs">{pending.length}</span>}</button>)}</nav>
+      <div className="mt-auto pt-7"><button onClick={onExit} className="flex min-h-11 items-center gap-2 text-sm text-slate-300">â†— View customer store</button><div className="mt-4 border-t border-white/10 pt-4"><p className="text-sm">Alex Morgan <span className="ml-2 text-xs text-slate-300">Demo owner</span></p><p className="mt-2 text-xs text-slate-300">{persisted ? "Connected to database" : "In-memory prototype \u00b7 Not connected"}</p></div></div>
+    </aside>
+    <main className="min-w-0 flex-1">
+      <header className="flex min-h-20 flex-wrap items-center justify-between gap-3 border-b border-[#24443d] px-5 md:px-9"><p className="text-sm text-slate-300">Workspace <span className="px-3 text-slate-300">/</span><span className="text-white">{tab}</span></p><Badge /></header>
+      <div className="mx-auto max-w-[1500px] p-5 md:p-9">
+        <div className="mb-7 flex flex-wrap items-start justify-between gap-4"><div><p className="mb-2 text-xs uppercase tracking-[.15em] text-[#f0a36d]">Intelligence. With oversight.</p><h1 className="font-display text-3xl font-medium tracking-tight md:text-4xl">{tab === "Overview" ? "Your business, in focus." : tab === "Copilot" ? "From opportunity to action." : tab === "Opportunities" ? "Better together. Better business." : tab}</h1><p className="mt-3 text-sm text-slate-300">{tab === "Overview" ? "A shared view of your catalog, inventory, and decisions that need you." : "Connected to the same demo catalog your customers explore."}</p></div>{tab === "Overview" && <Button onClick={() => choose("Copilot")}>Open operations copilot <Icon name="arrow" size={16} /></Button>}</div>
+        {tab === "Overview" && <>
+          <section className="mb-6 flex flex-wrap items-center justify-between gap-5 rounded-2xl border border-[#31534b] bg-gradient-to-r from-[#123b33] to-[#0d2b26] p-6"><div className="flex items-start gap-4"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#e85706]"><Icon name="spark" /></span><div><h2 className="text-lg font-medium">Your next best action is ready.</h2><p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">{pending.length} proposal awaiting review. {low.length} products need stock attention. Every action is grounded in your current demo data.</p></div></div><button onClick={() => choose("Approvals")} className="min-h-11 rounded-lg border border-[#52766a] px-4 text-sm">Review proposals â†’</button></section>
+          <div className="mb-6 grid gap-4 md:grid-cols-2 lg:grid-cols-4">{[["Catalog products", products.length, `Across ${new Set(products.map(p => p.category)).size} technology groups`], ["Low-stock alerts", low.length, "At or below five units"], ["Awaiting approval", pending.length, "Human decision required"], ["Published bundles", bundles.length, "Available in the customer store"]].map(([k, v, sub]) => <article className={panel} key={k}><p className="text-sm text-slate-300">{k}</p><strong className="my-4 block font-display text-4xl font-medium">{v}</strong><p className="text-xs text-slate-300">{sub}</p></article>)}</div>
+          <section className="mb-6 grid gap-5 lg:grid-cols-2">
+            <article className={panel}><h2 className="mb-4 text-lg">Stock by category</h2><div className="space-y-3">{categories.map(c=>{const count=products.filter(p=>p.category===c).reduce((n,p)=>n+p.stock,0);const max=Math.max(1,...categories.map(x=>products.filter(p=>p.category===x).reduce((n,p)=>n+p.stock,0)));return <div key={c}><div className="mb-1 flex justify-between text-xs"><span>{c}</span><b>{count} units</b></div><div className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-[#e85706]" style={{width:`${count/max*100}%`}}/></div></div>})}</div></article>
+            <article className={panel}><h2 className="mb-4 text-lg">Inventory health</h2><div className="grid grid-cols-3 gap-2 text-center">{[{k:"Healthy",n:products.filter(p=>p.stock>5).length,c:"#4fb59b"},{k:"Low",n:products.filter(p=>p.stock>0&&p.stock<=5).length,c:"#e9a23b"},{k:"Out",n:products.filter(p=>p.stock===0).length,c:"#e85706"}].map(x=><div key={x.k} className="rounded-xl bg-white/5 p-3"><strong className="block text-3xl" style={{color:x.c}}>{x.n}</strong><span className="text-xs text-slate-300">{x.k}</span></div>)}</div><p className="mt-4 text-xs text-slate-300">Computed from the current synthetic catalog. Product counts, not stock-unit counts.</p></article>
+          </section>
+          <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr]"><section className={panel}><div className="mb-4 flex justify-between"><h2 className="text-lg">Decision queue</h2><button onClick={() => choose("Approvals")} className="min-h-11 text-xs text-[#c2b3ff]">View all â†—</button></div>{runs.slice(0, 4).map(r => <button key={r.id} onClick={() => openRun(r)} className="flex min-h-20 w-full flex-wrap items-center justify-between gap-3 border-t border-white/10 py-4 text-left"><span><span className="block text-xs text-slate-300">{r.id}</span><span className="mt-1 block text-sm">{r.request}</span></span><span className={`rounded-full px-3 py-2 text-xs ${r.status === "awaiting_approval" ? "bg-[#443958] text-[#e7d6ff]" : "bg-[#30303e] text-slate-300"}`}>{r.status.replace(/_/g, " ")}</span></button>)}</section>
+            <section className={panel}><div className="mb-5 flex justify-between"><h2 className="text-lg">Inventory attention</h2><button onClick={() => choose("Inventory")} className="min-h-11 text-xs text-[#c2b3ff]">Manage â†—</button></div>{low.map(p => <div key={p.id} className="flex items-center gap-3 border-t border-white/10 py-4"><Photo src={p.imageUrl} alt={p.name} className="h-12 w-12 rounded-lg" /><div className="min-w-0 flex-1"><p className="text-sm">{p.name}</p><p className="mt-1 text-xs text-slate-300">{p.kind}</p></div><span className="text-sm text-[#ffc7a8]">{p.stock} left</span></div>)}<p className="mt-4 text-xs leading-5 text-slate-300">No forecasts or replenishment claims. Alerts reflect catalog stock only.</p></section></div>
+        </>}
+        {(tab === "Inventory" || tab === "Catalog") && <section className={panel}><div className="mb-6 flex flex-wrap items-center justify-between gap-4"><h2 className="text-xl">{tab === "Catalog" ? "Manage the shared catalog" : "Stock and unit economics"}</h2><div className="flex min-w-0 flex-wrap gap-3"><input aria-label="Search inventory" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search name or brand" className="min-h-11 min-w-0 rounded-lg border border-[#454254] bg-[#071f1c] px-3 text-sm" /><select aria-label="Inventory category" value={category} onChange={e => setCategory(e.target.value)} className="min-h-11 max-w-full rounded-lg border border-[#454254] bg-[#071f1c] px-3 text-sm">{["All", ...categories].map(c => <option key={c}>{c}</option>)}</select></div></div><div className="overflow-x-auto"><table className="w-full min-w-[750px] text-left text-sm"><thead className="text-slate-300"><tr>{["Product", "Stock", "Price", "Cost", "Margin", "Action"].map(c => <th key={c} className="pb-4 font-medium">{c}</th>)}</tr></thead><tbody>{filtered.map(p => <tr key={p.id} className={`border-t border-white/10 ${p.stock <= 5 ? "bg-[#ffbe9f]/5" : ""}`}><td className="flex items-center gap-3 py-4"><Photo src={p.imageUrl} alt={p.name} className="h-12 w-12 rounded-lg" /><div>{p.name}<span className="mt-1 block text-xs text-slate-300">{p.brand} Â· {p.kind}</span></div></td><td className={p.stock <= 5 ? "text-[#ffc7a8]" : ""}>{p.stock}{p.stock <= 5 && " Â· Low"}</td><td>{money(p.priceCents)}</td><td>{money(p.costCents)}</td><td>{((p.priceCents - p.costCents) / p.priceCents * 100).toFixed(1)}%</td><td><button onClick={() => { setEdit(p); setEditError(null); setPrice((p.priceCents / 100).toString()); setStock(p.stock.toString()) }} className="min-h-11 text-[#c2b3ff] underline">Edit</button></td></tr>)}</tbody></table>{!filtered.length && <p className="py-12 text-center text-slate-300">No catalog records match. Clear search or change category.</p>}</div></section>}
+        {tab === "Opportunities" && <div className="grid gap-5 lg:grid-cols-2">{[bundle, creatorBundle].map(p => { const checks = checkProposal(p, rules, products); const valid = checks.every(c => c.passed); return <section key={p.id} className={panel}><p className="text-xs uppercase tracking-widest text-[#baa7ff]">Catalog-derived opportunity</p><h2 className="mb-4 mt-3 text-2xl">{p.name}</h2><p className="mb-5 text-sm leading-6 text-slate-300">{p.explanation}</p><div className="mb-5 flex gap-3">{p.items.map(i => <Photo key={i.productId} src={products.find(p => p.id === i.productId)!.imageUrl} alt={products.find(p => p.id === i.productId)!.name} className="aspect-square w-20 rounded-xl" />)}</div><p className="mb-3 text-sm">{valid ? "All current policy checks pass." : "Policy review needed."} No co-purchase evidence is available; opportunity uses complementary catalog relationships only.</p><div className="mb-4 space-y-1 text-xs text-slate-300">{checks.map(c=><p key={c.rule}>{c.passed?"âœ“":"!"} {c.rule}: {c.detail}</p>)}</div><Button onClick={() => { onSubmitRequest(`Create ${p.id === "creator" ? "creator" : "remote-work"} bundle`, false); choose("Copilot") }}>Prepare proposal â†’</Button></section>})}<section className={`${panel} lg:col-span-2`}><h2 className="text-xl">Published to customer Bundle Studio</h2>{bundles.map(p => <p key={p.id} className="mt-4 border-t border-white/10 pt-4 text-sm">{p.name} Â· {p.items.length} items Â· {p.discountPct}% off Â· Available locally</p>)}</section>
+          <section className={`${panel} lg:col-span-2`}><h2 className="text-xl">Unmet demand</h2><p className="mt-1 text-xs text-slate-300">Preview Â· no-match questions recorded in this browser session</p>{unmetDemand.length ? unmetDemand.map((e,i)=><p key={i} className="mt-3 border-t border-white/10 pt-3 text-sm">{e.query}</p>):<p className="mt-4 text-sm text-slate-300">No unanswered shopping requests recorded yet.</p>}</section>
+          <section className={`${panel} lg:col-span-2`}><h2 className="text-xl">What-if discount simulator</h2><p className="mt-1 text-xs text-slate-300">Computed from the first catalog item and its recorded cost. Preview only; does not change prices.</p><label className="mt-4 block text-sm">Discount: {whatIfDiscount}% <input type="range" min="0" max={rules.maxDiscountPct} value={whatIfDiscount} onChange={e=>setWhatIfDiscount(Number(e.target.value))} className="mt-3 w-full accent-[#e85706]"/></label>{products[0]&&<div className="mt-4 grid grid-cols-2 gap-3 text-sm md:grid-cols-4"><div><span className="text-slate-300">List price</span><b className="mt-1 block">{money(products[0].priceCents)}</b></div><div><span className="text-slate-300">Simulated revenue</span><b className="mt-1 block">{money(Math.round(products[0].priceCents*(1-whatIfDiscount/100)))}</b></div><div><span className="text-slate-300">Cost</span><b className="mt-1 block">{money(products[0].costCents)}</b></div><div><span className="text-slate-300">Margin after discount</span><b className="mt-1 block">{(((products[0].priceCents*(1-whatIfDiscount/100)-products[0].costCents)/(products[0].priceCents*(1-whatIfDiscount/100)))*100).toFixed(1)}%</b></div></div>}<p className="mt-3 text-xs text-slate-300">Rule limit: {rules.maxDiscountPct}% maximum discount Â· {rules.minMarginPct}% minimum margin.</p></section>
+        </div>}
+        {tab === "Copilot" && <>
+          <form className={`${panel} mb-6`} onSubmit={e => { e.preventDefault(); onSubmitRequest(request, failure); setRequest("") }}><div className="mb-4 flex items-center gap-3 text-[#e96a2c]"><Icon name="spark" /><span className="text-xs uppercase tracking-widest">Operations copilot Â· Deterministic demo</span></div><label htmlFor="merchant-request" className="mb-4 block text-xl">What should we put together?</label><textarea id="merchant-request" value={request} onChange={e => setRequest(e.target.value)} placeholder="Create a remote-work bundle, or prepare a creator kitâ€¦" className="min-h-24 w-full rounded-xl border border-[#454254] bg-[#071f1c] p-4 text-base" /><div className="mt-4 flex flex-wrap items-center justify-between gap-4"><label className="flex min-h-11 items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={failure} onChange={e => setFailure(e.target.checked)} />Simulate provider failure</label><Button disabled={!request.trim()}>Evaluate & prepare proposal â†’</Button></div><p className="mt-4 text-xs leading-5 text-slate-300">Uses two recorded bundle templates. Evaluation runs locally and immediately; no fake background reasoning or external execution.</p></form>
+          {runs[0] ? <RunDetail {...props} run={runs[0]} checks={checkProposal(runs[0].proposal, rules, products)} /> : <p>No proposals. Describe your goal to begin.</p>}
+        </>}
+        {tab === "Approvals" && <><div className="mb-6 flex flex-wrap gap-2">{runs.map(r => <button key={r.id} aria-pressed={r.id === selected?.id} onClick={() => setSelectedId(r.id)} className={`min-h-11 rounded-xl border border-[#454254] px-4 text-sm ${r.id === selected?.id ? "bg-[#e85706] text-white" : "text-slate-300"}`}>{r.id} Â· {r.status.replace(/_/g, " ")}</button>)}</div>{selected ? <RunDetail {...props} key={selected.id} run={selected} checks={checkProposal(selected.proposal, rules, products)} /> : <p>No pending proposals.</p>}</>}
+        {tab === "Insights" && <><div className="mb-6 rounded-xl border border-[#31534b] bg-[#2b253b] p-5 text-sm text-slate-300">Demonstration orders only. No live sales, growth forecasts, customer tracking, or inferred purchasing patterns.</div><div className="grid gap-6 lg:grid-cols-2"><section className={panel}><h2 className="mb-5 text-xl">Units in demo order records</h2>{orders.map(o => { const p = products.find(p => p.id === o.productId)!; return <div key={o.id} className="mb-5"><div className="mb-2 flex justify-between text-sm"><span>{p.name}</span><span>{o.qty} units</span></div><div className="h-2 rounded-full bg-[#343043]"><div className="h-full rounded-full bg-[#a18bea]" style={{ width: `${o.qty / Math.max(...orders.map(o => o.qty)) * 100}%` }} /></div></div> })}<p className="mt-5 text-xs text-slate-300">{orders.length} synthetic orders Â· {orders.reduce((s, o) => s + o.qty, 0)} total units. Not a sales forecast.</p></section><section className={panel}><h2 className="mb-5 text-xl">Inventory composition</h2>{categories.map(c => { const count = products.filter(p => p.category === c).length; return <div key={c} className="flex justify-between border-t border-white/10 py-3 text-sm"><span>{c}</span><span>{count} products</span></div> })}</section></div></>}
+        {tab === "Rules" && <section className={`${panel} max-w-2xl`}><h2 className="mb-6 text-xl">Your guardrails. Applied before publishing.</h2><div className="space-y-6">{(["minMarginPct", "maxDiscountPct"] as const).map((key, i) => <label key={key} className="flex flex-wrap items-center justify-between gap-4 text-sm">{i === 0 ? "Minimum margin Â· 0â€“95%" : "Maximum discount Â· 0â€“90%"}<input type="number" min="0" max={i === 0 ? 95 : 90} aria-label={key} value={Number.isNaN(draft[key]) ? "" : draft[key]} onChange={e => { setSaved(false); setDraft(d => ({ ...d, [key]: e.target.value === "" ? NaN : +e.target.value })) }} className="min-h-11 w-28 rounded-lg border border-[#454254] bg-[#071f1c] p-3" /></label>)}</div>{invalid && <p role="alert" className="mt-5 text-sm text-[#ffbcaa]">Enter margin 0â€“95 and discount 0â€“90.</p>}<Button disabled={invalid} onClick={() => setConfirm(true)} className="mt-8">Review rule changes â†’</Button>{saved && <p role="status" className="mt-5 text-sm">Rules saved in memory. Approvals re-check current policy.</p>}</section>}
+        {tab === "Activity" && <section className={panel}><h2 className="mb-6 text-xl">Workflow & activity history</h2>{runs.flatMap(r => r.events.map((e, i) => ({ ...e, id: `${r.id}-${i}`, run: r.id }))).sort((a, b) => b.at.localeCompare(a.at)).map(e => <article key={e.id} className="grid gap-3 border-t border-white/10 py-5 md:grid-cols-[165px_1fr]"><time className="text-xs text-slate-300">{new Date(e.at).toLocaleString()}</time><div><h3 className="text-sm font-medium">{e.run} Â· {e.step}</h3><p className="mt-2 text-sm leading-6 text-slate-300">{e.message}</p></div></article>)}</section>}
+      </div>
+    </main>
+    {confirm && <Modal title="Confirm your guardrails" onClose={() => setConfirm(false)}><p className="my-6">Minimum margin: {rules.minMarginPct}% â†’ {draft.minMarginPct}%<br />Maximum discount: {rules.maxDiscountPct}% â†’ {draft.maxDiscountPct}%</p><p className="mb-6 text-sm text-slate-600">Approvals always revalidate the latest rules. Already published bundles are not retroactively withdrawn.</p><Button onClick={() => { onSaveRules(draft); setSaved(true); setConfirm(false) }}>Confirm rule changes</Button></Modal>}
+    {edit && <Modal title={`Edit ${edit.name}`} onClose={() => setEdit(null)}><p className="mb-5 text-sm text-slate-600">Changes update both merchant and customer views in this local session.</p><div className="space-y-4"><label className="flex items-center justify-between gap-4 text-sm">Retail price Â· USD<input aria-label="Retail price" type="number" min="5" max="2500" step=".01" value={price} onChange={e => setPrice(e.target.value)} className="min-h-11 w-32 rounded-lg border border-slate-300 p-3" /></label><label className="flex items-center justify-between gap-4 text-sm">Stock Â· units<input aria-label="Stock units" type="number" min="0" max="999" value={stock} onChange={e => setStock(e.target.value)} className="min-h-11 w-32 rounded-lg border border-slate-300 p-3" /></label></div>{invalidProduct && <p className="mt-4 text-sm text-red-800">Price must be $5â€“$2,500; stock must be a whole number from 0â€“999.</p>}{editError && <p role="alert" className="mt-4 text-sm text-red-800">{editError}</p>}<Button disabled={invalidProduct || saving} className="mt-6" onClick={async () => { setSaving(true); setEditError(null); const err = await props.onEditProduct(edit.id, Math.round(+price * 100), +stock); setSaving(false); if (err) setEditError(err); else setEdit(null) }}>{saving ? "Saving..." : "Save to shared catalog"}</Button></Modal>}
+  </div>
+}
+
+
+===== FILE: app\src\design\rezalee\components\shared\Icon.tsx =====
+
+type IconName = "aperture" | "arrow" | "bag" | "check" | "chevron" | "close" | "compare" | "grid" | "inventory" | "menu" | "minus" | "plus" | "search" | "shield" | "spark" | "timeline" | "user"
+
+export default function Icon({
+  name,
+  size = 20,
+}: {
+  name: IconName
+  size?: number
+}) {
+  const paths: Record<IconName, React.ReactNode> = {
+    aperture: (
+      <>
+        <circle cx="12" cy="12" r="8" />
+        <circle cx="12" cy="12" r="2" />
+        <path d="m7 5 4 7-7 1m13 6-4-7 7-1M5 17l8-1-1 7m7-16-8 1 1-7" />
+      </>
+    ),
+    arrow: (
+      <>
+        <path d="M5 12h14" />
+        <path d="m14 7 5 5-5 5" />
+      </>
+    ),
+    bag: (
+      <>
+        <path d="M5 8h14l-1 13H6L5 8Z" />
+        <path d="M9 9V6a3 3 0 0 1 6 0v3" />
+      </>
+    ),
+    check: <path d="m5 12 4 4L19 6" />,
+    chevron: <path d="m8 10 4 4 4-4" />,
+    close: (
+      <>
+        <path d="m6 6 12 12" />
+        <path d="M18 6 6 18" />
+      </>
+    ),
+    compare: (
+      <>
+        <path d="M8 3v18M16 3v18M3 8h5M16 16h5" />
+        <path d="m5 5-2 3 2 3m14 2 2 3-2 3" />
+      </>
+    ),
+    grid: (
+      <>
+        <rect x="4" y="4" width="6" height="6" />
+        <rect x="14" y="4" width="6" height="6" />
+        <rect x="4" y="14" width="6" height="6" />
+        <rect x="14" y="14" width="6" height="6" />
+      </>
+    ),
+    inventory: (
+      <>
+        <path d="m4 7 8-4 8 4-8 4-8-4Z" />
+        <path d="m4 7 8 4 8-4v10l-8 4-8-4V7Z" />
+      </>
+    ),
+    menu: (
+      <>
+        <path d="M4 7h16M4 12h16M4 17h16" />
+      </>
+    ),
+    minus: <path d="M5 12h14" />,
+    plus: (
+      <>
+        <path d="M12 5v14" />
+        <path d="M5 12h14" />
+      </>
+    ),
+    search: (
+      <>
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-4-4" />
+      </>
+    ),
+    shield: (
+      <>
+        <path d="M12 3 5 6v5c0 4.5 2.8 8.2 7 10 4.2-1.8 7-5.5 7-10V6l-7-3Z" />
+        <path d="m9 12 2 2 4-4" />
+      </>
+    ),
+    spark: (
+      <>
+        <path d="m12 3 1.4 4.4L18 9l-4.6 1.6L12 15l-1.4-4.4L6 9l4.6-1.6L12 3Z" />
+        <path d="m19 16 .6 1.8 1.9.7-1.9.7L19 21l-.6-1.8-1.9-.7 1.9-.7L19 16Z" />
+      </>
+    ),
+    timeline: (
+      <>
+        <path d="M6 4v16" />
+        <circle cx="6" cy="7" r="2" />
+        <circle cx="6" cy="16" r="2" />
+        <path d="M10 7h9M10 16h9" />
+      </>
+    ),
+    user: (
+      <>
+        <circle cx="12" cy="8" r="4" />
+        <path d="M4 21a8 8 0 0 1 16 0" />
+      </>
+    ),
+  }
+  return (
+    <svg
+      aria-hidden="true"
+      className="shrink-0"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {paths[name]}
+    </svg>
+  )
+}
+
+
+===== FILE: app\src\design\rezalee\components\shared\UI.tsx =====
+
+import { useEffect, useRef, useState, type ReactNode, type ButtonHTMLAttributes } from "react"
+import Icon from "./Icon"
+
+export function Button({ children, className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+  return <button {...props} className={`inline-flex min-h-11 items-center justify-center gap-3 rounded-xl bg-[#e85706] px-5 py-3 text-sm font-semibold text-white transition hover:brightness-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-600 motion-reduce:transition-none ${className}`}>{children}</button>
+}
+export function Photo({ src, alt, className = "" }: { src: string; alt: string; className?: string }) {
+  const [failed, setFailed] = useState(false)
+  const [seenSrc, setSeenSrc] = useState(src)
+  if (seenSrc !== src) { setSeenSrc(src); setFailed(false) }
+  return failed ? <div className={`grid place-items-center bg-[#e6e2d8] text-slate-700 ${className}`}><div className="p-5 text-center"><svg className="mx-auto h-10 w-10" viewBox="0 0 40 40" fill="none" stroke="currentColor" aria-hidden="true"><rect x="4" y="6" width="32" height="28" rx="3"/><path d="m5 29 10-11 8 8 6-6 7 9"/><circle cx="28" cy="14" r="3"/></svg><p className="mt-2 text-sm">{alt} Â· Photo unavailable</p></div></div> : <img src={src} alt={alt} onError={() => setFailed(true)} className={`object-cover ${className}`} />
+}
+export function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const close = useRef(onClose)
+  useEffect(() => { close.current = onClose })
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement
+    const el = ref.current!
+    const targets = () => Array.from(el.querySelectorAll<HTMLElement>('button:not(:disabled), input, textarea, select, [tabindex="0"]'))
+    targets()[0]?.focus()
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close.current()
+      if (e.key !== "Tab") return
+      const t = targets(), first = t[0], last = t[t.length - 1]
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus() }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus() }
+    }
+    document.addEventListener("keydown", key)
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    return () => { document.removeEventListener("keydown", key); document.body.style.overflow = overflow; before?.focus() }
+  }, [])
+  return <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-sm" onMouseDown={onClose}>
+    <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="dialog-title" onMouseDown={e => e.stopPropagation()} className="max-h-[90dvh] w-full max-w-4xl overflow-auto rounded-2xl bg-[#f5f0e6] p-6 text-[#191c2b] shadow-2xl md:p-9">
+      <div className="mb-5 flex items-start justify-between gap-5"><h2 id="dialog-title" className="text-3xl font-medium tracking-tight">{title}</h2><button aria-label="Close dialog" className="grid min-h-11 min-w-11 place-items-center rounded-full border border-black/20 focus-visible:ring-2" onClick={onClose}><Icon name="close" /></button></div>{children}
+    </div>
+  </div>
+}
+export function Badge() {
+  return <span className="inline-flex rounded-full border border-current/25 px-3 py-1 text-xs">Demo data Â· Simulated intelligence</span>
+}
+export function Wordmark() {
+  return <span className="inline-flex items-center overflow-hidden rounded-xl bg-[#023530] p-1.5">
+    <img src="/brand/rezalee.svg" alt="ReZalee!" className="h-10 w-auto max-w-[190px] object-contain" />
+  </span>
+}
+
+export function LottieSlot({ label, className = "" }: { label: string; className?: string }) {
+  return <div className={`lottie-slot ${className}`} aria-label={`${label} animation placeholder`}><span>Animation slot Â· {label}</span></div>
+}
+
+
+===== FILE: app\src\design\rezalee\components\store\AIChat.tsx =====
+
+import { useMemo, useState, useRef, useEffect } from "react"
+import type { MerchantProduct } from "../../types"
+import { sendMessage } from "../../data/chatAdapter"
+import { trackEvent } from "../../data/events"
+import { money } from "../../data/api"
+import { Wordmark, Photo, Button, LottieSlot } from "../shared/UI"
+
+type Msg = {
+  id: string
+  role: "assistant" | "user"
+  text?: string
+  productIds?: string[]
+  reasons?: Record<string, string>
+  noMatch?: boolean
+  comparisonIds?: string[]
+  answers?: string[]
+  projectTitle?: string
+  budgetCents?: number
+  errorBlock?: boolean
+}
+
+const SUGGESTIONS = [
+  "Find a phone under $700",
+  "Build a portable work setup",
+  "Compare headphones for commuting",
+]
+
+export default function AIChat({
+  products,
+  cartCount,
+  onAddToCart,
+  onCompare,
+  onView,
+  onShop,
+  initialMessage = "",
+  onInitialMessageHandled,
+}: {
+  products: MerchantProduct[]
+  cartCount: number
+  onAddToCart: (id: string) => void
+  onCompare: (id: string) => void
+  onView: (id: string) => void
+  onShop: () => void
+  initialMessage?: string
+  onInitialMessageHandled?: () => void
+}) {
+  const [input, setInput] = useState("")
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+  const [messages, setMessages] = useState<Msg[]>([
+    {
+      id: "welcome",
+      role: "assistant",
+      text: "Hi, I'm REZLEE's shopping assistant. Tell me what you're trying to accomplish, your budget, or the products you're considering. I'll work from the current catalog and clearly distinguish confirmed compatibility from unknown details.",
+    },
+  ])
+  const [project, setProject] = useState<string[]>([])
+  const [dark, setDark] = useState(false)
+  const bottomRef = useRef<HTMLDivElement>(null)
+  const byId = useMemo(() => new Map(products.map(p => [p.id, p])), [products])
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" })
+  }, [messages, busy])
+
+  const send = async (value = input) => {
+    if (!value.trim() || busy) return
+    const text = value.trim()
+    setInput("")
+    setBusy(true)
+    setError("")
+    setMessages(m => [...m, { id: `u${Date.now()}`, role: "user", text }])
+    try {
+      const response = await sendMessage({ sessionId: "local-preview", message: text, context: { cartIds: [] } })
+      const next: Msg[] = []
+      for (const b of response.blocks) {
+        if (b.type === "text") next.push({ id: `a${Date.now()}-${next.length}`, role: "assistant", text: b.text })
+        if (b.type === "product_cards")
+          next.push({ id: `p${Date.now()}`, role: "assistant", productIds: b.productIds, reasons: b.reasons })
+        if (b.type === "comparison_table")
+          next.push({ id: `c${Date.now()}`, role: "assistant", comparisonIds: b.productIds })
+        if (b.type === "no_match")
+          next.push({ id: `n${Date.now()}`, role: "assistant", text: b.text, productIds: b.alternativeIds, noMatch: true })
+        if (b.type === "clarifying_question")
+          next.push({ id: `q${Date.now()}`, role: "assistant", text: b.question, answers: b.answers })
+        if (b.type === "shopping_project")
+          next.push({ id: `sp${Date.now()}-${next.length}`, role: "assistant", projectTitle: b.title, productIds: b.productIds, budgetCents: b.budgetCents })
+        if (b.type === "error")
+          next.push({ id: `e${Date.now()}-${next.length}`, role: "assistant", text: b.text, errorBlock: true })
+      }
+      setMessages(m => [...m, ...next])
+    } catch {
+      setError("The local catalog adapter could not complete this request. Retry in a moment.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handledInitialMessage = useRef("")
+
+  useEffect(() => {
+    const text = initialMessage.trim()
+
+    if (!text) {
+      handledInitialMessage.current = ""
+      return
+    }
+
+    if (handledInitialMessage.current === text) return
+
+    handledInitialMessage.current = text
+    onInitialMessageHandled?.()
+    void send(text)
+  }, [initialMessage])
+
+  const addProject = (id: string) => setProject(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]))
+
+  return (
+    <div data-theme={dark ? "dark" : "light"} className="min-h-screen bg-[var(--rz-bg)] text-[var(--rz-text)]">
+      <header className="sticky top-0 z-20 border-b border-[var(--rz-border)] bg-[var(--rz-surface)]/95 backdrop-blur">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
+          <div className="flex items-center gap-2">
+            <span className="rounded-full bg-gradient-to-r from-emerald-400 to-teal-500 px-3 py-1 text-xs font-semibold text-white">
+              AI Mode
+            </span>
+            <span className="rounded-full border border-[var(--rz-border)] px-3 py-1 text-xs text-[var(--rz-muted)]">
+              SYNTHETIC DEMO DATA
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button onClick={onShop} className="min-h-10 px-3 text-sm font-medium hover:text-[var(--rz-orange)]">
+              Shop
+            </button>
+            <button
+              onClick={() => setDark(d => !d)}
+              className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs"
+              aria-label="Toggle theme"
+            >
+              {dark ? "Light" : "Dark"}
+            </button>
+            <span className="relative grid h-9 w-9 place-items-center rounded-full border border-[var(--rz-border)] text-sm">
+              ðŸ›’
+              {cartCount > 0 && (
+                <span className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-[var(--rz-orange)] text-[10px] text-white">
+                  {cartCount}
+                </span>
+              )}
+            </span>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto grid max-w-6xl gap-6 px-4 pb-36 pt-8 lg:grid-cols-[minmax(0,1.7fr)_minmax(17rem,.8fr)]">
+        <section className="min-w-0">
+        <div className="mb-8 rounded-2xl border border-[var(--rz-border)] bg-[var(--rz-surface)] p-6 text-left sm:p-8">
+          <p className="mb-3 text-xs font-semibold uppercase tracking-[.18em] text-[var(--rz-orange)]">REZLEE Â· AI shopping workspace</p>
+          <h1 className="font-display text-4xl font-semibold tracking-tight sm:text-5xl">Letâ€™s find the right fit.</h1>
+          <p className="mt-3 text-sm text-[var(--rz-muted)]">
+            Describe your goal. Explore options, compare trade-offs, and build a setup from one connected catalog.
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-2">
+            {SUGGESTIONS.map(s => (
+              <button
+                key={s}
+                onClick={() => send(s)}
+                className="rounded-full border border-[var(--rz-border)] bg-[var(--rz-surface)] px-4 py-2 text-sm transition hover:border-[var(--rz-orange)] hover:text-[var(--rz-orange)]"
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div aria-live="polite" className="space-y-5">
+          {messages.map(m => (
+            <div key={m.id} className={`flex gap-3 ${m.role === "user" ? "justify-end" : ""}`}>
+              {m.role === "assistant" && (
+                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--rz-green)] text-sm font-bold text-white">
+                  R
+                </div>
+              )}
+              <div
+                className={`max-w-[min(100%,36rem)] rounded-2xl p-4 ${
+                  m.role === "user"
+                    ? "bg-[var(--rz-green)] text-white"
+                    : "border border-[var(--rz-border)] bg-[var(--rz-surface)]"
+                }`}
+              >
+                {m.role === "user" && <p className="mb-1 text-xs opacity-70">You</p>}
+                {m.text && <p className={`text-sm leading-relaxed ${m.errorBlock ? "text-red-700" : ""}`}>{m.text}</p>}
+                {m.projectTitle && <div className="mb-2 rounded-xl border border-[var(--rz-border)] bg-[var(--rz-bg)] p-3"><p className="text-xs font-semibold uppercase tracking-wide text-[var(--rz-orange)]">Shopping project</p><p className="mt-1 font-semibold">{m.projectTitle}</p>{m.budgetCents !== undefined && <p className="mt-1 text-xs text-[var(--rz-muted)]">Target budget: {money(m.budgetCents)}</p>}</div>}
+
+                {m.productIds && m.productIds.length > 0 && (
+                  <div className={`mt-3 grid gap-3 ${m.productIds.length > 1 ? "sm:grid-cols-3" : ""}`}>
+                    {m.productIds.map(id => {
+                      const p = byId.get(id)
+                      if (!p) return null
+                      return (
+                        <div
+                          key={id}
+                          className="overflow-hidden rounded-xl border border-[var(--rz-border)] bg-[var(--rz-bg)] transition hover:shadow-md"
+                        >
+                          <button onClick={() => onView(id)} className="block w-full text-left">
+                            <div className="aspect-[4/3] bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-emerald-950 dark:to-teal-950">
+                              <Photo src={p.imageUrl} alt={p.name} className="h-full w-full object-cover" />
+                            </div>
+                            <div className="p-3">
+                              <p className="text-xs text-[var(--rz-muted)]">
+                                {p.kind} Â· {p.stock > 0 ? `${p.stock} in stock` : "Out of stock"}
+                              </p>
+                              <p className="mt-0.5 font-medium leading-snug">{p.name}</p>
+                              <p className="mt-1 text-sm font-semibold">{money(p.priceCents)}</p>
+                              {m.reasons?.[id] && (
+                                <p className="mt-1 line-clamp-2 text-xs text-[var(--rz-muted)]">{m.reasons[id]}</p>
+                              )}
+                            </div>
+                          </button>
+                          <div className="flex gap-2 border-t border-[var(--rz-border)] p-2">
+                            <button
+                              onClick={() => {
+                                onAddToCart(id)
+                                trackEvent({ type: "add_to_cart", productId: id })
+                              }}
+                              disabled={p.stock < 1}
+                              className="min-h-9 flex-1 rounded-lg bg-[var(--rz-green)] text-xs font-medium text-white disabled:opacity-40"
+                            >
+                              Add to cart
+                            </button>
+                            <button
+                              onClick={() => addProject(id)}
+                              className="min-h-9 rounded-lg border border-[var(--rz-border)] px-2 text-xs"
+                              aria-label="Save to project"
+                            >
+                              {project.includes(id) ? "âœ“" : "+"}
+                            </button>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+
+                {m.comparisonIds && m.comparisonIds.length > 1 && (
+                  <div className="mt-3 overflow-x-auto">
+                    <table className="w-full min-w-[28rem] text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-[var(--rz-border)] text-[var(--rz-muted)]">
+                          <th className="py-2 pr-3">Feature</th>
+                          {m.comparisonIds.map(id => (
+                            <th key={id} className="py-2 pr-3">
+                              {byId.get(id)?.name}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {["price", "stock", "brand", "kind"].map(key => (
+                          <tr key={key} className="border-b border-[var(--rz-border)]/60">
+                            <td className="py-2 pr-3 capitalize text-[var(--rz-muted)]">{key}</td>
+                            {m.comparisonIds!.map(id => {
+                              const p = byId.get(id)
+                              if (!p) return <td key={id} />
+                              const val =
+                                key === "price"
+                                  ? money(p.priceCents)
+                                  : key === "stock"
+                                    ? `${p.stock}`
+                                    : key === "brand"
+                                      ? p.brand
+                                      : p.kind
+                              return (
+                                <td key={id} className="py-2 pr-3">
+                                  {val}
+                                </td>
+                              )
+                            })}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {m.answers && m.answers.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {m.answers.map(a => (
+                      <button
+                        key={a}
+                        onClick={() => send(a)}
+                        className="rounded-full border border-[var(--rz-border)] px-3 py-1.5 text-xs hover:border-[var(--rz-orange)]"
+                      >
+                        {a}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              {m.role === "user" && (
+                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--rz-orange)] text-sm font-bold text-white">
+                  You
+                </div>
+              )}
+            </div>
+          ))}
+
+          {busy && (
+            <div className="flex gap-3">
+              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--rz-green)] text-sm font-bold text-white">
+                R
+              </div>
+              <div className="flex items-center gap-1.5 rounded-2xl border border-[var(--rz-border)] bg-[var(--rz-surface)] px-4 py-3">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--rz-orange)]" style={{ animationDelay: "0ms" }} />
+                <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--rz-orange)]" style={{ animationDelay: "150ms" }} />
+                <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--rz-orange)]" style={{ animationDelay: "300ms" }} />
+              </div>
+            </div>
+          )}
+          {error && <p className="text-center text-sm text-red-600">{error}</p>}
+          <div ref={bottomRef} />
+        </div>
+
+        {project.length > 0 && (
+          <div className="mt-8 rounded-2xl border border-[var(--rz-border)] bg-[var(--rz-surface)] p-4">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--rz-muted)]">Shopping project Â· Preview</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {project.map(id => {
+                const p = byId.get(id)
+                return p ? (
+                  <span key={id} className="rounded-full bg-[var(--rz-green)]/10 px-3 py-1 text-xs">
+                    {p.name}
+                  </span>
+                ) : null
+              })}
+            </div>
+            <p className="mt-2 text-xs text-[var(--rz-muted)]">Demo only â€” not persisted. Real AI + checkout coming later.</p>
+          </div>
+        )}
+        </section>
+        <aside className="hidden lg:block">
+          <div className="sticky top-24 rounded-2xl border border-[var(--rz-border)] bg-[var(--rz-surface)] p-5">
+            <p className="text-xs font-semibold uppercase tracking-[.16em] text-[var(--rz-orange)]">Your shopping project</p>
+            <h2 className="mt-2 font-display text-xl font-semibold">A shortlist that moves with you.</h2>
+            <p className="mt-2 text-xs leading-5 text-[var(--rz-muted)]">Save products from recommendations to collect them here. This workspace is session-only demo state.</p>
+            {project.length ? <div className="mt-4 space-y-3">{project.map(id => { const product = byId.get(id); return product ? <div key={id} className="flex items-center gap-3 border-t border-[var(--rz-border)] pt-3"><Photo src={product.imageUrl} alt={product.name} className="h-14 w-14 rounded-lg" /><div className="min-w-0 flex-1"><p className="text-sm font-medium">{product.name}</p><p className="text-xs text-[var(--rz-muted)]">{money(product.priceCents)}</p></div><button onClick={() => addProject(id)} className="min-h-9 px-2 text-xs underline">Remove</button></div> : null })}</div> : <div className="mt-5 rounded-xl border border-dashed border-[var(--rz-border)] p-6 text-center"><div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-full bg-[var(--rz-bg)] text-xl">ï¼‹</div><p className="text-sm font-medium">Your project is empty</p><p className="mt-1 text-xs text-[var(--rz-muted)]">Use the + button on a product card to save it.</p></div>}
+            <div className="mt-5 border-t border-[var(--rz-border)] pt-4"><LottieSlot label="Add-to-cart confirmation" /><p className="mt-3 text-xs text-[var(--rz-muted)]">No ratings, reviews, or live inventory signals are generated here.</p></div>
+          </div>
+        </aside>
+      </main>
+
+      <div className="fixed bottom-0 left-0 right-0 border-t border-[var(--rz-border)] bg-[var(--rz-surface)]/95 backdrop-blur">
+        <form
+          onSubmit={e => {
+            e.preventDefault()
+            send()
+          }}
+          className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-3"
+        >
+          <input
+            value={input}
+            onChange={e => setInput(e.target.value)}
+            placeholder="Ask REZLEE about a product, setup, budget, or comparisonâ€¦"
+            className="min-h-11 flex-1 rounded-full border border-[var(--rz-border)] bg-[var(--rz-bg)] px-4 text-sm outline-none focus:border-[var(--rz-orange)]"
+            disabled={busy}
+          />
+          <button
+            type="submit"
+            disabled={busy || !input.trim()}
+            className="min-h-11 min-w-11 rounded-full bg-[var(--rz-orange)] px-4 text-sm font-medium text-white disabled:opacity-40"
+          >
+            Send
+          </button>
+        </form>
+        <p className="pb-2 text-center text-[10px] text-[var(--rz-muted)]">
+          Catalog demo Â· deterministic matching Â· no live AI provider or checkout is connected
+        </p>
+      </div>
+    </div>
+  )
+}
+
+
+===== FILE: app\src\design\rezalee\components\store\ShoppingTools.tsx =====
+
+import { useEffect, useState } from "react"
+import type { PublicProduct } from "../../types"
+import { compatibility, money, getComparisonSummary } from "../../data/api"
+import { Button, Modal, Photo } from "../shared/UI"
+
+export function CompareView({ products, onClose, onAddToCart }: {
+  products: PublicProduct[]
+  onClose: () => void
+  onAddToCart: (id: string) => void
+}) {
+  const [differences, setDifferences] = useState(false)
+  const keys = Array.from(new Set(products.flatMap(p => Object.keys(p.specs))))
+  const [summary, setSummary] = useState<Awaited<ReturnType<typeof getComparisonSummary>>>(null)
+  useEffect(() => { let active = true; getComparisonSummary(products).then(result => { if (active) setSummary(result) }); return () => { active = false } }, [products])
+  const cheapest = summary?.lowestPriceCents ?? null
+  if (products.length < 2) return <Modal title="Comparison unavailable" onClose={onClose}><p className="text-sm text-slate-600">Select at least two products of the same type to compare them.</p></Modal>
+  return <Modal title={`Compare ${products[0].kind.toLowerCase()}`} onClose={onClose}>
+    <p className="mb-5 text-sm text-slate-600">Same-type comparison Â· Declared demo specifications, not independently verified testing.</p>
+    <button aria-pressed={differences} onClick={() => setDifferences(!differences)} className="mb-5 min-h-11 rounded-lg border border-slate-300 px-4 text-sm">{differences ? "Show all specifications" : "Show only differences"}</button>
+    <div className="overflow-x-auto"><table className="w-full min-w-[600px] text-left text-sm"><thead><tr><th className="w-36 p-3 text-slate-600">Your shortlist</th>{products.map(p => <th key={p.id} className="min-w-44 p-3 align-top"><Photo src={p.imageUrl} alt={p.name} className="mb-3 aspect-[1.3] w-full rounded-xl" /><span className="block text-xs font-normal text-slate-600">{p.brand}</span><span className="mt-1 block text-base">{p.name}</span><span className="my-2 block">{money(p.priceCents)}</span><span className="block text-xs font-normal text-orange-800">{cheapest !== null && p.priceCents === cheapest ? "Lowest price" : cheapest !== null ? `${money(summary?.priceDeltaCentsByProductId[p.id] ?? 0)} more` : "Price unavailable"}</span></th>)}</tr></thead><tbody>
+      {keys.filter(k => !differences || new Set(products.map(p => p.specs[k])).size > 1).map(k => <tr key={k} className={new Set(products.map(p => p.specs[k])).size > 1 ? "border-t border-orange-100 bg-orange-50" : "border-t border-slate-200"}><th className="p-3 font-medium">{k}</th>{products.map(p => <td key={p.id} className="p-3">{p.specs[k] ?? "Not recorded"}</td>)}</tr>)}
+      <tr className="border-t border-slate-200"><th className="p-3 font-medium">Advantages</th>{products.map(p => <td key={p.id} className="p-3 align-top">{p.strengths.join(" Â· ")}</td>)}</tr>
+      <tr className="border-t border-slate-200"><th className="p-3 font-medium">Trade-off</th>{products.map(p => <td key={p.id} className="p-3 align-top">{p.limitation}</td>)}</tr>
+      <tr className="border-t border-slate-200"><th className="p-3 font-medium">Availability</th>{products.map(p => <td key={p.id} className="p-3">{p.stock} in stock<Button disabled={!p.stock} onClick={() => onAddToCart(p.id)} className="mt-3">Add to bag</Button></td>)}</tr>
+    </tbody></table></div>
+    <div className="mt-6 rounded-xl border border-orange-200 bg-orange-50 p-5"><h3 className="font-semibold">The REZLEE take</h3><p className="mt-2 text-sm leading-6">For lowest listed price, choose {products.find(p => p.id === summary?.lowestProductId)?.name}. {products[0]?.kind === "Headphones" ? "For focus, look for ANC; passive isolation is not active cancellation. Longer battery life may come with more weight. Microphone quality has not been independently tested." : "Compare the highlighted requirements against your devices. An unrecorded specification is unknown, not an implied match."}</p></div>
+  </Modal>
+}
+export function ProductDetail({ product: p, products, onClose, onAddToCart, onOpen }: {
+  product: PublicProduct
+  products: PublicProduct[]
+  onClose: () => void
+  onAddToCart: (id: string) => void
+  onOpen: (p: PublicProduct) => void
+}) {
+  const [device, setDevice] = useState("")
+  const [question, setQuestion] = useState("")
+  const [answer, setAnswer] = useState("")
+  const target = products.find(p => p.id === device)
+  const matched = target ? compatibility(p, target) : false
+  const alternatives = products.filter(i => i.id !== p.id && i.kind === p.kind && i.stock > 0)
+  const complements = products.filter(i => p.complementaryWith.includes(i.id) && i.stock > 0)
+  return <Modal title={p.name} onClose={onClose}><div className="grid gap-6 md:grid-cols-2"><Photo src={p.imageUrl} alt={`${p.name}, representative product photography`} className="aspect-square w-full rounded-2xl" /><div><p className="text-xs tracking-wider text-orange-800">{p.brand} / {p.kind}</p><p className="my-4 text-3xl font-semibold">{money(p.priceCents)}</p><p className="text-sm text-emerald-800">{p.stock ? `${p.stock} available in this demo` : "Currently out of stock"}</p><ul className="my-5 space-y-2 text-sm">{p.strengths.map(s => <li key={s}>âœ“ {s}</li>)}</ul><p className="mb-5 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Know the trade-off: {p.limitation}</p><Button disabled={!p.stock} onClick={() => onAddToCart(p.id)}>Add to bag â†’</Button></div></div>
+    <p className="my-4 text-xs text-slate-600">Fictional demo model and specifications. Photograph is illustrative, not a verified product image.</p>
+    <h3 className="mb-3 mt-7 text-xl">Specifications that matter</h3><table className="w-full text-sm"><tbody>{Object.entries(p.specs).map(([k, v]) => <tr key={k} className="border-b border-slate-200"><th className="py-3 pr-4 text-left font-medium">{k}</th><td className="py-3">{v}</td></tr>)}</tbody></table>
+    <section className="my-6 rounded-xl border border-orange-200 bg-orange-50 p-5"><h3 className="text-xl">Will they work together?</h3><select aria-label="Product to check compatibility" value={device} onChange={e => setDevice(e.target.value)} className="my-4 min-h-11 w-full rounded-lg border border-orange-200 bg-white px-3 text-sm"><option value="">Choose another product</option>{products.filter(i => i.id !== p.id).map(i => <option key={i.id} value={i.id}>{i.name}</option>)}</select>{target && <p role="status" className="text-sm">{matched ? "âœ“ Confirmed in demo compatibility data." : "Not confirmed. No explicit relationship is recorded; do not assume compatibility."} Always check your host requirements and connectors.</p>}</section>
+    <form onSubmit={e => {
+      e.preventDefault()
+      const entry = Object.entries(p.specs).find(([k]) => question.toLowerCase().split(/\s+/).some(word => word.length > 2 && k.toLowerCase().includes(word)))
+      setAnswer(entry ? `${entry[0]}: ${entry[1]}. Source: declared demo specification.` : "This information is not recorded. I cannot verify it from this catalog.")
+    }} className="rounded-xl border border-slate-200 p-5"><label htmlFor="product-question" className="block text-lg">Ask about this product</label><div className="mt-3 flex gap-2"><input id="product-question" value={question} onChange={e => setQuestion(e.target.value)} placeholder="What is the battery life?" className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-200 px-3 text-sm" /><Button disabled={!question.trim()}>Ask</Button></div>{answer && <p role="status" className="mt-4 text-sm text-slate-600">{answer}</p>}</form>
+    {[["Complementary products", complements], ["In-stock alternatives", alternatives]].map(([title, list]) => <section key={title as string} className="mt-7"><h3 className="mb-3 text-xl">{title as string}</h3>{!(list as PublicProduct[]).length && <p className="text-sm text-slate-600">No recorded matches in this demo catalog.</p>}<div className="grid gap-3 md:grid-cols-3">{(list as PublicProduct[]).slice(0, 3).map(i => <button key={i.id} onClick={() => { setDevice(""); setAnswer(""); onOpen(i) }} className="rounded-xl border border-slate-200 p-3 text-left"><Photo src={i.imageUrl} alt={i.name} className="mb-3 aspect-video w-full rounded-lg" /><span className="block text-sm font-medium">{i.name}</span><span className="mt-1 block text-sm text-slate-600">{money(i.priceCents)} â†—</span></button>)}</div></section>)}
+  </Modal>
+}
+
+
+===== FILE: app\src\design\rezalee\components\store\Storefront.tsx =====
+
+import { useState } from "react"
+import type { Proposal, PublicProduct } from "../../types"
+import { heroImage, money, categories } from "../../data/api"
+import { Badge, Button, Photo, Wordmark } from "../shared/UI"
+import Icon from "../shared/Icon"
+import BundleSection from "../bundle/BundleSection"
+import { CompareView, ProductDetail } from "./ShoppingTools"
+import { trackEvent } from "../../data/events"
+
+type Props = {
+  products: PublicProduct[]
+  bundles: Proposal[]
+  cartCount: number
+  onAddToCart: (id: string) => void
+  onAddBundle: (proposal: Proposal) => void
+  onOpenCart: () => void
+  onSignIn: () => void
+  onOpenAI: (initialMessage?: string) => void
+  darkTheme: boolean
+  onToggleTheme: () => void
+}
+const ADVISOR_PROMPTS = [
+  "Find headphones for commuting",
+  "Build a portable work setup",
+  "Find a phone within my budget",
+]
+
+export function ProductCard({ product: p, onAddToCart, onCompare, onOpen, selected = false, reason }: {
+  product: PublicProduct
+  onAddToCart: (id: string) => void
+  onCompare: (id: string) => void
+  onOpen: (p: PublicProduct) => void
+  selected?: boolean
+  reason?: boolean
+}) {
+  return <article className={`group min-w-0 rounded-2xl border bg-white p-3 transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-200/50 motion-reduce:transform-none motion-reduce:transition-none ${selected ? "border-orange-500 ring-1 ring-orange-500" : "border-[#d8e0da]"}`}>
+    <div className="relative overflow-hidden rounded-xl bg-[#eef1eb]">
+      <button className="block w-full focus-visible:ring-2 focus-visible:ring-orange-600" onClick={() => { trackEvent({type:"view_product",productId:p.id}); onOpen(p) }} aria-label={`View ${p.name}`}><Photo src={p.imageUrl} alt={`${p.name} Â· representative ${p.kind.toLowerCase()} photography`} className="aspect-[1.23] w-full" /></button>
+      <span className="absolute left-3 top-3 rounded-md bg-white px-2 py-1 text-xs font-semibold text-slate-700">{p.brand}</span>
+      <button aria-label={`Add ${p.name} to bag`} disabled={!p.stock} onClick={() => { trackEvent({type:"add_to_cart",productId:p.id}); onAddToCart(p.id) }} className="absolute bottom-3 right-3 grid min-h-11 min-w-11 place-items-center rounded-full bg-white text-[#023530] shadow-sm focus-visible:ring-2 disabled:bg-slate-200"><Icon name="plus" /></button>
+    </div>
+    <div className="px-1 pt-3">
+      <p className="text-xs text-slate-600">{p.kind}</p>
+      <div className="flex items-start justify-between gap-2"><button onClick={() => onOpen(p)} className="min-h-11 text-left text-base font-semibold tracking-tight">{p.name}</button><strong className="pt-3 text-sm">{money(p.priceCents)}</strong></div>
+      <p className="min-h-10 text-sm leading-5 text-slate-600">{Object.values(p.specs).slice(0, 2).join(" Â· ")}</p>
+      {reason && <div className="my-3 rounded-lg bg-[#e8eee8] p-3 text-sm text-[#023530]"><span className="font-semibold">Why it fits</span><p className="mt-1">{p.strengths[0]}</p></div>}
+      <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-1 text-xs"><span className={p.stock ? "text-emerald-800" : "text-slate-600"}>{p.stock ? "â— In stock" : "Out of stock"}</span><button aria-pressed={selected} onClick={() => onCompare(p.id)} className={`flex min-h-11 items-center gap-2 text-xs ${selected ? "text-orange-800" : "text-slate-600"}`}><Icon name="compare" size={15} />{selected ? "Selected" : "Compare"}</button></div>
+    </div>
+  </article>
+}
+export default function Storefront({ products, bundles, cartCount, onAddToCart, onAddBundle, onOpenCart, onSignIn, onOpenAI, darkTheme, onToggleTheme }: Props) {
+  const [view, setView] = useState("Discover")
+  const [category, setCategory] = useState("All")
+  const [query, setQuery] = useState("")
+  const [brand, setBrand] = useState("All")
+  const [maxPrice, setMaxPrice] = useState(250)
+  const [stockOnly, setStockOnly] = useState(false)
+  const [detail, setDetail] = useState<PublicProduct | null>(null)
+  const [selected, setSelected] = useState<string[]>([])
+  const [compareOpen, setCompareOpen] = useState(false)
+  const [request, setRequest] = useState("")
+  const [selectionNote, setSelectionNote] = useState("")
+  const compare = (id: string) => {
+    const p = products.find(p => p.id === id)
+    if (!p) { setSelectionNote("This product is no longer available in the current catalog."); return }
+    if (selected.includes(id)) { setSelected(s => s.filter(i => i !== id)); return }
+    if (selected.length && products.find(p => p.id === selected[0])?.kind !== p.kind) { setSelectionNote("Compare products of the same type. Clear your selection to compare another type."); return }
+    if (selected.length === 4) { setSelectionNote("You can compare up to four products at a time."); return }
+    setSelectionNote(""); setSelected(s => [...s, id])
+  }
+  const filtered = products.filter(p => (category === "All" || p.category === category) && (brand === "All" || p.brand === brand) && `${p.name} ${p.brand} ${p.kind} ${p.category}`.toLowerCase().includes(query.toLowerCase()) && p.priceCents <= maxPrice * 100 && (!stockOnly || p.stock > 0))
+  const card = (p: PublicProduct, reason = false) => <ProductCard key={p.id} product={p} selected={selected.includes(p.id)} onAddToCart={onAddToCart} onCompare={compare} onOpen={setDetail} reason={reason} />
+  const navigate = (v: string) => { setView(v); window.scrollTo({ top: 0, behavior: "instant" }) }
+  const browse = (c: string) => { setCategory(c); setView("Explore"); window.scrollTo({ top: 0 }) }
+  return <>
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#d8e0da] bg-[#e8eee8] px-5 py-2 text-xs text-[#31534b] md:px-12"><span>One connected platform. Smarter decisions on both sides.</span><button onClick={onSignIn} className="min-h-6 font-medium">Meet REZLEE for business â†—</button></div>
+    <header className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-4 px-5 py-5 md:px-12">
+      <button onClick={() => navigate("Discover")} aria-label="REZLEE home" className="min-h-11"><Wordmark /></button>
+      <nav aria-label="Store" className="order-3 flex w-full gap-6 overflow-x-auto md:order-none md:w-auto">{["Discover", "Explore", "Build a bundle"].map(v => <button key={v} onClick={() => navigate(v)} className={`min-h-11 shrink-0 text-sm ${view === v ? "font-semibold text-orange-800" : "text-slate-600"}`}>{v === "Discover" && <span className="mr-1">âœ§</span>}{v}</button>)}</nav>
+      <div className="flex items-center gap-3"><button aria-label="Merchant workspace" onClick={onSignIn} className="hidden min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-4 text-sm lg:flex"><Icon name="grid" size={16} />Workspace â†—</button><button onClick={onOpenCart} aria-label={`Shopping bag, ${cartCount} items`} className="flex min-h-11 items-center gap-2 rounded-lg px-2"><Icon name="bag" /><span className="text-sm">{cartCount}</span></button></div>
+    </header>
+    <div className="border-y border-[#d8e0da] bg-white"><div className="mx-auto flex max-w-[1500px] items-center gap-7 overflow-x-auto px-5 md:px-12">{categories.map((c, i) => <button key={c} onClick={() => browse(c)} className="min-h-12 shrink-0 text-xs text-slate-600">{["â—‰", "â†¯", "âŒ˜", "âŒ‚", "â†—", "â—Ž", "â–£"][i]} <span className="ml-1">{c}</span></button>)}</div></div>
+    {view === "Discover" && <>
+      <main className="mx-auto max-w-[1440px] px-5 pt-8 md:px-12 md:pt-10">
+        <section className="grid gap-5 lg:grid-cols-[1.18fr_1fr]">
+          <div className="relative overflow-hidden rounded-[24px] border border-[#d8e0da] bg-[#e8eee8] p-6 md:p-10">
+            <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-[.13em] text-[#31534b]"><span className="h-2 w-2 rounded-full bg-[#6c54d4]" />Your needs. Connected to the right tech.</div>
+            <h1 className="mb-5 mt-7 font-display text-[45px] font-medium leading-[1.07] tracking-[-.06em] md:text-[66px]">Less searching.<br />More <span className="text-[#e85706]">knowing.</span></h1>
+            <p className="max-w-md text-base leading-7 text-[#52665f]">Meet your next upgrade with clarity. Discover, compare, and connect the tech that actually fits your life.</p>
+            <form onSubmit={e => { e.preventDefault(); onOpenAI(request.trim()); setRequest("") }} className="mt-8 rounded-2xl border border-[#b9cbc0] bg-white p-3 shadow-xl shadow-[#31534b]/10">
+              <label htmlFor="shopping-request" className="flex items-center gap-2 px-2 text-xs font-medium text-[#31534b]"><Icon name="spark" size={16} /> REZLEE ADVISOR</label>
+              <textarea id="shopping-request" aria-label="Shopping requirements" value={request} onChange={e => setRequest(e.target.value)} placeholder="Tell us what you need, not just a product nameâ€¦" className="mt-2 min-h-16 w-full resize-none bg-transparent px-2 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-orange-500" />
+              <div className="flex flex-wrap items-center justify-between gap-2"><span className="px-2 text-xs text-slate-600">Your budget. Your priorities. Clear answers.</span><Button disabled={!request.trim()} className="min-w-11 px-3" aria-label="Find my match"><Icon name="arrow" size={18} /></Button></div>
+            </form>
+            <div className="mt-4 flex flex-wrap gap-2">{ADVISOR_PROMPTS.map((p, i) => <button key={p} onClick={() => { onOpenAI(p); setRequest("") }} className="min-h-11 rounded-lg border border-[#c7d6cd] px-3 text-xs text-[#31534b]">{["â—‰", "âŒ˜", "â–£"][i]} {p} â†—</button>)}</div>
+          </div>
+          <div className="relative isolate min-h-[410px] overflow-hidden rounded-[24px] bg-[#20252a] text-white">
+            <Photo src={heroImage} alt="Over-ear headphones, representative of the REZLEE audio collection" className="absolute inset-0 -z-20 h-full w-full" />
+            <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#121827] via-[#121827]/10 to-transparent" />
+            <div className="absolute left-6 right-6 top-6 flex justify-between"><span className="rounded-full border border-white/40 bg-black/40 px-3 py-2 text-xs backdrop-blur-md">THE FOCUS EDIT</span><span className="grid h-10 w-10 place-items-center rounded-full bg-white/90 text-black"><Icon name="spark" size={20} /></span></div>
+            <div className="absolute bottom-7 left-7 right-7"><p className="mb-2 text-xs tracking-[.18em]">TUNE IN. TUNE EVERYTHING ELSE OUT.</p><h2 className="font-display text-4xl leading-tight tracking-tight">Find your focus.<br />Keep your world.</h2><div className="mt-5 flex items-center justify-between gap-3"><span className="text-sm text-white">Headphones chosen around your priorities.</span><button onClick={() => browse(categories[0])} aria-label="Explore audio" className="grid min-h-11 min-w-11 place-items-center rounded-full bg-white text-black"><Icon name="arrow" /></button></div></div>
+          </div>
+        </section>
+        <div className="my-7 grid grid-cols-2 gap-4 border-b border-slate-200 pb-7 md:grid-cols-4">{[
+          ["compare", "Compare what matters", "Real differences. Clear trade-offs."],
+          ["shield", "Check before you connect", "Compatibility, not assumptions."],
+          ["inventory", "Better together", "Build a setup, not just a basket."],
+          ["spark", "Intelligence with evidence", "Demo specs. Transparent reasoning."],
+        ].map(([icon, title, text]) => <div key={title} className="flex gap-3"><span className="mt-1 text-[#e85706]"><Icon name={icon as "compare"} size={21} /></span><div><h3 className="text-sm font-semibold">{title}</h3><p className="mt-1 text-xs leading-5 text-slate-600">{text}</p></div></div>)}</div>
+        <section className="pb-10">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><p className="mb-2 text-xs font-medium uppercase tracking-[.17em] text-[#31534b]">Explore with intention</p><h2 className="font-display text-3xl font-medium tracking-tight">Your world. Better connected.</h2></div><button onClick={() => navigate("Explore")} className="flex min-h-11 items-center gap-2 text-sm">Explore all categories <Icon name="arrow" size={17} /></button></div>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-7">{categories.map((c, i) => {
+            const p = products.find(p => p.category === c)
+            return <button key={c} onClick={() => browse(c)} className="group overflow-hidden rounded-xl border border-slate-200 bg-white p-2 text-left transition hover:border-orange-400">{p ? <Photo src={p.imageUrl} alt={c} className="aspect-[1.5] w-full rounded-lg" /> : <div className="grid aspect-[1.5] place-items-center rounded-lg bg-[#e8eee8] text-xs text-[#52665f]">No catalog image</div>}<p className="flex min-h-14 items-center justify-between gap-1 px-1 text-xs font-medium">{c}<span className="text-slate-600">â†—</span></p><span className="sr-only">Browse category {i + 1}</span></button>
+          })}</div>
+        </section>
+        <section className="pb-12"><div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><p className="mb-2 text-xs uppercase tracking-[.17em] text-[#31534b]">A more informed shortlist</p><h2 className="font-display text-3xl font-medium tracking-tight">Designed for your next decision.</h2></div><button onClick={() => browse(categories[0])} className="min-h-11 text-sm">See audio collection â†—</button></div><div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">{products.slice(0, 4).map(p => card(p))}</div></section>
+      </main>
+      <BundleSection products={products} proposal={bundles[0]} onAddToCart={onAddBundle} />
+    </>}
+    {view === "Explore" && <main className="mx-auto max-w-[1440px] px-5 py-10 md:px-12">
+      <p className="text-xs uppercase tracking-widest text-orange-800">The connected catalog</p><h1 className="mb-3 mt-3 font-display text-4xl tracking-tight">{category === "All" ? "Good decisions start here." : category}</h1><p className="mb-8 text-sm text-slate-600">Fictional brands and specifications. Product photography is representative, not an exact SKU image.</p>
+      <div className="mb-7 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-3 lg:grid-cols-5">
+        <input aria-label="Search products" placeholder="Search products or brands" value={query} onChange={e => setQuery(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-slate-200 px-3 text-sm" />
+        <select aria-label="Category" value={category} onChange={e => setCategory(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm">{["All", ...categories].map(c => <option key={c}>{c}</option>)}</select>
+        <select aria-label="Brand" value={brand} onChange={e => setBrand(e.target.value)} className="min-h-11 rounded-lg border border-slate-200 bg-white px-3 text-sm">{["All", ...Array.from(new Set(products.map(p => p.brand)))].map(c => <option key={c} value={c}>{c === "All" ? "All brands" : c}</option>)}</select>
+        <label className="text-xs text-slate-600">Up to {money(maxPrice * 100)}<input aria-label="Maximum price" type="range" min="15" max="250" value={maxPrice} onChange={e => setMaxPrice(+e.target.value)} className="mt-2 block w-full accent-orange-600" /></label>
+        <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={stockOnly} onChange={e => setStockOnly(e.target.checked)} />In stock only</label>
+      </div>
+      <div className="mb-5 flex justify-between text-sm text-slate-600"><span>{filtered.length} products Â· Same-type comparison enabled</span><button onClick={() => { setQuery(""); setCategory("All"); setBrand("All"); setMaxPrice(250); setStockOnly(false) }} className="min-h-11 underline">Reset</button></div>
+      {filtered.length ? <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">{filtered.map(p => card(p))}</div> : <div className="rounded-2xl border border-dashed border-slate-300 p-12 text-center"><h2 className="text-2xl">No products fit these filters.</h2><p className="mt-3 text-slate-600">Reset your filters to explore the full demo catalog.</p></div>}
+    </main>}
+    {view === "Build a bundle" && <main className="py-10">{bundles.map(p => <BundleSection key={p.id} products={products} proposal={p} onAddToCart={onAddBundle} />)}</main>}
+    <footer className="mt-10 border-t border-slate-200 bg-white px-5 py-9 md:px-12"><div className="mx-auto flex max-w-[1344px] flex-wrap items-center justify-between gap-6"><div><Wordmark /><p className="mt-3 text-sm text-slate-600">Smarter Commerce.</p></div><Badge /><button onClick={onSignIn} className="min-h-11 text-sm underline">Open merchant workspace â†—</button></div><p className="mx-auto mt-7 max-w-[1344px] text-xs leading-5 text-slate-600">REZLEE prototype Â· Fictional brands, specs, prices, and inventory. Representative editorial imagery. No verified ratings, live AI, payments, or backend connection. Changes reset on reload.</p></footer>
+    {(selected.length > 0 || selectionNote) && <div role="status" className="fixed bottom-4 left-1/2 z-30 w-[calc(100%-24px)] max-w-xl -translate-x-1/2 rounded-2xl border border-white/20 bg-[#222135] p-3 text-white shadow-2xl">{selectionNote && <p className="px-2 pb-2 text-sm">{selectionNote}</p>}<div className="flex flex-wrap items-center justify-between gap-2"><span className="px-2 text-sm">{selected.length}/4 selected Â· {products.find(p => p.id === selected[0])?.kind || "None"}</span><button className="min-h-11 px-2 text-sm underline" onClick={() => { setSelected([]); setSelectionNote("") }}>Clear</button><Button disabled={selected.length < 2} onClick={() => setCompareOpen(true)}>Compare â†’</Button></div></div>}
+    {compareOpen && <CompareView products={products.filter(p => selected.includes(p.id))} onClose={() => setCompareOpen(false)} onAddToCart={id => { setCompareOpen(false); onAddToCart(id) }} />}
+    {detail && <ProductDetail product={detail} products={products} onClose={() => setDetail(null)} onAddToCart={id => { setDetail(null); onAddToCart(id) }} onOpen={setDetail} />}
+  </>
+}
+
+
+===== FILE: app\src\design\rezalee\data\api.test.ts =====
+
+import { beforeEach, describe, expect, it } from "vitest"
+import { getCatalogSource, getProducts, mapApiProducts, resetCatalogCache } from "./api"
+import { products } from "./demo"
+
+const costs = new Map(products.map(p => [p.id, p.costCents]))
+
+// What GET /api/products returns: no cost, and compatibleWith omitted when empty.
+const publicRows = () =>
+  products.map(p => {
+    const row: Record<string, unknown> = { ...p }
+    delete row.costCents
+    delete row.complementaryWith
+    delete row.compatibility
+    if (p.compatibleWith.length === 0) delete row.compatibleWith
+    return row
+  })
+
+describe("catalog API mapping", () => {
+  beforeEach(() => resetCatalogCache())
+
+  it("maps the public API shape back to the UI product shape", () => {
+    expect(mapApiProducts({ products: publicRows(), categories: [] }, costs)).toEqual(products)
+  })
+
+  it("rejects unexpected payloads so the caller can fall back", () => {
+    expect(mapApiProducts(null, costs)).toBeNull()
+    expect(mapApiProducts({ products: [] }, costs)).toBeNull()
+    expect(mapApiProducts({ products: [{ ...publicRows()[0], priceCents: 12.5 }] }, costs)).toBeNull()
+    expect(mapApiProducts({ products: [{ ...publicRows()[0], id: "does-not-exist" }] }, costs)).toBeNull()
+  })
+
+  it("falls back to the local catalog when there is no server", async () => {
+    const list = await getProducts()
+    expect(list).toHaveLength(products.length)
+    expect(getCatalogSource()).toBe("demo")
+  })
+})
+
+===== FILE: app\src\design\rezalee\data\api.ts =====
+
+import { products, categories, heroImage, money, compatibility, initialRuns, defaultRules, bundle, creatorBundle, checkProposal, orders } from "./demo"
+import type { Compatibility, MerchantProduct, Proposal, PublicProduct } from "../types"
+
+// All UI-facing catalog access is routed through this asynchronous boundary.
+export { categories, heroImage, money, compatibility, initialRuns, defaultRules, bundle, creatorBundle, checkProposal, orders }
+
+// ---- Catalog: GET /api/products, with the local synthetic catalog as a safe fallback ----
+
+export type CatalogSource = "api" | "demo"
+let source: CatalogSource = "demo"
+// Which source the last catalog load used. Useful for checks and for a future "demo data" badge.
+export const getCatalogSource = (): CatalogSource => source
+
+const CACHE_MS = 10_000
+const TIMEOUT_MS = 20_000 // the first request after a server start also prepares the database
+
+const copy = (p: MerchantProduct): MerchantProduct => ({ ...p, specs: { ...p.specs }, strengths: [...p.strengths] })
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v)
+const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every(x => typeof x === "string")
+
+// Turns the public API response into the shapes the UI uses. Returns null for anything unexpected,
+// so a bad response falls back to the local catalog instead of breaking the page.
+// costCents is NOT in the public API. For now it comes from the local demo catalog by product id
+// (same values the database was seeded with). The merchant endpoints will replace this.
+export function mapApiProducts(payload: unknown, costById: Map<string, number>): MerchantProduct[] | null {
+  if (!isRecord(payload) || !Array.isArray(payload.products) || payload.products.length === 0) return null
+  const out: MerchantProduct[] = []
+  for (const raw of payload.products) {
+    if (!isRecord(raw)) return null
+    const { id, name, brand, category, kind, priceCents, stock, imageUrl, limitation, specs, strengths } = raw
+    if (typeof id !== "string" || typeof name !== "string" || typeof brand !== "string" || typeof category !== "string") return null
+    if (typeof kind !== "string" || typeof imageUrl !== "string" || typeof limitation !== "string") return null
+    if (typeof priceCents !== "number" || !Number.isInteger(priceCents) || typeof stock !== "number" || !Number.isInteger(stock)) return null
+    if (!isRecord(specs) || !Object.values(specs).every(v => typeof v === "string") || !isStrings(strengths)) return null
+    const compatibleWith = raw.compatibleWith === undefined ? [] : raw.compatibleWith
+    if (!isStrings(compatibleWith)) return null
+    const costCents = costById.get(id)
+    if (costCents === undefined) return null
+    const compat: Record<string, Compatibility> = {}
+    for (const c of compatibleWith) compat[c] = "confirmed"
+    out.push({
+      id, name, brand, category, kind, priceCents, costCents, stock, imageUrl,
+      isSynthetic: raw.isSynthetic === true,
+      specs: specs as Record<string, string>,
+      strengths, limitation, compatibleWith,
+      complementaryWith: compatibleWith,
+      compatibility: compat,
+    })
+  }
+  return out
+}
+
+async function loadFromApi(): Promise<MerchantProduct[] | null> {
+  if (typeof window === "undefined") return null
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
+  try {
+    const res = await fetch("/api/products", { signal: controller.signal, headers: { Accept: "application/json" } })
+    if (!res.ok) return null
+    return mapApiProducts(await res.json(), new Map(products.map(p => [p.id, p.costCents])))
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+async function fetchCatalog(): Promise<MerchantProduct[]> {
+  const remote = await loadFromApi()
+  if (remote) {
+    source = "api"
+    return remote
+  }
+  source = "demo"
+  if (typeof window !== "undefined") console.warn("REZLEE: /api/products is unavailable, showing the local synthetic catalog.")
+  return products.map(copy)
+}
+
+let cache: { at: number; promise: Promise<MerchantProduct[]> } | null = null
+export function resetCatalogCache() { cache = null }
+
+export function getProducts(): Promise<MerchantProduct[]> {
+  if (!cache || Date.now() - cache.at >= CACHE_MS) cache = { at: Date.now(), promise: fetchCatalog() }
+  return cache.promise.then(list => list.map(copy))
+}
+
+export async function getProduct(id: string): Promise<MerchantProduct | undefined> {
+  return (await getProducts()).find(item => item.id === id)
+}
+
+export async function searchProducts(query: string): Promise<MerchantProduct[]> {
+  const q = query.trim().toLowerCase()
+  const catalog = await getProducts()
+  if (!q) return catalog
+  return catalog.filter(p => [p.name, p.brand, p.kind, p.category, ...Object.values(p.specs)].join(" ").toLowerCase().includes(q))
+}
+
+export async function getInventorySummary() {
+  const catalog = await getProducts()
+  return catalog.reduce((a, p) => { a.total += 1; a.units += p.stock; a[p.stock === 0 ? "out" : p.stock <= 5 ? "low" : "healthy"] += 1; return a }, { total: 0, units: 0, healthy: 0, low: 0, out: 0 })
+}
+
+export type BundleQuote = { items: Array<{ product: PublicProduct; qty: number; unitPriceCents: number; lineTotalCents: number }>; subtotalCents: number; totalCents: number; missingProductIds: string[] }
+export async function getBundleQuote(proposal: Proposal, catalog: PublicProduct[]): Promise<BundleQuote> {
+  const items: BundleQuote["items"] = []
+  const missingProductIds: string[] = []
+  const discountFactor = 1 - Math.max(0, Math.min(100, proposal.discountPct)) / 100
+  for (const line of proposal.items) {
+    const product = catalog.find(item => item.id === line.productId)
+    if (!product) missingProductIds.push(line.productId)
+    else {
+      const unitPriceCents = Math.round(product.priceCents * discountFactor)
+      items.push({ product, qty: line.qty, unitPriceCents, lineTotalCents: unitPriceCents * line.qty })
+    }
+  }
+  const subtotalCents = items.reduce((sum, line) => sum + line.product.priceCents * line.qty, 0)
+  const totalCents = items.reduce((sum, line) => sum + line.lineTotalCents, 0)
+  return { items, subtotalCents, totalCents, missingProductIds }
+}
+
+export async function getCartTotal(lines: Array<{ qty: number; unitPriceCents: number }>): Promise<number> {
+  return lines.reduce((sum, line) => sum + line.qty * line.unitPriceCents, 0)
+}
+
+export type ComparisonSummary = { lowestPriceCents: number; lowestProductId: string; priceDeltaCentsByProductId: Record<string, number> }
+export async function getComparisonSummary(catalog: PublicProduct[]): Promise<ComparisonSummary | null> {
+  if (!catalog.length) return null
+  const lowest = catalog.reduce((best, product) => product.priceCents < best.priceCents ? product : best)
+  return { lowestPriceCents: lowest.priceCents, lowestProductId: lowest.id, priceDeltaCentsByProductId: Object.fromEntries(catalog.map(product => [product.id, product.priceCents - lowest.priceCents])) }
+}
+
+// ---- Merchant writes: operator endpoints. Only used while the catalog came from the database. ----
+
+export type SaveResult = { ok: true } | { ok: false; error: string }
+
+export async function saveProduct(id: string, priceCents: number, stock: number): Promise<SaveResult> {
+  try {
+    const res = await fetch(`/api/operator/inventory/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ priceCents, stock }),
+    })
+    if (!res.ok) {
+      const body = await res.json().catch(() => null)
+      return { ok: false, error: isRecord(body) && typeof body.error === "string" ? body.error : `Save failed (${res.status})` }
+    }
+    resetCatalogCache()
+    return { ok: true }
+  } catch {
+    return { ok: false, error: "Could not reach the server. Nothing was saved." }
+  }
+}
+
+export async function fetchRules(): Promise<{ minMarginPct: number; maxDiscountPct: number } | null> {
+  try {
+    const res = await fetch("/api/operator/rules", { headers: { Accept: "application/json" } })
+    if (!res.ok) return null
+    const b = await res.json()
+    if (!isRecord(b) || typeof b.minMarginPct !== "number" || typeof b.maxDiscountPct !== "number") return null
+    return { minMarginPct: b.minMarginPct, maxDiscountPct: b.maxDiscountPct }
+  } catch {
+    return null
+  }
+}
+
+export async function saveRulesRemote(rules: { minMarginPct: number; maxDiscountPct: number }): Promise<boolean> {
+  if (source !== "api") return false
+  try {
+    const res = await fetch("/api/operator/rules", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ minMarginPct: rules.minMarginPct, maxDiscountPct: rules.maxDiscountPct }),
+    })
+    return res.ok
+  } catch {
+    return false
+  }
+}
+
+===== FILE: app\src\design\rezalee\data\chatAdapter.ts =====
+
+/**
+ * Catalog-aware shopping assistant adapter.
+ *
+ * Current mode: deterministic local matching against the synthetic catalog.
+ * Future mode: set NEXT_PUBLIC_AI_ENDPOINT to a real
+ * chat/completions endpoint that returns the same ChatResponse shape.
+ * The UI never trusts model output for stock, price, or margin â€” those always
+ * come from the catalog objects returned by this layer.
+ */
+
+import type { ChatRequest, ChatResponse, MerchantProduct } from "../types"
+import { products } from "./demo"
+import { trackEvent } from "./events"
+
+let previousRequest = ""
+const money = (n: number) => `$${(n / 100).toFixed(n % 100 ? 2 : 0)}`
+
+// Inlined by Next at build time; empty means the deterministic catalog matcher is used.
+const AI_ENDPOINT = process.env.NEXT_PUBLIC_AI_ENDPOINT ?? ""
+
+async function callRealAI(request: ChatRequest): Promise<ChatResponse | null> {
+  if (!AI_ENDPOINT) return null
+  try {
+    const res = await fetch(AI_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...request,
+        catalogSnapshot: products.map(p => ({
+          id: p.id,
+          name: p.name,
+          brand: p.brand,
+          category: p.category,
+          kind: p.kind,
+          priceCents: p.priceCents,
+          stock: p.stock,
+          specs: p.specs,
+          strengths: p.strengths,
+          limitation: p.limitation,
+          compatibleWith: p.compatibleWith,
+        })),
+      }),
+    })
+    if (!res.ok) return null
+    return (await res.json()) as ChatResponse
+  } catch {
+    return null
+  }
+}
+
+function deterministicMatch(request: ChatRequest): ChatResponse {
+  trackEvent({ type: "ask", query: request.message })
+  const isFollowUp = /cheaper|with |under \$|compare|more battery|better specs|another|else/i.test(request.message)
+  const effectiveMessage = isFollowUp && previousRequest ? `${previousRequest} ${request.message}` : request.message
+  previousRequest = effectiveMessage
+  const q = effectiveMessage.toLowerCase()
+
+  const budgetMatch = q.match(/(?:under|below|max(?:imum)?|budget(?: of)?|less than|to)\s*\$?\s*(\d+(?:\.\d+)?)/)
+  const budget = budgetMatch ? Math.round(Number(budgetMatch[1]) * 100) : undefined
+
+  const brands = [...new Set(products.map(p => p.brand.toLowerCase()))]
+  const brand = brands.find(b => q.includes(b))
+
+  const kindMap: Record<string, string[]> = {
+    headphones: ["headphones"],
+    earbuds: ["earbuds", "buds"],
+    chargers: ["charger", "chargers", "gan"],
+    "power banks": ["power bank", "powerbank", "battery pack"],
+    keyboards: ["keyboard", "keyboards"],
+    mice: ["mouse", "mice", "trackball"],
+    microphones: ["mic", "microphone", "microphones"],
+    cameras: ["camera", "cameras", "webcam"],
+    "smart cameras": ["security cam", "doorbell", "indoor cam", "outdoor cam"],
+    routers: ["router", "mesh", "wifi"],
+    lighting: ["light", "softbox", "ring light", "led"],
+    laptops: ["laptop", "laptops", "notebook"],
+    speakers: ["speaker", "speakers", "soundbar"],
+    "fitness bands": ["band", "fitness", "tracker"],
+    smartwatches: ["watch", "smartwatch"],
+  }
+  let kind = ""
+  for (const [k, words] of Object.entries(kindMap)) {
+    if (words.some(w => q.includes(w))) {
+      kind = k
+      break
+    }
+  }
+
+  const categoryHint = products.find(p => q.includes(p.category.toLowerCase().split(" ")[0]))?.category
+  const wantsPortableWork = /portable work|work setup|remote.?work|desk setup|workspace/i.test(q)
+  const wantsCompare = /compare/i.test(q)
+
+  let candidates = [...products] as MerchantProduct[]
+  if (budget !== undefined) candidates = candidates.filter(p => p.priceCents <= budget)
+  if (brand) candidates = candidates.filter(p => p.brand.toLowerCase() === brand)
+  if (kind) candidates = candidates.filter(p => p.kind.toLowerCase().includes(kind) || kind.includes(p.kind.toLowerCase()))
+  if (categoryHint && !kind) candidates = candidates.filter(p => p.category === categoryHint)
+
+  if (wantsPortableWork) {
+    const preferred = ["Laptops", "Keyboards", "Mice", "Docks and hubs", "Laptop sleeves", "Stands", "Power banks", "Chargers"]
+    candidates = candidates.filter(p => preferred.some(k => p.kind.includes(k) || k.includes(p.kind)) || p.category === "Computing & Workspace" || p.category === "Travel & Portable Tech")
+  }
+
+  const specTerms = ["anc", "65 w", "100 w", "4k", "2k", "5g", "wireless", "bluetooth", "usb-c", "wifi 6", "gan", "ipx"]
+  const specs = specTerms.filter(t => q.includes(t))
+  for (const term of specs) {
+    candidates = candidates.filter(p => `${Object.values(p.specs).join(" ")} ${p.name}`.toLowerCase().includes(term))
+  }
+
+  if (/cheaper|lower price|less expensive/.test(q)) {
+    candidates.sort((a, b) => a.priceCents - b.priceCents)
+  } else {
+    candidates.sort((a, b) => (b.stock > 0 ? 1 : 0) - (a.stock > 0 ? 1 : 0) || a.priceCents - b.priceCents)
+  }
+
+  const available = candidates.filter(p => p.stock > 0).slice(0, 4)
+  const messageId = `msg-${Date.now()}`
+
+  if (!available.length) {
+    trackEvent({ type: "no_match", query: request.message })
+    const alts = candidates.slice(0, 3).map(p => p.id)
+    return {
+      messageId,
+      blocks: [
+        {
+          type: "no_match",
+          text: "I couldn't find an in-stock product that satisfies every recorded constraint. Here are nearby catalog alternatives; their compatibility is not assumed.",
+          alternativeIds: alts,
+        },
+      ],
+      usedProductIds: alts,
+      needsInput: true,
+    }
+  }
+
+  const reasons = Object.fromEntries(
+    available.map(p => [
+      p.id,
+      [
+        budget !== undefined && p.priceCents <= budget ? `Within your ${money(budget)} budget` : null,
+        brand && p.brand.toLowerCase() === brand ? `Brand: ${p.brand}` : null,
+        kind && (p.kind.toLowerCase().includes(kind) || kind.includes(p.kind.toLowerCase())) ? `Product type: ${p.kind}` : null,
+        p.stock <= 5 ? `Only ${p.stock} left in demo stock` : null,
+        ...specs.filter(t => Object.values(p.specs).join(" ").toLowerCase().includes(t)).map(t => `Includes ${t.toUpperCase()}`),
+      ]
+        .filter(Boolean)
+        .join(" Â· ") || "Relevant catalog match; check the listed specifications and limitations.",
+    ]),
+  )
+
+  if (wantsCompare && available.length > 1) {
+    const sameType = available.filter(p => p.kind === available[0].kind).slice(0, 3)
+    if (sameType.length > 1) {
+      return {
+        messageId,
+        blocks: [
+          { type: "text", text: "Here is a same-type comparison using only the recorded catalog fields." },
+          { type: "comparison_table", productIds: sameType.map(p => p.id) },
+        ],
+        usedProductIds: sameType.map(p => p.id),
+      }
+    }
+  }
+
+  const intro =
+    wantsPortableWork
+      ? `I found ${available.length} in-stock catalog options that fit a portable work setup${budget !== undefined ? ` and the stated budget` : ""}. These are catalog-grounded suggestions, not live AI research. I'll only mark compatibility as confirmed when the catalog explicitly records it.`
+      : `I found ${available.length} in-stock option(s)${budget !== undefined ? ` within ${money(budget)}` : ""} using the catalog data. Compatibility is only confirmed where the catalog explicitly records it.`
+
+  return {
+    messageId,
+    blocks: [
+      { type: "text", text: intro },
+      { type: "product_cards", productIds: available.map(p => p.id), reasons },
+      ...(available.length > 1
+        ? [{ type: "clarifying_question" as const, question: "What matters most in the next step?", answers: ["Lower price", "Better specifications", "Compare these options", "Show accessories"] }]
+        : []),
+    ],
+    usedProductIds: available.map(p => p.id),
+  }
+}
+
+export async function sendMessage(request: ChatRequest): Promise<ChatResponse> {
+  // Prefer real AI endpoint when configured; fall back to deterministic matcher.
+  const remote = await callRealAI(request)
+  if (remote) return remote
+  return deterministicMatch(request)
+}
+
+
+===== FILE: app\src\design\rezalee\data\demo.test.ts =====
+
+import { describe, expect, it } from "vitest"
+import { categories, products, defaultRules, bundle, checkProposal } from "./demo"
+
+describe("REZLEE demo catalog", () => {
+  it("has unique ids and sane money/stock values", () => {
+    const ids = new Set(products.map(p => p.id))
+    expect(ids.size).toBe(products.length)
+    for (const p of products) {
+      expect(Number.isInteger(p.priceCents) && p.priceCents > 0, p.id).toBe(true)
+      expect(Number.isInteger(p.costCents) && p.costCents > 0, p.id).toBe(true)
+      expect(Number.isInteger(p.stock) && p.stock >= 0, p.id).toBe(true)
+      expect(p.isSynthetic, p.id).toBe(true)
+    }
+  })
+
+  it("only references products that exist", () => {
+    const ids = new Set(products.map(p => p.id))
+    for (const p of products) {
+      for (const other of [...p.compatibleWith, ...p.complementaryWith, ...Object.keys(p.compatibility)]) {
+        expect(ids.has(other), `${p.id} -> ${other}`).toBe(true)
+      }
+    }
+  })
+
+  it("covers every declared category and nothing else", () => {
+    const declared = new Set<string>(categories)
+    const used = new Set(products.map(p => p.category))
+    for (const c of used) expect(declared.has(c), c).toBe(true)
+    expect(used.size).toBeGreaterThanOrEqual(9)
+  })
+
+  it("the published bundle passes the default commercial policy", () => {
+    expect(checkProposal(bundle, defaultRules, products).every(c => c.passed)).toBe(true)
+  })
+})
+
+
+===== FILE: app\src\design\rezalee\data\demo.ts =====
+
+import type { MerchantProduct, Proposal, Rules, Run, RunStatus, RuleCheck, PublicProduct, Compatibility } from "../types"
+
+export const photo = (id: string, width = 900) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${width}&q=85`
+export const heroImage = photo("photo-1546435770-a3e426bf472b", 1200)
+
+export const categories = [
+  "Audio & Sound",
+  "Mobile & Power",
+  "Computing & Workspace",
+  "Smart Home & Security",
+  "Automotive Gadgets",
+  "Travel & Portable Tech",
+  "Creator & Photography",
+  "Wearables",
+  "Networking & Storage",
+]
+
+type CatalogRow = {
+  id: string
+  name: string
+  brand: string
+  category: string
+  kind: string
+  price: number
+  stock: number
+  image: string
+  specs: Record<string, string>
+  strengths: string[]
+  limitation: string
+  compatible?: string[]
+  cost?: number
+}
+
+const rows: CatalogRow[] = [
+  // â”€â”€ Audio & Sound (14) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  { id: "a1", name: "QuietForm H1", brand: "SONORA", category: categories[0], kind: "Headphones", price: 12900, stock: 24, image: "photo-1546435770-a3e426bf472b", specs: { "Noise cancellation": "Hybrid ANC", "Battery life": "40 hours", Connectivity: "Bluetooth 5.3 Â· USB-C", Weight: "250 g", Microphone: "Dual beamforming", Multipoint: "2 devices" }, strengths: ["Hybrid ANC for focus", "Two-device multipoint", "Within a $150 budget"], limitation: "No 3.5 mm wired input", compatible: ["m1", "t1"] },
+  { id: "a2", name: "Studio Wireless 2", brand: "NORD", category: categories[0], kind: "Headphones", price: 8900, stock: 18, image: "photo-1505740420928-5e560c06d30e", specs: { "Noise cancellation": "Passive isolation", "Battery life": "50 hours", Connectivity: "Bluetooth 5.2 Â· 3.5 mm", Weight: "235 g", Microphone: "Single microphone", Multipoint: "Not supported" }, strengths: ["Lowest headphone price", "50-hour demo battery", "Wired input available"], limitation: "No active noise cancellation", compatible: ["m1", "t1"] },
+  { id: "a3", name: "Space One Pro", brand: "AERIS", category: categories[0], kind: "Headphones", price: 19900, stock: 0, image: "photo-1583394838336-acd977736f90", specs: { "Noise cancellation": "Adaptive ANC", "Battery life": "60 hours", Connectivity: "Bluetooth 5.3 Â· 3.5 mm", Weight: "275 g", Microphone: "4-microphone array", Multipoint: "2 devices" }, strengths: ["Adaptive ANC", "60-hour demo battery"], limitation: "Out of stock; above $150", compatible: ["m1"] },
+  { id: "a4", name: "Pocket Buds", brand: "SONORA", category: categories[0], kind: "Earbuds", price: 6900, stock: 31, image: "photo-1606220945770-b5b6c2c55bf1", specs: { "Noise cancellation": "ANC", "Battery life": "7 hours Â· 28 with case", Connectivity: "Bluetooth 5.3", Weight: "5 g per bud", Protection: "IPX4" }, strengths: ["Compact format", "Splash-resistant demo design"], limitation: "Shorter continuous battery than headphones" },
+  { id: "a5", name: "ClearCast Mini", brand: "NORD", category: categories[0], kind: "Earbuds", price: 4900, stock: 42, image: "photo-1590658268037-6bf12165a8df", specs: { "Noise cancellation": "None", "Battery life": "6 hours Â· 24 with case", Connectivity: "Bluetooth 5.2", Weight: "4.2 g per bud", Protection: "IPX5" }, strengths: ["Lowest earbud price", "IPX5 rating"], limitation: "No active noise cancellation" },
+  { id: "a6", name: "Reference Over-Ear", brand: "AERIS", category: categories[0], kind: "Headphones", price: 24900, stock: 7, image: "photo-1484704849700-f032a568e944", specs: { "Noise cancellation": "Hybrid ANC", "Battery life": "45 hours", Connectivity: "Bluetooth 5.3 Â· 3.5 mm Â· USB-C", Weight: "290 g", Microphone: "Beamforming array", Multipoint: "2 devices" }, strengths: ["Studio-leaning sound profile", "Wired + wireless"], limitation: "Heavier than average travel headphones" },
+  { id: "a7", name: "Commute Buds SE", brand: "SONORA", category: categories[0], kind: "Earbuds", price: 9900, stock: 19, image: "photo-1606220588913-b3aacb4d2f46", specs: { "Noise cancellation": "Hybrid ANC", "Battery life": "8 hours Â· 32 with case", Connectivity: "Bluetooth 5.3", Weight: "5.5 g per bud", Protection: "IPX4", Multipoint: "2 devices" }, strengths: ["Strong ANC for price", "Multipoint"], limitation: "Case is larger than true wireless minimal designs" },
+  { id: "a8", name: "Desk Speaker Duo", brand: "NORD", category: categories[0], kind: "Speakers", price: 11900, stock: 12, image: "photo-1545454675-3531b543be5d", specs: { Power: "2 Ã— 20 W", Connectivity: "Bluetooth 5.0 Â· 3.5 mm Â· USB", Drivers: "Full-range + passive radiator", Finish: "Matte black" }, strengths: ["Compact desktop pair", "Multiple inputs"], limitation: "Not battery powered" },
+  { id: "a9", name: "Portable Boom 12", brand: "VOLT", category: categories[0], kind: "Speakers", price: 7900, stock: 15, image: "photo-1608043152269-423dbba4e7e1", specs: { Power: "12 W", "Battery life": "12 hours", Connectivity: "Bluetooth 5.1", Protection: "IPX7", Weight: "480 g" }, strengths: ["IPX7 waterproof demo rating", "Long playback"], limitation: "Mono output only" },
+  { id: "a10", name: "Studio Monitor Pair", brand: "AERIS", category: categories[0], kind: "Speakers", price: 32900, stock: 4, image: "photo-1558618666-fcd25c85cd64", specs: { Power: "2 Ã— 50 W", Connectivity: "XLR Â· TRS Â· RCA", Drivers: "5-inch woofer + silk tweeter", Response: "50 Hz â€“ 20 kHz" }, strengths: ["Near-field monitoring focus", "Balanced inputs"], limitation: "Requires external power and stands" },
+  { id: "a11", name: "Neckband Sport", brand: "SONORA", category: categories[0], kind: "Earbuds", price: 4500, stock: 28, image: "photo-1572569511254-d8f925fe2cbb", specs: { "Noise cancellation": "None", "Battery life": "14 hours", Connectivity: "Bluetooth 5.0", Protection: "IPX5", Form: "Neckband" }, strengths: ["Long continuous battery", "Secure for movement"], limitation: "Neckband form factor" },
+  { id: "a12", name: "Open-Ear Clip", brand: "NORD", category: categories[0], kind: "Earbuds", price: 11900, stock: 9, image: "photo-1590650046871-92c887180603", specs: { "Noise cancellation": "Open-ear design", "Battery life": "6 hours Â· 24 with case", Connectivity: "Bluetooth 5.3", Weight: "8 g per side", Awareness: "Full environmental" }, strengths: ["Situational awareness", "Comfortable long wear"], limitation: "No isolation from noise" },
+  { id: "a13", name: "Gaming Headset X", brand: "KEYSTONE", category: categories[0], kind: "Headphones", price: 8900, stock: 21, image: "photo-1618366712010-f4ae9c647dcb", specs: { "Noise cancellation": "Passive", "Battery life": "Wired only", Connectivity: "3.5 mm Â· USB", Microphone: "Detachable boom", Surround: "Virtual 7.1 (USB)" }, strengths: ["Detachable mic", "Virtual surround via USB"], limitation: "No wireless option" },
+  { id: "a14", name: "Soundbar Mini", brand: "AERIS", category: categories[0], kind: "Speakers", price: 15900, stock: 6, image: "photo-1545454675-3531b543be5d", specs: { Channels: "2.1 virtual", Connectivity: "HDMI ARC Â· Optical Â· Bluetooth", Power: "80 W peak", Width: "60 cm" }, strengths: ["Compact TV companion", "Multiple inputs"], limitation: "No dedicated subwoofer included" },
+
+  // â”€â”€ Mobile & Power (14) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  { id: "m1", name: "Nano 65 GaN", brand: "VOLT", category: categories[1], kind: "Chargers", price: 3900, stock: 26, image: "photo-1601972599720-36938d4ecd31", specs: { Output: "65 W", Ports: "2 USB-C Â· 1 USB-A", Protocol: "USB PD 3.0", Input: "100â€“240 V" }, strengths: ["Three charging ports", "USB PD support"], limitation: "65 W shared across ports", compatible: ["a1", "a2", "a3", "m2", "m3", "t1", "c2"] },
+  { id: "m2", name: "Reserve 20K", brand: "NORD", category: categories[1], kind: "Power banks", price: 5900, stock: 4, image: "photo-1609592424825-5c89b467a05b", specs: { Capacity: "20,000 mAh", Output: "30 W USB-C", Ports: "1 USB-C Â· 1 USB-A", Weight: "345 g" }, strengths: ["30 W portable power", "20,000 mAh demo capacity"], limitation: "345 g adds travel weight", compatible: ["m1", "m3", "t1"] },
+  { id: "m3", name: "Flex USB-C 100", brand: "VOLT", category: categories[1], kind: "Cables", price: 1500, stock: 40, image: "photo-1555617981-dac3880eac6e", specs: { Power: "100 W", Length: "2 m", Connectors: "USB-C to USB-C", Data: "480 Mbps" }, strengths: ["100 W charging", "2 m reach"], limitation: "Not a video-output cable", compatible: ["m1", "m2", "t1", "c2"] },
+  { id: "m4", name: "GaN 100 Desk", brand: "VOLT", category: categories[1], kind: "Chargers", price: 5900, stock: 14, image: "photo-1625948515291-69613efd103f", specs: { Output: "100 W", Ports: "3 USB-C Â· 1 USB-A", Protocol: "USB PD 3.1", Input: "100â€“240 V" }, strengths: ["100 W single-port capable", "Four ports total"], limitation: "Larger footprint than Nano 65" },
+  { id: "m5", name: "Slim 10K Mag", brand: "NORD", category: categories[1], kind: "Power banks", price: 4900, stock: 22, image: "photo-1609592424825-5c89b467a05b", specs: { Capacity: "10,000 mAh", Output: "15 W MagSafe-compatible + 20 W USB-C", Weight: "210 g", Thickness: "12 mm" }, strengths: ["Magnetic attachment demo", "Slim profile"], limitation: "Lower capacity than Reserve 20K" },
+  { id: "m6", name: "Car PD 45", brand: "VOLT", category: categories[1], kind: "Chargers", price: 2900, stock: 33, image: "photo-1616432043562-3671ea758ecc", specs: { Output: "45 W", Ports: "2 USB-C", Protocol: "USB PD 3.0", Form: "Car cigarette lighter" }, strengths: ["Dual USB-C car charging", "Compact"], limitation: "Requires 12 V car socket" },
+  { id: "m7", name: "Braided USB-C 1.5", brand: "NORD", category: categories[1], kind: "Cables", price: 1200, stock: 55, image: "photo-1558618666-fcd25c85cd64", specs: { Power: "60 W", Length: "1.5 m", Connectors: "USB-C to USB-C", Data: "480 Mbps", Jacket: "Braided nylon" }, strengths: ["Durable braid", "Good everyday length"], limitation: "60 W max, not 100 W" },
+  { id: "m8", name: "Wall GaN 30", brand: "VOLT", category: categories[1], kind: "Chargers", price: 2400, stock: 38, image: "photo-1601972599720-36938d4ecd31", specs: { Output: "30 W", Ports: "1 USB-C", Protocol: "USB PD 3.0", Fold: "Foldable pins" }, strengths: ["Travel-friendly foldable pins", "Small size"], limitation: "Single port only" },
+  { id: "m9", name: "Reserve 27K", brand: "AERIS", category: categories[1], kind: "Power banks", price: 7900, stock: 8, image: "photo-1609592424825-5c89b467a05b", specs: { Capacity: "27,000 mAh", Output: "45 W USB-C", Ports: "2 USB-C Â· 1 USB-A", Weight: "420 g", Display: "Percentage display" }, strengths: ["High capacity", "On-device percentage"], limitation: "Heavier for daily carry" },
+  { id: "m10", name: "Lightning to USB-C", brand: "NORD", category: categories[1], kind: "Cables", price: 1800, stock: 27, image: "photo-1555617981-dac3880eac6e", specs: { Power: "20 W", Length: "1 m", Connectors: "USB-C to Lightning", Data: "USB 2.0", Certification: "Demo MFi-style" }, strengths: ["Common phone connector", "Reliable length"], limitation: "20 W max for Lightning devices" },
+  { id: "m11", name: "Multi-Port Hub Charger", brand: "KEYSTONE", category: categories[1], kind: "Chargers", price: 6900, stock: 11, image: "photo-1625948515291-69613efd103f", specs: { Output: "65 W total", Ports: "2 USB-C Â· 2 USB-A", Protocol: "USB PD 3.0", Form: "Desktop brick" }, strengths: ["Four ports for desk use", "Decent total power"], limitation: "Not GaN-compact" },
+  { id: "m12", name: "Wireless Pad 15W", brand: "SONORA", category: categories[1], kind: "Chargers", price: 3200, stock: 25, image: "photo-1616432043562-3671ea758ecc", specs: { Output: "15 W max", Standard: "Qi", Indicators: "LED status", Cable: "USB-C included" }, strengths: ["Simple wireless top-up", "Low desk clutter"], limitation: "Slower than wired PD" },
+  { id: "m13", name: "Travel Adapter Universal", brand: "VOLT", category: categories[1], kind: "Chargers", price: 3500, stock: 17, image: "photo-1601972599720-36938d4ecd31", specs: { Output: "No built-in charging", Ports: "2 USB-A Â· 1 USB-C passthrough", Regions: "US Â· EU Â· UK Â· AU", Safety: "Fuse protected" }, strengths: ["Multi-region travel", "Fuse protection"], limitation: "Does not convert voltage" },
+  { id: "m14", name: "USB-C to HDMI 4K", brand: "KEYSTONE", category: categories[1], kind: "Cables", price: 2800, stock: 20, image: "photo-1558618666-fcd25c85cd64", specs: { Resolution: "4K 60 Hz", Length: "1.8 m", Connectors: "USB-C to HDMI", HDR: "Supported" }, strengths: ["4K display out", "Common docking use"], limitation: "Requires DisplayPort Alt Mode host" },
+
+  // â”€â”€ Computing & Workspace (16) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  { id: "w1", name: "Type 75", brand: "KEYSTONE", category: categories[2], kind: "Keyboards", price: 9900, stock: 16, image: "photo-1587829741301-dc798b83add3", specs: { Layout: "75% Â· 84 keys", Connectivity: "USB-C Â· Bluetooth", Switches: "Tactile mechanical", Platforms: "Windows Â· macOS" }, strengths: ["Compact mechanical layout", "Windows and macOS"], limitation: "No number pad", compatible: ["w2", "w3"] },
+  { id: "w2", name: "Glide Anywhere", brand: "NORD", category: categories[2], kind: "Mice", price: 4900, stock: 22, image: "photo-1527864550417-7fd91fc51a46", specs: { Sensor: "4,000 DPI", Connectivity: "Bluetooth Â· USB receiver", Buttons: "6", Platforms: "Windows Â· macOS" }, strengths: ["Two connection modes", "Six configurable buttons"], limitation: "Right-handed shape", compatible: ["w1", "w3"] },
+  { id: "w3", name: "Hub Pro 7", brand: "KEYSTONE", category: categories[2], kind: "Docks and hubs", price: 7900, stock: 13, image: "photo-1625948515291-69613efd103f", specs: { Ports: "HDMI 4K Â· 3 USB-A Â· 2 USB-C Â· SD Â· Ethernet", Power: "Pass-through 100 W", Form: "Compact aluminum" }, strengths: ["Single-cable expansion", "100 W pass-through"], limitation: "Requires USB-C host with DP Alt Mode", compatible: ["w1", "w2"] },
+  { id: "w4", name: "Laptop Lume 14", brand: "AERIS", category: categories[2], kind: "Laptops", price: 100000, stock: 4, image: "photo-1496181133206-80ce9b88a853", specs: { Display: "14-inch 2.2K", Processor: "Demo octa-core", RAM: "16 GB", Storage: "512 GB SSD", Weight: "1.35 kg", Battery: "Up to 12 hours demo" }, strengths: ["Balanced portable work machine", "Good battery claim"], limitation: "Synthetic demo specs only" },
+  { id: "w5", name: "Laptop Lume 16", brand: "AERIS", category: categories[2], kind: "Laptops", price: 140000, stock: 2, image: "photo-1525547719571-a2d4ac882e4d", specs: { Display: "16-inch 3K", Processor: "Demo high-performance", RAM: "32 GB", Storage: "1 TB SSD", Weight: "1.85 kg", Battery: "Up to 10 hours demo" }, strengths: ["Larger screen for creative work", "More RAM"], limitation: "Heavier than 14-inch models" },
+  { id: "w6", name: "Laptop Nimbus Air 13", brand: "NORD", category: categories[2], kind: "Laptops", price: 90000, stock: 7, image: "photo-1517336714731-489689fd1ca8", specs: { Display: "13.3-inch FHD", Processor: "Demo efficiency core", RAM: "8 GB", Storage: "256 GB SSD", Weight: "1.1 kg", Battery: "Up to 14 hours demo" }, strengths: ["Lightest laptop in catalog", "Long battery claim"], limitation: "8 GB RAM may limit heavy multitasking" },
+  { id: "w7", name: "Ergo Split Keys", brand: "KEYSTONE", category: categories[2], kind: "Keyboards", price: 12900, stock: 9, image: "photo-1587829741301-dc798b83add3", specs: { Layout: "Split ergonomic", Connectivity: "USB-C Â· Bluetooth", Switches: "Low-profile tactile", Platforms: "Windows Â· macOS Â· Linux" }, strengths: ["Ergonomic split design", "Multi-OS"], limitation: "Learning curve for split layout" },
+  { id: "w8", name: "Precision Trackball", brand: "NORD", category: categories[2], kind: "Mice", price: 5900, stock: 11, image: "photo-1527864550417-7fd91fc51a46", specs: { Sensor: "Trackball", Connectivity: "USB Â· Bluetooth", Buttons: "5", Platforms: "Windows Â· macOS" }, strengths: ["Minimal desk movement", "Precise cursor control"], limitation: "Different muscle memory than mice" },
+  { id: "w9", name: "Laptop Sleeve 14", brand: "SONORA", category: categories[2], kind: "Laptop sleeves", price: 3500, stock: 30, image: "photo-1553062407-98eeb64c6a62", specs: { Fits: "Up to 14-inch", Material: "Neoprene + felt", Pockets: "Front accessory pocket", Closure: "Zipper" }, strengths: ["Light protection", "Accessory pocket"], limitation: "Not a hard-shell case" },
+  { id: "w10", name: "Laptop Sleeve 16", brand: "SONORA", category: categories[2], kind: "Laptop sleeves", price: 3900, stock: 18, image: "photo-1553062407-98eeb64c6a62", specs: { Fits: "Up to 16-inch", Material: "Neoprene + felt", Pockets: "Front accessory pocket", Closure: "Zipper" }, strengths: ["Fits larger laptops", "Soft lining"], limitation: "Bulkier than 14-inch sleeve" },
+  { id: "w11", name: "Monitor Arm Single", brand: "KEYSTONE", category: categories[2], kind: "Stands", price: 8900, stock: 10, image: "photo-1527864550417-7fd91fc51a46", specs: { Capacity: "Up to 9 kg", Mount: "VESA 75/100", Adjust: "Height Â· tilt Â· swivel Â· rotate", Clamp: "Desk clamp included" }, strengths: ["Full range of motion", "Desk space recovery"], limitation: "Requires VESA-compatible monitor" },
+  { id: "w12", name: "Laptop Stand Aluminum", brand: "NORD", category: categories[2], kind: "Stands", price: 4500, stock: 24, image: "photo-1616432043562-3671ea758ecc", specs: { Material: "Aluminum", Adjust: "6 angles", Ventilation: "Open design", Fits: "Up to 17-inch" }, strengths: ["Cooling airflow", "Multiple angles"], limitation: "Does not raise keyboard height enough for all users" },
+  { id: "w13", name: "Webcam 4K Pro", brand: "AERIS", category: categories[2], kind: "Webcams", price: 12900, stock: 8, image: "photo-1587829741301-dc798b83add3", specs: { Resolution: "4K 30 fps Â· 1080p 60 fps", FOV: "90Â°", Microphone: "Dual stereo", Mount: "Clip + tripod thread" }, strengths: ["4K option", "Built-in mics"], limitation: "Requires good lighting for best results" },
+  { id: "w14", name: "Webcam FHD Quiet", brand: "NORD", category: categories[2], kind: "Webcams", price: 5900, stock: 19, image: "photo-1587829741301-dc798b83add3", specs: { Resolution: "1080p 30 fps", FOV: "78Â°", Microphone: "Single with noise reduction", Mount: "Clip" }, strengths: ["Affordable 1080p", "Noise-reduced mic"], limitation: "No 4K or 60 fps" },
+  { id: "w15", name: "USB-C Dock Mini", brand: "KEYSTONE", category: categories[2], kind: "Docks and hubs", price: 4900, stock: 15, image: "photo-1625948515291-69613efd103f", specs: { Ports: "HDMI Â· 2 USB-A Â· USB-C Â· SD", Power: "Pass-through 60 W", Form: "Pocketable" }, strengths: ["Very portable", "Essential ports"], limitation: "Fewer ports than Hub Pro 7" },
+  { id: "w16", name: "Mechanical Tenkeyless", brand: "KEYSTONE", category: categories[2], kind: "Keyboards", price: 7900, stock: 14, image: "photo-1587829741301-dc798b83add3", specs: { Layout: "TKL Â· 87 keys", Connectivity: "USB-C only", Switches: "Linear mechanical", Platforms: "Windows Â· macOS" }, strengths: ["Classic TKL size", "Linear switches"], limitation: "No Bluetooth option" },
+
+  // â”€â”€ Smart Home & Security (10) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  { id: "s1", name: "Sense Cam Indoor", brand: "AERIS", category: categories[3], kind: "Smart cameras", price: 6900, stock: 18, image: "photo-1558618666-fcd25c85cd64", specs: { Resolution: "1080p", Night: "Infrared", Audio: "Two-way", Storage: "Local + cloud demo", Power: "USB-C" }, strengths: ["Two-way audio", "Night vision"], limitation: "Indoor use only" },
+  { id: "s2", name: "Sense Cam Outdoor", brand: "AERIS", category: categories[3], kind: "Smart cameras", price: 9900, stock: 9, image: "photo-1558618666-fcd25c85cd64", specs: { Resolution: "2K", Night: "Color night vision", Audio: "Two-way", Weather: "IP66", Power: "Wired" }, strengths: ["Weather-resistant", "Higher resolution"], limitation: "Requires outdoor power access" },
+  { id: "s3", name: "Door Sense", brand: "NORD", category: categories[3], kind: "Smart sensors", price: 2900, stock: 27, image: "photo-1558002038-1055907df827", specs: { Type: "Contact sensor", Protocol: "Demo Zigbee", Battery: "2 years claim", Alerts: "App push" }, strengths: ["Long battery claim", "Simple install"], limitation: "Requires compatible hub" },
+  { id: "s4", name: "Smart Plug Duo", brand: "VOLT", category: categories[3], kind: "Smart plugs", price: 3500, stock: 32, image: "photo-1558002038-1055907df827", specs: { Count: "2 plugs", Protocol: "Wi-Fi", Power: "15 A each", Scheduling: "App + voice demo" }, strengths: ["No hub required", "Scheduling"], limitation: "Uses Wi-Fi bandwidth" },
+  { id: "s5", name: "Temp & Humidity Sense", brand: "NORD", category: categories[3], kind: "Smart sensors", price: 2400, stock: 21, image: "photo-1558002038-1055907df827", specs: { Metrics: "Temperature Â· humidity", Protocol: "Demo Zigbee", Battery: "18 months claim", Display: "E-ink optional" }, strengths: ["Dual metrics", "Low power"], limitation: "Hub required for full automation" },
+  { id: "s6", name: "Motion Guard", brand: "AERIS", category: categories[3], kind: "Smart sensors", price: 3900, stock: 14, image: "photo-1558618666-fcd25c85cd64", specs: { Type: "PIR motion", Range: "8 m", Protocol: "Demo Zigbee", Night: "Works in dark" }, strengths: ["Reliable PIR", "Dark operation"], limitation: "Pets may trigger false alerts" },
+  { id: "s7", name: "Smart Bulb Color 2-pack", brand: "VOLT", category: categories[3], kind: "Smart lighting", price: 4500, stock: 25, image: "photo-1565814329452-e1efa11c5b89", specs: { Type: "A19 color", Protocol: "Wi-Fi", Brightness: "800 lm", Features: "Scenes Â· schedules" }, strengths: ["No hub needed", "Full color"], limitation: "Two bulbs only in pack" },
+  { id: "s8", name: "Doorbell Cam", brand: "AERIS", category: categories[3], kind: "Smart cameras", price: 11900, stock: 6, image: "photo-1558618666-fcd25c85cd64", specs: { Resolution: "1536p", Night: "Infrared", Audio: "Two-way", Power: "Existing doorbell or battery", Storage: "Local + cloud demo" }, strengths: ["Doorbell form factor", "Two-way talk"], limitation: "Installation may require wiring knowledge" },
+  { id: "s9", name: "Leak Guard", brand: "NORD", category: categories[3], kind: "Smart sensors", price: 3200, stock: 16, image: "photo-1558002038-1055907df827", specs: { Type: "Water leak", Protocol: "Demo Zigbee", Battery: "2 years claim", Alerts: "Immediate push" }, strengths: ["Early leak detection", "Long battery"], limitation: "Requires hub and placement near risk areas" },
+  { id: "s10", name: "Smart Switch Dimmer", brand: "VOLT", category: categories[3], kind: "Smart lighting", price: 4800, stock: 12, image: "photo-1565814329452-e1efa11c5b89", specs: { Type: "In-wall dimmer", Protocol: "Wi-Fi", Load: "LED Â· CFL Â· incandescent", Neutral: "Required" }, strengths: ["Replaces existing switch", "Dimmer support"], limitation: "Neutral wire usually required" },
+
+  // â”€â”€ Automotive Gadgets (8) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  { id: "v1", name: "Dash Cam Dual", brand: "AERIS", category: categories[4], kind: "Dash cams", price: 12900, stock: 11, image: "photo-1449965408869-eaa3f722e40d", specs: { Resolution: "Front 1440p Â· Rear 1080p", Night: "WDR", Storage: "MicroSD up to 128 GB", Power: "Cigarette lighter" }, strengths: ["Front + rear coverage", "WDR night"], limitation: "MicroSD not included" },
+  { id: "v2", name: "Phone Mount Mag", brand: "NORD", category: categories[4], kind: "Phone mounts", price: 2900, stock: 34, image: "photo-1616432043562-3671ea758ecc", specs: { Type: "Magnetic vent mount", Magnets: "Strong N52 demo", Compatibility: "Most phones with metal plate or MagSafe-style", Rotate: "360Â°" }, strengths: ["Quick attach/detach", "360Â° rotation"], limitation: "Vent mount may not fit all vents" },
+  { id: "v3", name: "OBD Reader Basic", brand: "VOLT", category: categories[4], kind: "OBD tools", price: 3900, stock: 15, image: "photo-1486262715619-67b85e0b08d3", specs: { Protocol: "OBD-II", Connectivity: "Bluetooth", App: "Demo companion", Codes: "Read + clear" }, strengths: ["Bluetooth convenience", "Code reading"], limitation: "Basic diagnostics only" },
+  { id: "v4", name: "Car Vacuum Compact", brand: "NORD", category: categories[4], kind: "Car care", price: 4500, stock: 13, image: "photo-1558618666-fcd25c85cd64", specs: { Power: "12 V", Suction: "Demo strong", Cord: "4 m", Attachments: "3 nozzles" }, strengths: ["Long cord", "Multiple nozzles"], limitation: "Requires car 12 V power while running" },
+  { id: "v5", name: "Tire Inflator Portable", brand: "VOLT", category: categories[4], kind: "Car care", price: 5900, stock: 10, image: "photo-1486262715619-67b85e0b08d3", specs: { Power: "12 V Â· rechargeable", "Max pressure": "150 PSI", Display: "Digital", "Modes": "Car Â· bike Â· ball" }, strengths: ["Rechargeable option", "Digital readout"], limitation: "Not for heavy truck tires" },
+  { id: "v6", name: "Dash Cam Single", brand: "AERIS", category: categories[4], kind: "Dash cams", price: 7900, stock: 17, image: "photo-1449965408869-eaa3f722e40d", specs: { Resolution: "1440p", Night: "WDR", Storage: "MicroSD up to 128 GB", Power: "Cigarette lighter", GPS: "Optional module" }, strengths: ["Lower price than dual", "Good resolution"], limitation: "Front only; GPS sold separately" },
+  { id: "v7", name: "Seat Gap Organizer", brand: "SONORA", category: categories[4], kind: "Car organizers", price: 1800, stock: 40, image: "photo-1553062407-98eeb64c6a62", specs: { Material: "PU leather + felt", Pockets: "Multiple", Fit: "Most front seats", Charge: "Pass-through holes" }, strengths: ["Keeps small items accessible", "Charge cable friendly"], limitation: "Cosmetic rather than structural" },
+  { id: "v8", name: "Wireless Car Charger Mount", brand: "VOLT", category: categories[4], kind: "Phone mounts", price: 4900, stock: 19, image: "photo-1616432043562-3671ea758ecc", specs: { Charging: "15 W Qi", Mount: "Air vent or dash", Auto: "Auto-clamp", Compatibility: "Qi phones" }, strengths: ["Charges while mounted", "Auto clamp"], limitation: "Requires 12 V power for charging" },
+
+  // â”€â”€ Travel & Portable Tech (10) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  { id: "t1", name: "Travel Adapter Pro", brand: "ROAM", category: categories[5], kind: "Travel adapters", price: 4500, stock: 20, image: "photo-1544197150-b99a580bb7a8", specs: { Regions: "US Â· EU Â· UK Â· AU Â· more", USB: "2 USB-A Â· 1 USB-C 30 W", Safety: "Surge + fuse", Form: "Compact cube" }, strengths: ["Built-in 30 W USB-C", "Wide region coverage"], limitation: "Does not convert voltage", compatible: ["m1", "m2", "m3"] },
+  { id: "t2", name: "Mobile Wi-Fi Go", brand: "ROAM", category: categories[5], kind: "Portable routers", price: 7900, stock: 3, image: "photo-1544197150-b99a580bb7a8", specs: { Network: "4G LTE", WiFi: "Wi-Fi 5", Battery: "3,000 mAh", SIM: "Nano-SIM required" }, strengths: ["Portable Wi-Fi network"], limitation: "Data plan not included" },
+  { id: "t3", name: "Packing Cubes Set", brand: "ROAM", category: categories[5], kind: "Travel organizers", price: 3200, stock: 28, image: "photo-1553062407-98eeb64c6a62", specs: { Pieces: "4 cubes", Material: "Nylon", Sizes: "S Â· M Â· L Â· XL", Closure: "Mesh + zipper" }, strengths: ["Organize luggage", "Mesh visibility"], limitation: "Not waterproof" },
+  { id: "t4", name: "Neck Pillow Memory", brand: "NORD", category: categories[5], kind: "Travel comfort", price: 2900, stock: 22, image: "photo-1553062407-98eeb64c6a62", specs: { Fill: "Memory foam", Cover: "Removable Â· washable", Form: "U-shape", Carry: "Clip included" }, strengths: ["Supportive foam", "Washable cover"], limitation: "Bulkier than inflatable options" },
+  { id: "t5", name: "Portable SSD 1TB", brand: "KEYSTONE", category: categories[5], kind: "Storage", price: 9900, stock: 12, image: "photo-1597872200969-2b65d56bd16b", specs: { Capacity: "1 TB", Interface: "USB-C 10 Gbps", Speed: "Up to 1050 MB/s demo", Form: "Pocket SSD" }, strengths: ["Fast transfers", "Compact"], limitation: "Synthetic speed claims" },
+  { id: "t6", name: "Luggage Scale Digital", brand: "ROAM", category: categories[5], kind: "Travel tools", price: 1800, stock: 35, image: "photo-1553062407-98eeb64c6a62", specs: { Max: "50 kg", Display: "LCD", Power: "CR2032", Units: "kg Â· lb" }, strengths: ["Avoid overweight fees", "Simple"], limitation: "Battery not rechargeable" },
+  { id: "t7", name: "Universal SIM Adapter", brand: "ROAM", category: categories[5], kind: "Travel tools", price: 900, stock: 50, image: "photo-1544197150-b99a580bb7a8", specs: { Sizes: "Nano Â· Micro Â· Standard", Material: "Metal + plastic", Tool: "Ejector pin included" }, strengths: ["All common SIM sizes", "Inexpensive"], limitation: "Physical adapter only, no eSIM" },
+  { id: "t8", name: "Portable Monitor 15.6", brand: "AERIS", category: categories[5], kind: "Monitors", price: 18900, stock: 5, image: "photo-1525547719571-a2d4ac882e4d", specs: { Size: "15.6-inch FHD", Ports: "USB-C Â· mini HDMI", Weight: "780 g", Stand: "Smart case included" }, strengths: ["Second screen for travel", "USB-C single cable"], limitation: "Brightness lower than desktop monitors" },
+  { id: "t9", name: "Noise Plug Set", brand: "SONORA", category: categories[5], kind: "Travel comfort", price: 1200, stock: 45, image: "photo-1572569511254-d8f925fe2cbb", specs: { Type: "Foam earplugs", SNR: "Demo 33 dB", Pairs: "10 pairs", Case: "Carry case included" }, strengths: ["Inexpensive hearing protection", "Multiple pairs"], limitation: "Disposable style" },
+  { id: "t10", name: "Cable Organizer Kit", brand: "ROAM", category: categories[5], kind: "Travel organizers", price: 1500, stock: 38, image: "photo-1553062407-98eeb64c6a62", specs: { Pieces: "Ties Â· pouch Â· clips", Material: "Elastic + fabric", Capacity: "Small electronics cables" }, strengths: ["Reduces cable chaos", "Reusable"], limitation: "Does not charge or convert" },
+
+  // â”€â”€ Creator & Photography (12) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  { id: "c1", name: "Creator Mic USB", brand: "SONORA", category: categories[6], kind: "Microphones", price: 7900, stock: 17, image: "photo-1590602847861-f357a9332bbc", specs: { Pattern: "Cardioid", Connection: "USB-C", Audio: "24-bit / 48 kHz", Monitoring: "3.5 mm headphone out" }, strengths: ["Direct headphone monitoring", "USB-C connection"], limitation: "No XLR output", compatible: ["c2", "c3"] },
+  { id: "c2", name: "Softbox Light Mini", brand: "AERIS", category: categories[6], kind: "Lighting", price: 5900, stock: 14, image: "photo-1516035069371-29a1b824cc2e", specs: { Power: "USB-C powered", Temperature: "3200â€“5600 K", Mount: "Desktop stand", Diffusion: "Softbox included" }, strengths: ["Adjustable color temperature", "Soft diffusion"], limitation: "Lower output than studio lights", compatible: ["c1", "c3"] },
+  { id: "c3", name: "Desk Tripod Flex", brand: "NORD", category: categories[6], kind: "Tripods", price: 3500, stock: 23, image: "photo-1606983340126-99ab4feaa64a", specs: { Height: "Up to 30 cm", Head: "Ball head", Mount: "1/4-20", Legs: "Flexible" }, strengths: ["Flexible legs for odd angles", "Compact"], limitation: "Desktop height only", compatible: ["c1", "c2"] },
+  { id: "c4", name: "Lav Mic Wireless", brand: "SONORA", category: categories[6], kind: "Microphones", price: 9900, stock: 9, image: "photo-1590602847861-f357a9332bbc", specs: { Type: "Wireless lavalier", Range: "50 m demo", Battery: "6 hours", Output: "3.5 mm Â· USB-C receiver" }, strengths: ["Wireless freedom", "Phone + camera friendly"], limitation: "Range depends on environment" },
+  { id: "c5", name: "Ring Light 10-inch", brand: "AERIS", category: categories[6], kind: "Lighting", price: 4500, stock: 16, image: "photo-1516035069371-29a1b824cc2e", specs: { Size: "10-inch", Temperature: "3200â€“5600 K", Power: "USB", Mount: "Phone holder + stand" }, strengths: ["Even facial lighting", "Phone-friendly"], limitation: "Small diameter for full-body" },
+  { id: "c6", name: "Action Mount Kit", brand: "NORD", category: categories[6], kind: "Mounts", price: 3900, stock: 18, image: "photo-1606983340126-99ab4feaa64a", specs: { Pieces: "Handle Â· chest Â· helmet Â· suction", Compatibility: "Common action camera thread", Material: "Plastic + rubber" }, strengths: ["Multiple mounting options", "Action-oriented"], limitation: "Camera not included" },
+  { id: "c7", name: "SD Card 128GB V30", brand: "KEYSTONE", category: categories[6], kind: "Storage", price: 2400, stock: 40, image: "photo-1597872200969-2b65d56bd16b", specs: { Capacity: "128 GB", Speed: "V30 Â· U3", Type: "microSDXC + adapter", Write: "Up to 90 MB/s demo" }, strengths: ["Good for 4K video", "Adapter included"], limitation: "Synthetic speed claims" },
+  { id: "c8", name: "Gimbal Mini 3-axis", brand: "AERIS", category: categories[6], kind: "Stabilizers", price: 12900, stock: 7, image: "photo-1606983340126-99ab4feaa64a", specs: { Axes: "3-axis", Payload: "Up to 280 g", Battery: "8 hours demo", "Modes": "Follow Â· lock Â· selfie" }, strengths: ["Smooth handheld video", "Multiple modes"], limitation: "Payload limit excludes heavier phones/cases" },
+  { id: "c9", name: "Background Stand Kit", brand: "NORD", category: categories[6], kind: "Studio gear", price: 6900, stock: 8, image: "photo-1516035069371-29a1b824cc2e", specs: { Width: "Up to 2 m", Height: "Up to 2 m", Material: "Aluminum", Includes: "Clips Â· carry bag" }, strengths: ["Portable backdrop support", "Carry bag"], limitation: "Backdrop fabric sold separately" },
+  { id: "c10", name: "Shotgun Mic Compact", brand: "SONORA", category: categories[6], kind: "Microphones", price: 8900, stock: 11, image: "photo-1590602847861-f357a9332bbc", specs: { Pattern: "Supercardioid", Connection: "3.5 mm", Power: "Plug-in power", Shock: "Mount included" }, strengths: ["Directional for video", "Shock mount"], limitation: "Requires camera with plug-in power" },
+  { id: "c11", name: "LED Panel 12-inch", brand: "AERIS", category: categories[6], kind: "Lighting", price: 9900, stock: 6, image: "photo-1516035069371-29a1b824cc2e", specs: { Size: "12-inch panel", Temperature: "3200â€“5600 K", Power: "AC Â· battery option", Brightness: "Demo high output" }, strengths: ["Higher output than mini softbox", "Battery option"], limitation: "Battery sold separately" },
+  { id: "c12", name: "Phone Cage Rig", brand: "KEYSTONE", category: categories[6], kind: "Mounts", price: 5500, stock: 13, image: "photo-1606983340126-99ab4feaa64a", specs: { Fit: "Most modern phones", "Cold shoes": "2", Handles: "Side grip", Mount: "1/4-20 bottom" }, strengths: ["Modular phone video", "Cold shoe accessories"], limitation: "Adds bulk to phone" },
+
+  // â”€â”€ Wearables (8) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  { id: "r1", name: "Pulse Band Pro", brand: "NORD", category: categories[7], kind: "Fitness bands", price: 7900, stock: 20, image: "photo-1575311373937-040b8e1fd5b6", specs: { Display: "AMOLED 1.4-inch", Sensors: "Heart Â· SpO2 Â· sleep", Battery: "14 days demo", Water: "5 ATM" }, strengths: ["Long battery claim", "Core health metrics"], limitation: "Not a medical device" },
+  { id: "r2", name: "Watch Air Lite", brand: "AERIS", category: categories[7], kind: "Smartwatches", price: 14900, stock: 9, image: "photo-1523275335684-37898b6baf30", specs: { Display: "1.3-inch always-on", Sensors: "Heart Â· GPS Â· SpO2", Battery: "2 days demo", Water: "5 ATM" }, strengths: ["Built-in GPS", "Always-on option"], limitation: "Shorter battery than band" },
+  { id: "r3", name: "Sleep Ring Demo", brand: "SONORA", category: categories[7], kind: "Rings", price: 19900, stock: 5, image: "photo-1523275335684-37898b6baf30", specs: { Sensors: "Heart Â· temp Â· movement", Battery: "7 days demo", App: "Sleep scoring", Sizes: "Multiple" }, strengths: ["Discreet form", "Sleep focus"], limitation: "Limited daytime features" },
+  { id: "r4", name: "Kids Tracker Clip", brand: "NORD", category: categories[7], kind: "Trackers", price: 4900, stock: 16, image: "photo-1575311373937-040b8e1fd5b6", specs: { Form: "Clip-on", Sensors: "Steps Â· activity", Battery: "30 days demo", Alerts: "Parent app" }, strengths: ["Simple for children", "Long battery"], limitation: "No GPS on device" },
+  { id: "r5", name: "Sport Watch Rugged", brand: "AERIS", category: categories[7], kind: "Smartwatches", price: 17900, stock: 7, image: "photo-1523275335684-37898b6baf30", specs: { Display: "1.4-inch MIP", Sensors: "GPS Â· heart Â· barometer", Battery: "20 days demo", Water: "10 ATM" }, strengths: ["Long battery + rugged", "Outdoor metrics"], limitation: "Lower resolution display" },
+  { id: "r6", name: "Posture Clip", brand: "SONORA", category: categories[7], kind: "Trackers", price: 3900, stock: 14, image: "photo-1575311373937-040b8e1fd5b6", specs: { Type: "Posture reminder", Form: "Clip", Battery: "10 days demo", Alerts: "Vibration" }, strengths: ["Simple posture feedback", "Discrete"], limitation: "Single-purpose device" },
+  { id: "r7", name: "Band Sport Colors", brand: "NORD", category: categories[7], kind: "Fitness bands", price: 5900, stock: 25, image: "photo-1575311373937-040b8e1fd5b6", specs: { Display: "Color TFT", Sensors: "Heart Â· steps", Battery: "10 days demo", Water: "5 ATM", Bands: "Interchangeable" }, strengths: ["Color screen", "Swappable bands"], limitation: "Fewer sensors than Pro" },
+  { id: "r8", name: "Hybrid Watch Classic", brand: "AERIS", category: categories[7], kind: "Smartwatches", price: 12900, stock: 11, image: "photo-1523275335684-37898b6baf30", specs: { Display: "Analog + hidden digital", Sensors: "Steps Â· sleep Â· notifications", Battery: "6 months demo", Water: "5 ATM" }, strengths: ["Traditional look", "Very long battery"], limitation: "Limited smart features" },
+
+  // â”€â”€ Networking & Storage (8) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  { id: "n1", name: "Mesh Wi-Fi Duo", brand: "KEYSTONE", category: categories[8], kind: "Routers", price: 15900, stock: 8, image: "photo-1544197150-b99a580bb7a8", specs: { Standard: "Wi-Fi 6", Nodes: "2-pack", Coverage: "Demo 3,000 sq ft", Ports: "Gigabit Ethernet" }, strengths: ["Mesh coverage", "Wi-Fi 6"], limitation: "Requires solid backhaul placement" },
+  { id: "n2", name: "USB-C SSD 2TB", brand: "KEYSTONE", category: categories[8], kind: "Storage", price: 14900, stock: 10, image: "photo-1597872200969-2b65d56bd16b", specs: { Capacity: "2 TB", Interface: "USB-C 10 Gbps", Speed: "Up to 1050 MB/s demo", Form: "Pocket" }, strengths: ["Large portable capacity", "Fast interface"], limitation: "Synthetic speed claims" },
+  { id: "n3", name: "NAS 2-Bay Starter", brand: "AERIS", category: categories[8], kind: "NAS", price: 22900, stock: 4, image: "photo-1597872200969-2b65d56bd16b", specs: { Bays: "2", RAID: "0 Â· 1 Â· JBOD", Network: "1 GbE", Apps: "Backup Â· media demo" }, strengths: ["Home backup focus", "RAID 1 option"], limitation: "Drives not included" },
+  { id: "n4", name: "Wi-Fi 6 Router", brand: "NORD", category: categories[8], kind: "Routers", price: 9900, stock: 12, image: "photo-1544197150-b99a580bb7a8", specs: { Standard: "Wi-Fi 6", Bands: "Dual-band", Ports: "4Ã— Gigabit", Features: "OFDMA Â· MU-MIMO demo" }, strengths: ["Modern Wi-Fi 6", "Solid port count"], limitation: "Single unit, not mesh" },
+  { id: "n5", name: "USB Hub 7-port", brand: "KEYSTONE", category: categories[8], kind: "Hubs", price: 3500, stock: 22, image: "photo-1625948515291-69613efd103f", specs: { Ports: "7 USB-A 3.0", Power: "External adapter", Data: "5 Gbps shared" }, strengths: ["Many ports", "Powered"], limitation: "USB-A only, no USB-C" },
+  { id: "n6", name: "Ethernet Adapter USB-C", brand: "NORD", category: categories[8], kind: "Adapters", price: 2800, stock: 26, image: "photo-1544197150-b99a580bb7a8", specs: { Speed: "1 Gbps", Connector: "USB-C to RJ45", Chipset: "Demo reliable" }, strengths: ["Stable wired connection", "Simple"], limitation: "Requires USB-C host" },
+  { id: "n7", name: "microSD 256GB V30", brand: "KEYSTONE", category: categories[8], kind: "Storage", price: 3900, stock: 30, image: "photo-1597872200969-2b65d56bd16b", specs: { Capacity: "256 GB", Speed: "V30 Â· U3", Type: "microSDXC + adapter", Write: "Up to 90 MB/s demo" }, strengths: ["Higher capacity card", "Adapter included"], limitation: "Synthetic speed claims" },
+  { id: "n8", name: "Range Extender Wi-Fi 6", brand: "NORD", category: categories[8], kind: "Extenders", price: 5900, stock: 14, image: "photo-1544197150-b99a580bb7a8", specs: { Standard: "Wi-Fi 6", Mode: "Extender Â· AP", Ports: "1 Ethernet", Setup: "WPS + app" }, strengths: ["Easy coverage boost", "AP mode option"], limitation: "Halves throughput in pure extender mode" },
+]
+
+function toProduct(row: CatalogRow): MerchantProduct {
+  const cost = row.cost ?? Math.round(row.price * (0.55 + (row.id.charCodeAt(1) % 20) / 100))
+  const compatibleWith = row.compatible ?? []
+  const compatibility: Record<string, Compatibility> = {}
+  for (const id of compatibleWith) compatibility[id] = "confirmed"
+  return {
+    id: row.id,
+    name: row.name,
+    brand: row.brand,
+    category: row.category,
+    kind: row.kind,
+    priceCents: row.price,
+    costCents: cost,
+    stock: row.stock,
+    imageUrl: photo(row.image),
+    isSynthetic: true,
+    specs: row.specs,
+    strengths: row.strengths,
+    limitation: row.limitation,
+    compatibleWith,
+    complementaryWith: compatibleWith,
+    compatibility,
+  }
+}
+
+export const products: MerchantProduct[] = rows.map(toProduct)
+
+export const defaultRules: Rules = { minMarginPct: 20, maxDiscountPct: 15 }
+
+export const bundle: Proposal = {
+  id: "desk",
+  name: "Remote work essentials",
+  items: [{ productId: "w1", qty: 1 }, { productId: "w2", qty: 1 }, { productId: "w3", qty: 1 }],
+  discountPct: 10,
+  explanation: "A compact keyboard, a wireless mouse, and a USB-C hub. All three relationships are recorded in the demo compatibility graph; the hub still requires a suitable USB-C host.",
+}
+
+export const creatorBundle: Proposal = {
+  id: "creator",
+  name: "The creator starter kit",
+  items: [{ productId: "c1", qty: 1 }, { productId: "c2", qty: 1 }, { productId: "c3", qty: 1 }],
+  discountPct: 10,
+  explanation: "USB audio, adjustable lighting, and a desk tripod. Demo relationships are recorded; check the microphone adapter before physical mounting.",
+}
+
+export const money = (cents: number) =>
+  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100)
+
+export function compatibility(a: PublicProduct, b: PublicProduct) {
+  return a.compatibleWith.includes(b.id) || b.compatibleWith.includes(a.id)
+}
+
+export function checkProposal(p: Proposal, rules: Rules, catalog = products): RuleCheck[] {
+  const items = p.items.map(i => ({ product: catalog.find(p => p.id === i.productId), qty: i.qty }))
+  const revenue = Math.round(items.reduce((s, i) => s + (i.product?.priceCents ?? 0) * i.qty, 0) * (1 - p.discountPct / 100))
+  const cost = items.reduce((s, i) => s + (i.product?.costCents ?? 0) * i.qty, 0)
+  const margin = revenue ? ((revenue - cost) / revenue) * 100 : 0
+  const primary = items[0]?.product
+  return [
+    { rule: "Margin", passed: revenue > 0 && margin >= rules.minMarginPct, detail: `${margin.toFixed(1)}% margin Â· ${rules.minMarginPct}% minimum` },
+    { rule: "Discount", passed: p.discountPct >= 0 && p.discountPct <= rules.maxDiscountPct, detail: `${p.discountPct}% discount Â· ${rules.maxDiscountPct}% maximum` },
+    { rule: "Stock", passed: items.length >= 2 && items.every(i => i.product && i.qty > 0 && Number.isInteger(i.qty) && i.product.stock >= i.qty), detail: "At least two products; sufficient stock for each quantity" },
+    { rule: "Compatibility", passed: !!primary && items.slice(1).every(i => i.product && compatibility(primary, i.product)), detail: "Every addition must have a recorded relationship with the primary item" },
+  ]
+}
+
+const statuses: RunStatus[] = ["awaiting_approval", "rejected_by_policy", "failed", "needs_input", "rejected"]
+export const initialRuns: Run[] = statuses.map((status, i) => {
+  const proposal = { ...(i % 2 ? creatorBundle : bundle), discountPct: status === "rejected_by_policy" ? 30 : 10 }
+  const at = new Date(Date.now() - i * 3600000).toISOString()
+  return {
+    id: `RZ-${1048 - i}`,
+    request: ["Create a remote-work bundle", "Creator kit at 30% off", "Prepare workspace essentials", "Help with bundles", "A compact creator kit"][i],
+    status,
+    proposal,
+    checks: checkProposal(proposal, defaultRules),
+    createdAt: at,
+    events: [{ step: "Catalog evaluation", status: status === "failed" ? "failed" : "ok", message: status === "failed" ? "Simulated provider failure" : "Evaluated demo inventory and policy", at }],
+  }
+})
+
+export const orders = [
+  { id: "D-01", productId: "a1", qty: 2 },
+  { id: "D-02", productId: "w1", qty: 1 },
+  { id: "D-03", productId: "m1", qty: 3 },
+  { id: "D-04", productId: "a2", qty: 1 },
+]
+
+
+===== FILE: app\src\design\rezalee\data\events.ts =====
+
+export type UIEvent = { type: "view_product" | "add_to_cart" | "ask" | "no_match"; productId?: string; query?: string; at: string }
+const events: UIEvent[] = []
+export function trackEvent(event: Omit<UIEvent,"at">) { events.push({ ...event, at: new Date().toISOString() }) }
+export function getTrackedEvents() { return [...events] }
+
+
+===== FILE: app\src\design\rezalee\rezalee.css =====
+
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;550;600;650;700&family=Space+Grotesk:wght@400;500;600;700&display=swap");
+@import "tailwindcss";
+@theme {
+  --font-sans: "DM Sans", sans-serif;
+  --font-display: "Space Grotesk", sans-serif;
+  --breakpoint-md: 50rem;
+  --color-brand-green: #023530;
+  --color-brand-green-light: #02443a;
+  --color-brand-orange: #e85706;
+  --color-brand-cream: #f5f0e6;
+}
+:root { --rz-green:#023530; --rz-green-light:#02443a; --rz-orange:#e85706; --rz-cream:#f5f0e6; --rz-bg:#f5f0e6; --rz-surface:#fffdf8; --rz-text:#102d29; --rz-muted:#687873; --rz-border:#d8e0da; }
+[data-theme="dark"] { --rz-bg:#071f1c; --rz-surface:#0d2b26; --rz-text:#f5f0e6; --rz-muted:#b2c2bc; --rz-border:#31534b; }
+* { scrollbar-color:#78948a transparent; }
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible { outline:2px solid var(--rz-orange); outline-offset:3px; }
+@keyframes reveal { from { transform:translateY(6px); opacity:.5 } to { transform:translateY(0); opacity:1 } }
+
+[data-theme="dark"] { background:#071f1c; color:#f5f0e6; }
+[data-theme="dark"] .bg-white,[data-theme="dark"] .bg-\[\#fffdf8\] { background-color:#0d2b26 !important; color:#f5f0e6; }
+[data-theme="dark"] .text-slate-600,[data-theme="dark"] .text-slate-700 { color:#b2c2bc !important; }
+[data-theme="dark"] .border-slate-200,[data-theme="dark"] .border-slate-100 { border-color:#31534b !important; }
+[data-theme="dark"] input,[data-theme="dark"] textarea,[data-theme="dark"] select { background-color:#0d2b26; color:#f5f0e6; border-color:#31534b; }
+
+/* REZLEE shared storefront/operations design tokens. */
+:root { --rz-green:#073b33; --rz-green-light:#145448; --rz-orange:#e96a2c; --rz-cream:#f6f1e7; --rz-purple:#6b5b95; --rz-bg:#f6f1e7; --rz-surface:#fffdf8; --rz-text:#102d29; --rz-muted:#687873; --rz-border:#d8e0da; }
+[data-theme="dark"] { --rz-bg:#071f1c; --rz-surface:#0d2b26; --rz-text:#f5f0e6; --rz-muted:#b2c2bc; --rz-border:#31534b; }
+.lottie-slot { display:grid; place-items:center; min-height:5rem; border:1px dashed var(--rz-border); border-radius:1rem; color:var(--rz-muted); background:color-mix(in srgb,var(--rz-surface) 82%,transparent); font-size:.75rem; text-align:center; }
+
+
+===== FILE: app\src\design\rezalee\RezaleeApp.tsx =====
+
+"use client"
+
+import { useEffect, useRef, useState } from "react"
+import Storefront from "./components/store/Storefront"
+import Workspace from "./components/owner/Workspace"
+import { Modal, Button, Photo, Wordmark, LottieSlot } from "./components/shared/UI"
+import AIChat from "./components/store/AIChat"
+import { initialRuns, defaultRules, bundle, creatorBundle, checkProposal, money } from "./data/api"
+import { getProducts, getBundleQuote, getCartTotal, getCatalogSource, saveProduct, fetchRules, saveRulesRemote } from "./data/api"
+import type { CartLine, MerchantProduct, Proposal, Rules, Run } from "./types"
+
+export default function RezaleeApp() {
+  const [merchant, setMerchant] = useState(false)
+  const [aiMode, setAiMode] = useState(false)
+  const [initialAiMessage, setInitialAiMessage] = useState("")
+  const [darkTheme, setDarkTheme] = useState(false)
+  const [gate, setGate] = useState(false)
+  const [cartOpen, setCartOpen] = useState(false)
+  const [cart, setCart] = useState<CartLine[]>([])
+  const [cartTotal, setCartTotal] = useState(0)
+  useEffect(() => { let active = true; getCartTotal(cart).then(total => { if (active) setCartTotal(total) }); return () => { active = false } }, [cart])
+  const [products, setProducts] = useState<MerchantProduct[]>([])
+  const [catalogState, setCatalogState] = useState<"loading" | "ready" | "error">("loading"); const [catalogSource, setCatalogSource] = useState<"api" | "demo">("demo")
+  const loadCatalog = () => {
+    setCatalogState("loading")
+    getProducts().then(result => { setProducts(result); setCatalogSource(getCatalogSource()); setCatalogState(result.length ? "ready" : "error") }).catch(() => setCatalogState("error"))
+  }
+  useEffect(() => {
+    let active = true
+    getProducts().then(result => { if (!active) return; setProducts(result); setCatalogSource(getCatalogSource()); setCatalogState(result.length ? "ready" : "error") }).catch(() => { if (active) setCatalogState("error") })
+    return () => { active = false }
+  }, [])
+  const [bundles, setBundles] = useState<Proposal[]>([bundle])
+  const [runs, setRuns] = useState(initialRuns)
+  const [rules, setRules] = useState<Rules>(defaultRules)
+  const [notice, setNotice] = useState("")
+  const decisions = useRef(new Set<string>())
+  const add = (id: string) => addBundle({ items: [{ productId: id, qty: 1 }], discountPct: 0, explanation: "" })
+  const addBundle = async (proposal: Proposal) => {
+    const quote = await getBundleQuote(proposal, products)
+    const enough = quote.missingProductIds.length === 0 && quote.items.every(line => line.product.stock >= line.qty + cart.filter(existing => existing.productId === line.product.id).reduce((sum, existing) => sum + existing.qty, 0))
+    setNotice(enough ? "" : "Some requested quantities exceed demo stock. Your bag was not changed.")
+    if (enough) setCart(lines => {
+      const next = [...lines]
+      quote.items.forEach(line => {
+        const idx = next.findIndex(existing => existing.productId === line.product.id && existing.unitPriceCents === line.unitPriceCents)
+        if (idx >= 0) next[idx] = { ...next[idx], qty: next[idx].qty + line.qty }
+        else next.push({ productId: line.product.id, qty: line.qty, unitPriceCents: line.unitPriceCents })
+      })
+      return next
+    })
+    setCartOpen(true)
+  }
+  const submit = (request: string, failure: boolean) => {
+    const proposal = /creator|photo|video|mic/i.test(request) ? creatorBundle : bundle
+    const checks = checkProposal(proposal, rules, products)
+    const now = new Date().toISOString()
+    const status = failure ? "failed" : request.trim().length < 12 ? "needs_input" : checks.every(c => c.passed) ? "awaiting_approval" : "rejected_by_policy"
+    const next: Run = {
+      id: `RZ-${Date.now().toString().slice(-6)}`, request, proposal: { ...proposal, id: `bundle-${Date.now()}` }, checks, status, createdAt: now,
+      events: [{ step: failure ? "Provider unavailable" : "Proposal prepared", status: failure ? "failed" : "ok", message: failure ? "Simulated failure; retry is available" : `${proposal.name}. Evaluated current demo stock, compatibility, and commercial policy.`, at: now }],
+    }
+    setRuns(r => [next, ...r])
+  }
+  const updateRun = (id: string, proposal: Proposal) => {
+    setRuns(rs => rs.map(r => {
+      if (r.id !== id || !["awaiting_approval", "rejected_by_policy"].includes(r.status)) return r
+      const checks = checkProposal(proposal, rules, products)
+      return { ...r, proposal, checks, status: checks.every(c => c.passed) ? "awaiting_approval" : "rejected_by_policy", events: [...r.events, { step: "Proposal edited", status: "ok", message: "Items and discount revalidated", at: new Date().toISOString() }] }
+    }))
+  }
+  const decide = (id: string, action: "approve" | "reject" | "retry", note = "") => {
+    const run = runs.find(r => r.id === id)
+    if (!run || decisions.current.has(id)) return
+    if (action === "retry" && !["failed", "running"].includes(run.status)) return
+    if (action !== "retry" && !["awaiting_approval", "rejected_by_policy"].includes(run.status)) return
+    const checks = checkProposal(run.proposal, rules, products)
+    const passed = checks.every(c => c.passed)
+    const status = action === "approve" ? passed ? "executed" : "rejected_by_policy" : action === "reject" ? "rejected" : passed ? "awaiting_approval" : "rejected_by_policy"
+    if (status === "executed" || status === "rejected") decisions.current.add(id)
+    if (status === "executed") setBundles(bs => [...bs.filter(b => b.id !== run.proposal.id), { ...run.proposal, name: run.proposal.name || run.request }])
+    setRuns(rs => rs.map(r => r.id !== id ? r : { ...r, status, checks, events: [...r.events, { step: action === "approve" && passed ? "Approved and published locally" : action === "reject" ? "Rejected by operator" : "Revalidated", status: passed || action === "reject" ? "ok" : "failed", message: `${note.slice(0, 500) || "No operator note."} ${status === "executed" ? "Bundle now visible in customer Bundle Studio. No inventory sale or external execution." : ""}`, at: new Date().toISOString() }] }))
+  }
+  useEffect(() => {
+    if (catalogSource !== "api") return
+    fetchRules().then(r => { if (r) setRules(prev => ({ ...prev, ...r })) })
+  }, [catalogSource])
+  // Returns an error message, or null on success. With the database connected the change is saved first.
+  const editProduct = async (id: string, priceCents: number, stock: number): Promise<string | null> => {
+    let message = `${id}: price ${money(priceCents)}, stock ${stock}. Shared storefront updated (in memory only).`
+    if (getCatalogSource() === "api") {
+      const saved = await saveProduct(id, priceCents, stock)
+      if (!saved.ok) return saved.error
+      message = `${id}: price ${money(priceCents)}, stock ${stock}. Saved to the database.`
+    }
+    setProducts(ps => ps.map(p => p.id === id ? { ...p, priceCents, stock } : p))
+    const now = new Date().toISOString()
+    setRuns(rs => rs.map((r, i) => i ? r : { ...r, events: [...r.events, { step: "Catalog updated", status: "ok", message, at: now }] }))
+    return null
+  }
+  if (catalogState !== "ready") return <div className="grid min-h-screen place-items-center bg-[#023530] px-5 text-[#f5f0e6]"><div className="max-w-md text-center"><Wordmark /><LottieSlot label="Catalog loading" className="mx-auto mt-5 w-56 border-white/30 text-white/70" /><p className="mt-4 text-sm">{catalogState === "loading" ? "Loading synthetic catalogâ€¦" : "The catalog could not be loaded."}</p>{catalogState === "error" && <button onClick={loadCatalog} className="mt-5 min-h-11 rounded-lg border border-white/40 px-4 text-sm">Retry catalog load</button>}<p className="mt-4 text-xs text-white/60">Synthetic demo catalog Â· No live inventory connection</p></div></div>
+  if (!merchant && aiMode) return <AIChat products={products} cartCount={cart.reduce((s,l)=>s+l.qty,0)} onAddToCart={add} onCompare={()=>{}} onView={()=>setAiMode(false)} onShop={()=>{ setInitialAiMessage(""); setAiMode(false) }} initialMessage={initialAiMessage} onInitialMessageHandled={() => setInitialAiMessage("")} />
+  return <div data-theme={darkTheme ? "dark" : "light"} className="min-h-screen overflow-x-hidden bg-[#f5f0e6] font-sans text-[#12332e] selection:bg-orange-200 [&_button]:cursor-pointer [&_button:disabled]:cursor-not-allowed [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-orange-500 [&_input:focus-visible]:outline-2 [&_input:focus-visible]:outline-orange-500 [&_select:focus-visible]:outline-2 [&_select:focus-visible]:outline-orange-500 [&_textarea:focus-visible]:outline-2 [&_textarea:focus-visible]:outline-orange-500">
+    {merchant ? <Workspace products={products} runs={runs} rules={rules} bundles={bundles} onEditProduct={editProduct} persisted={catalogSource === "api"} onEditProposal={updateRun} onSaveRules={r => { void saveRulesRemote(r); setRules(r); setRuns(rs => rs.map((run, i) => i ? run : { ...run, events: [...run.events, { step: "Policy updated", status: "ok", message: `Minimum margin ${r.minMarginPct}%, maximum discount ${r.maxDiscountPct}%`, at: new Date().toISOString() }] })) }} onSubmitRequest={submit} onApprove={(id, note) => decide(id, "approve", note)} onReject={(id, note) => decide(id, "reject", note)} onRetry={id => decide(id, "retry")} onExit={() => setMerchant(false)} /> :
+      <Storefront products={products} bundles={bundles} cartCount={cart.reduce((s, l) => s + l.qty, 0)} onAddToCart={add} onAddBundle={addBundle} onOpenCart={() => { setNotice(""); setCartOpen(true) }} onSignIn={() => setGate(true)} onOpenAI={message => { setInitialAiMessage(message?.trim() || ""); setAiMode(true) }} darkTheme={darkTheme} onToggleTheme={() => setDarkTheme(v=>!v)} />}
+    {process.env.NODE_ENV !== "production" && <div className="pointer-events-none fixed bottom-2 left-2 z-50 rounded-full bg-black/70 px-3 py-1 text-[11px] text-white">Catalog: {catalogSource === "api" ? "database (/api/products)" : "local demo fallback"}</div>}{gate && <Modal title="Commerce, from the other side." onClose={() => setGate(false)}><Wordmark /><p className="my-6 leading-7 text-slate-600">One catalog. One intelligence layer. Enter the REZLEE merchant workspace to review opportunities, edit products, and publish bundles back to this store.</p><p className="mb-6 rounded-xl bg-orange-50 p-4 text-sm text-orange-900">Demo access only, not authentication. Price, stock and rule edits are saved to the database when it is connected; everything else stays in memory.</p><Button onClick={() => { setGate(false); setMerchant(true); window.scrollTo({ top: 0 }) }}>Enter demo workspace â†’</Button></Modal>}
+    {cartOpen && <Modal title="Your shopping bag" onClose={() => setCartOpen(false)}>
+      <p className="mb-5 text-sm text-slate-600">Purchasing preparation only. No payment or order will be placed.</p>
+      {!cart.length && <div className="py-8 text-center"><LottieSlot label="Empty shopping bag" className="mx-auto max-w-xs" /><p className="mt-4">Your bag is empty. Start with a need, and find your fit.</p></div>}
+      {cart.map((l, idx) => {
+        const p = products.find(p => p.id === l.productId)
+        if (!p) return <div key={idx} className="border-b border-slate-200 py-4 text-sm text-red-800">A product in this bag is no longer in the catalog. Remove this line.</div>
+        return <div key={idx} className="flex items-center justify-between gap-3 border-b border-slate-200 py-4"><Photo src={p.imageUrl} alt={p.name} className="h-16 w-16 shrink-0 rounded-lg" /><div className="min-w-0 flex-1"><p className="text-sm font-medium">{p.name}</p><p className="mt-1 text-sm text-slate-600">{l.qty} Ã— {money(l.unitPriceCents)}</p>{p.stock < cart.filter(i => i.productId === p.id).reduce((s, i) => s + i.qty, 0) && <p className="text-sm text-red-800">Stock changed. Remove and re-add this item.</p>}</div><button className="min-h-11 text-sm underline" onClick={() => setCart(c => c.filter((_, i) => i !== idx))}>Remove</button></div>
+      })}
+      <div className="my-6 flex justify-between text-xl"><span>Total</span><strong>{money(cartTotal)}</strong></div>
+      <Button disabled={!cart.length} onClick={() => setNotice("Demo only. No payment provider, real order, or reservation is connected.")}>Prepare demo checkout â†’</Button>{notice && <p role="status" className="mt-4 rounded-xl bg-orange-50 p-4 text-sm">{notice}</p>}
+    </Modal>}
+  </div>
+}
+
+
+===== FILE: app\src\design\rezalee\types.ts =====
+
+export type Compatibility = "confirmed" | "unknown" | "conflict"
+export type PublicProduct = {
+  id: string
+  name: string
+  category: string
+  priceCents: number
+  stock: number
+  compatibleWith: string[]
+  imageUrl: string
+  isSynthetic: boolean
+  brand: string
+  kind: string
+  specs: Record<string, string>
+  strengths: string[]
+  limitation: string
+  complementaryWith: string[]
+  compatibility: Record<string, Compatibility>
+}
+export type MerchantProduct = PublicProduct & {
+  costCents: number
+}
+export type RunStatus =
+  | "running"
+  | "needs_input"
+  | "awaiting_approval"
+  | "rejected_by_policy"
+  | "approved"
+  | "executed"
+  | "rejected"
+  | "failed"
+export type RunEvent = {
+  step: string
+  status: "started" | "ok" | "failed"
+  message: string
+  at: string
+}
+export type BundleItem = {
+  productId: string
+  qty: number
+}
+export type Proposal = {
+  id?: string
+  name?: string
+  items: BundleItem[]
+  discountPct: number
+  explanation: string
+}
+export type RuleCheck = {
+  rule: string
+  passed: boolean
+  detail: string
+}
+export type Rules = {
+  minMarginPct: number
+  maxDiscountPct: number
+}
+export type Run = {
+  id: string
+  request: string
+  status: RunStatus
+  createdAt: string
+  events: RunEvent[]
+  proposal: Proposal
+  checks: RuleCheck[]
+}
+export type CartLine = {
+  productId: string
+  qty: number
+  unitPriceCents: number
+}
+
+export type ChatRequest = { sessionId: string; message: string; context?: { productId?: string; cartIds?: string[] } }
+export type ChatResponse = { messageId: string; blocks: Block[]; usedProductIds: string[]; needsInput?: boolean }
+export type Block =
+  | { type: "text"; text: string }
+  | { type: "product_cards"; productIds: string[]; reasons: Record<string, string> }
+  | { type: "comparison_table"; productIds: string[] }
+  | { type: "clarifying_question"; question: string; answers: string[] }
+  | { type: "shopping_project"; title: string; productIds: string[]; budgetCents?: number }
+  | { type: "no_match"; text: string; alternativeIds: string[] }
+  | { type: "error"; text: string }
+

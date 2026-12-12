@@ -1,0 +1,64 @@
+{
+ "photos": {
+  "a1": {
+   "provider": "pixabay",
+   "photo_id": 3683983,
+   "photographer": "HOerwin56",
+   "url": "https://pixabay.com/photos/headphones-music-audio-3683983/",
+   "alt": "headphones, music, audio, wireless headphones, bluetooth headphones, listen, sound, headphones, headphones, headphones, headphones, headphones, music, music, music",
+   "query": "over-ear headphones"
+  },
+  "a2": {
+   "provider": "pixabay",
+   "photo_id": 1868612,
+   "photographer": "Pexels",
+   "url": "https://pixabay.com/photos/headphones-listening-music-sound-1868612/",
+   "alt": "headphones, listening, music, sound, audio, hearing, earphones, stereo, audio equipment, minimalist, minimalistic, headphones, headphones, headphones, headphones, headphones, listening, music, music, music, music, audio, minimalist",
+   "query": "over-ear headphones"
+  },
+  "a4": {
+   "provider": "pixabay",
+   "photo_id": 5365166,
+   "photographer": "lilo401",
+   "url": "https://pixabay.com/photos/bluetooth-headset-noise-reduction-5365166/",
+   "alt": "bluetooth headset, noise reduction, really wireless, bluetooth headset, bluetooth headset, bluetooth headset, bluetooth headset, bluetooth headset",
+   "query": "wireless earbuds case"
+  },
+  "t7": {
+   "provider": "pixabay",
+   "photo_id": 2143114,
+   "photographer": "Barni1",
+   "url": "https://pixabay.com/photos/old-scale-luggage-scale-historical-2143114/",
+   "alt": "old scale, luggage scale, historical, antique, old",
+   "query": "luggage scale"
+  },
+  "c7": {
+   "provider": "pixabay",
+   "photo_id": 72141,
+   "photographer": "PublicDomainPictures",
+   "url": "https://pixabay.com/photos/micro-sd-card-compact-data-digital-72141/",
+   "alt": "micro sd card, compact, data, digital, disk, electronic, equipment, flash memory, media, isolated, mini, portable, secure, small, storage, technology, tiny",
+   "query": "sd memory card"
+  },
+  "a3": {
+   "provider": "pixabay",
+   "photo_id": 2592263,
+   "photographer": "StockSnap",
+   "url": "https://pixabay.com/photos/headphones-music-song-pink-foam-2592263/",
+   "alt": "headphones, music, song, pink, foam, earphones, ipod, cellphone, playlist, band, headphones, headphones, headphones, headphones, headphones, song, song, playlist",
+   "query": "over-ear headphones"
+  },
+  "a5": {
+   "provider": "pixabay",
+   "photo_id": 5365165,
+   "photographer": "lilo401",
+   "url": "https://pixabay.com/photos/bluetooth-headset-noise-reduction-5365165/",
+   "alt": "bluetooth headset, noise reduction, really wireless, bluetooth headset, bluetooth headset, bluetooth headset, bluetooth headset, bluetooth headset",
+   "query": "wireless earbuds case"
+  }
+ },
+ "banned": [
+  "pixabay:4811689",
+  "pixabay:10178112"
+ ]
+}

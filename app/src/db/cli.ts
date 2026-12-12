@@ -1,7 +1,6 @@
 import { sql } from "drizzle-orm";
-import { openConfigured } from "./client";
+import { openConfigured, seedCatalog } from "./client";
 import { loadCatalog, loadRules } from "./repo";
-import { seedIfEmpty } from "./seed";
 
 // npm run db:check  -> read-only: shows where the app points and what is in the database
 // npm run db:setup  -> creates the tables (migrations) and loads the demo data if empty
@@ -15,7 +14,7 @@ async function main() {
   try {
     if (command === "setup") {
       await handle.migrate();
-      const seeded = await seedIfEmpty(handle.db);
+      const seeded = await seedCatalog(handle.db);
       console.log(seeded ? "Tables are ready and the demo data was loaded." : "Tables are ready. Data already present, nothing loaded.");
     } else if (command !== "check") {
       throw new Error(`Unknown command '${command}'. Use: check or setup`);

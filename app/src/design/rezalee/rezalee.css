@@ -1,27 +1,140 @@
 @import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;550;600;650;700&family=Space+Grotesk:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
+
 @theme {
   --font-sans: "DM Sans", sans-serif;
   --font-display: "Space Grotesk", sans-serif;
   --breakpoint-md: 50rem;
-  --color-brand-green: #023530;
-  --color-brand-green-light: #02443a;
-  --color-brand-orange: #e85706;
-  --color-brand-cream: #f5f0e6;
+  --color-brand-green: #073b33;
+  --color-brand-green-light: #145448;
+  --color-brand-orange: #e96a2c;
+  --color-brand-cream: #f6f1e7;
 }
-:root { --rz-green:#023530; --rz-green-light:#02443a; --rz-orange:#e85706; --rz-cream:#f5f0e6; --rz-bg:#f5f0e6; --rz-surface:#fffdf8; --rz-text:#102d29; --rz-muted:#687873; --rz-border:#d8e0da; }
-[data-theme="dark"] { --rz-bg:#071f1c; --rz-surface:#0d2b26; --rz-text:#f5f0e6; --rz-muted:#b2c2bc; --rz-border:#31534b; }
-* { scrollbar-color:#78948a transparent; }
-button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible { outline:2px solid var(--rz-orange); outline-offset:3px; }
-@keyframes reveal { from { transform:translateY(6px); opacity:.5 } to { transform:translateY(0); opacity:1 } }
 
-[data-theme="dark"] { background:#071f1c; color:#f5f0e6; }
-[data-theme="dark"] .bg-white,[data-theme="dark"] .bg-\[\#fffdf8\] { background-color:#0d2b26 !important; color:#f5f0e6; }
-[data-theme="dark"] .text-slate-600,[data-theme="dark"] .text-slate-700 { color:#b2c2bc !important; }
-[data-theme="dark"] .border-slate-200,[data-theme="dark"] .border-slate-100 { border-color:#31534b !important; }
-[data-theme="dark"] input,[data-theme="dark"] textarea,[data-theme="dark"] select { background-color:#0d2b26; color:#f5f0e6; border-color:#31534b; }
+:root {
+  color-scheme: light;
+  --rz-green: #073b33;
+  --rz-green-light: #145448;
+  --rz-orange: #e96a2c;
+  --rz-cream: #f6f1e7;
+  --rz-bg: #f6f1e7;
+  --rz-surface: #fffdf8;
+  --rz-text: #102d29;
+  --rz-muted: #687873;
+  --rz-border: #d8e0da;
+  --rz-chart-grid: #d8e0da;
+  --rz-chart-tick: #687873;
+  --rz-chart-tooltip: #fffdf8;
+  --rz-chart-positive: #287b63;
+  --rz-chart-warning: #d58a26;
+  --rz-chart-danger: #c65a43;
+  --rz-chart-accent: #145448;
+}
 
-/* REZLEE shared storefront/operations design tokens. */
-:root { --rz-green:#073b33; --rz-green-light:#145448; --rz-orange:#e96a2c; --rz-cream:#f6f1e7; --rz-purple:#6b5b95; --rz-bg:#f6f1e7; --rz-surface:#fffdf8; --rz-text:#102d29; --rz-muted:#687873; --rz-border:#d8e0da; }
-[data-theme="dark"] { --rz-bg:#071f1c; --rz-surface:#0d2b26; --rz-text:#f5f0e6; --rz-muted:#b2c2bc; --rz-border:#31534b; }
-.lottie-slot { display:grid; place-items:center; min-height:5rem; border:1px dashed var(--rz-border); border-radius:1rem; color:var(--rz-muted); background:color-mix(in srgb,var(--rz-surface) 82%,transparent); font-size:.75rem; text-align:center; }
+[data-theme="dark"] {
+  color-scheme: dark;
+  --rz-bg: #071f1c;
+  --rz-surface: #0d2b26;
+  --rz-text: #f5f0e6;
+  --rz-muted: #b2c2bc;
+  --rz-border: #31534b;
+  --rz-chart-grid: #31534b;
+  --rz-chart-tick: #b2c2bc;
+  --rz-chart-tooltip: #071f1c;
+  --rz-chart-positive: #5caa8b;
+  --rz-chart-warning: #e9a34b;
+  --rz-chart-danger: #df684e;
+  --rz-chart-accent: #78b49e;
+}
+
+* { scrollbar-color: #78948a transparent; }
+body { background: var(--rz-bg); color: var(--rz-text); }
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline: 2px solid var(--rz-orange);
+  outline-offset: 3px;
+}
+@keyframes reveal { from { transform: translateY(6px); opacity: .5 } to { transform: translateY(0); opacity: 1 } }
+
+[data-theme="dark"] .bg-white,
+[data-theme="dark"] .bg-\[\#fffdf8\] { background-color: var(--rz-surface) !important; color: var(--rz-text); }
+[data-theme="dark"] .text-slate-600,
+[data-theme="dark"] .text-slate-700 { color: var(--rz-muted) !important; }
+[data-theme="dark"] .border-slate-200,
+[data-theme="dark"] .border-slate-100 { border-color: var(--rz-border) !important; }
+[data-theme="dark"] input,
+[data-theme="dark"] textarea,
+[data-theme="dark"] select { background-color: var(--rz-surface); color: var(--rz-text); border-color: var(--rz-border); }
+
+
+[data-theme="dark"] .bg-\[\#f5f0e6\],
+[data-theme="dark"] .bg-\[\#f6f1e7\],
+[data-theme="dark"] .bg-\[\#e8eee8\],
+[data-theme="dark"] .bg-\[\#eef1eb\],
+[data-theme="dark"] .bg-\[\#e6e2d8\],
+[data-theme="dark"] .bg-orange-50,
+[data-theme="dark"] .bg-amber-50 { background-color: var(--rz-surface) !important; color: var(--rz-text) !important; }
+[data-theme="dark"] .border-black\/20 { border-color: var(--rz-border) !important; }
+[data-theme="dark"] .border-\[\#d8e0da\],
+[data-theme="dark"] .border-\[\#b9cbc0\],
+[data-theme="dark"] .border-\[\#c7d6cd\],
+[data-theme="dark"] .border-orange-200,
+[data-theme="dark"] .border-orange-100 { border-color: var(--rz-border) !important; }
+[data-theme="dark"] .text-\[\#191c2b\],
+[data-theme="dark"] .text-\[\#31534b\],
+[data-theme="dark"] .text-\[\#52665f\],
+[data-theme="dark"] .text-\[\#023530\],
+[data-theme="dark"] .text-\[\#12332e\],
+[data-theme="dark"] .text-\[\#102d29\],
+[data-theme="dark"] .text-orange-900,
+[data-theme="dark"] .text-orange-800,
+[data-theme="dark"] .text-amber-900 { color: var(--rz-muted) !important; }
+[data-theme="dark"] .bg-\[\#fbe4d5\] { background-color: color-mix(in srgb, var(--rz-orange) 18%, var(--rz-surface)) !important; }
+[data-theme="dark"] .text-\[\#9a3b08\] { color: var(--rz-orange) !important; }
+
+
+[data-theme="dark"] .text-emerald-700,
+[data-theme="dark"] .text-emerald-800 { color: #8ed1b0 !important; }
+[data-theme="dark"] .text-amber-700,
+[data-theme="dark"] .text-amber-800 { color: #f2bf75 !important; }
+[data-theme="dark"] .text-red-700,
+[data-theme="dark"] .text-red-800 { color: #ff9b8a !important; }
+[data-theme="dark"] .bg-emerald-50,
+[data-theme="dark"] .bg-emerald-100 { background-color: color-mix(in srgb, #287b63 25%, var(--rz-surface)) !important; }
+[data-theme="dark"] .bg-amber-50,
+[data-theme="dark"] .bg-amber-100 { background-color: color-mix(in srgb, #d58a26 22%, var(--rz-surface)) !important; }
+[data-theme="dark"] .bg-red-50,
+[data-theme="dark"] .bg-red-100 { background-color: color-mix(in srgb, #c65a43 22%, var(--rz-surface)) !important; }
+
+/* The merchant workspace shares the global theme instead of remaining permanently dark. */
+[data-theme="light"] .rz-workspace .bg-\[\#0d2b26\],
+[data-theme="light"] .rz-workspace .bg-\[\#071f1c\] { background-color: var(--rz-surface) !important; }
+[data-theme="light"] .rz-workspace .bg-\[\#0b2924\],
+[data-theme="light"] .rz-workspace .bg-\[\#123b33\] { background-color: var(--rz-bg) !important; }
+[data-theme="light"] .rz-workspace .border-\[\#24443d\],
+[data-theme="light"] .rz-workspace .border-\[\#31534b\],
+[data-theme="light"] .rz-workspace .border-white\/10 { border-color: var(--rz-border) !important; }
+[data-theme="light"] .rz-workspace .text-slate-300,
+[data-theme="light"] .rz-workspace .text-slate-400 { color: var(--rz-muted) !important; }
+[data-theme="light"] .rz-workspace .bg-white\/5 { background-color: color-mix(in srgb, var(--rz-green) 6%, var(--rz-surface)) !important; }
+[data-theme="light"] .rz-workspace input,
+[data-theme="light"] .rz-workspace textarea,
+[data-theme="light"] .rz-workspace select { background-color: var(--rz-surface) !important; color: var(--rz-text) !important; border-color: var(--rz-border) !important; }
+[data-theme="light"] .rz-workspace .border-\[\#454254\] { border-color: var(--rz-border) !important; }
+[data-theme="light"] .rz-workspace .text-\[\#ffc7a8\],
+[data-theme="light"] .rz-workspace .text-\[\#ffbcaa\],
+[data-theme="light"] .rz-workspace .text-\[\#f0a36d\] { color: var(--rz-orange) !important; }
+[data-theme="light"] .rz-workspace .bg-\[\#173c34\] { background-color: var(--rz-border) !important; }
+[data-theme="light"] .rz-workspace .bg-\[\#30303e\] { background-color: var(--rz-bg) !important; color: var(--rz-muted) !important; }
+[data-theme="light"] .rz-workspace .bg-\[\#443958\] { background-color: var(--rz-green) !important; color: white !important; }
+
+.lottie-slot {
+  display: grid;
+  place-items: center;
+  min-height: 5rem;
+  border: 1px dashed var(--rz-border);
+  border-radius: 1rem;
+  color: var(--rz-muted);
+  background: color-mix(in srgb, var(--rz-surface) 82%, transparent);
+  font-size: .75rem;
+  text-align: center;
+}

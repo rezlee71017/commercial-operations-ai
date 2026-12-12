@@ -8,6 +8,13 @@ export type Product = {
   // ids of main products this item works with. Empty/undefined = no restriction.
   compatibleWith?: string[];
   isSynthetic: boolean; // true = demo data, not real
+  // Storefront fields. Optional: the original demo catalog does not have them.
+  brand?: string;
+  kind?: string;
+  imageUrl?: string;
+  specs?: Record<string, string>;
+  strengths?: string[];
+  limitation?: string;
 };
 
 export type BundleItem = { productId: string; qty: number };
@@ -20,7 +27,19 @@ export type Proposal = {
   budgetCents?: number;
 };
 
-export type Rules = { minMarginPct: number; maxDiscountPct: number };
+export type BundleDiscountTier = {
+  id: string
+  minItemCount: number
+  minCategoryCount: number
+  discountPct: number
+}
+
+export type Rules = {
+  minMarginPct: number
+  maxDiscountPct: number
+  /** Optional seller-authored tiers stored in the existing JSONB policy value; no schema migration. */
+  bundleDiscountTiers?: BundleDiscountTier[]
+};
 
 export type RuleResult = { rule: string; passed: boolean; detail: string };
 

@@ -50,9 +50,16 @@ export type RuleCheck = {
   passed: boolean
   detail: string
 }
+export type BundleDiscountTier = {
+  id: string
+  minItemCount: number
+  minCategoryCount: number
+  discountPct: number
+}
 export type Rules = {
   minMarginPct: number
   maxDiscountPct: number
+  bundleDiscountTiers?: BundleDiscountTier[]
 }
 export type Run = {
   id: string
@@ -69,8 +76,18 @@ export type CartLine = {
   unitPriceCents: number
 }
 
-export type ChatRequest = { sessionId: string; message: string; context?: { productId?: string; cartIds?: string[] } }
-export type ChatResponse = { messageId: string; blocks: Block[]; usedProductIds: string[]; needsInput?: boolean }
+export type ChatContext = {
+  budgetCents?: number
+  preferredCategories?: string[]
+  preferredBrands?: string[]
+  productId?: string
+  cart?: Array<{ productId: string; qty: number }>
+  viewedIds?: string[]
+  comparedIds?: string[]
+}
+export type ChatToolTrace = { tool: string; inputs: Record<string, unknown>; resultSummary: string; productIds: string[]; ok: boolean }
+export type ChatRequest = { sessionId: string; message: string; history?: Array<{ role: "user" | "assistant"; content: string }>; context?: ChatContext }
+export type ChatResponse = { messageId: string; blocks: Block[]; usedProductIds: string[]; needsInput?: boolean; offlineFallback?: boolean; toolTrace?: ChatToolTrace[]; suggestions?: string[] }
 export type Block =
   | { type: "text"; text: string }
   | { type: "product_cards"; productIds: string[]; reasons: Record<string, string> }

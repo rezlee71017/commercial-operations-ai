@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { createDb, type Db } from "./client";
-import { decideRun } from "./execute";
+import { decideRun, editRunProposal } from "./execute";
 import { loadCatalog } from "./repo";
 import { createRun, createRunRecorder, getRunDetail, listAudit, listOrders } from "./runs";
 import { seedIfEmpty } from "./seed";
@@ -109,6 +109,34 @@ describe("approval and execution", () => {
     await decideRun(db, runId, "approve");
     expect(await stockOf("phone-a1")).toBe(aBefore); // the first line was NOT applied either
     expect(await db.select().from(orders)).toHaveLength(0);
+  });
+
+
+  it("edits a pending proposal through deterministic validation and audit without executing it", async () => {
+    const before = await stockOf("phone-a1");
+    const runId = await storedRun([{ productId: "phone-a1", qty: 1 }], 0);
+    const result = await editRunProposal(db, runId, {
+      items: [{ productId: "phone-a1", qty: 1 }, { productId: "case-a1", qty: 1 }],
+      discountPct: 2,
+      explanation: "Added a compatible case.",
+    });
+    expect(result).toEqual({ ok: true, status: "awaiting_approval" });
+    expect(await stockOf("phone-a1")).toBe(before);
+    const detail = await getRunDetail(db, runId);
+    expect(detail?.run.proposal?.discountPct).toBe(2);
+    expect(detail?.events.map(event => event.step)).toContain("Proposal edited");
+    expect((await listAudit(db)).map(entry => entry.action)).toContain("run.proposal_edited");
+  });
+
+  it("blocks edits that violate current seller rules", async () => {
+    const runId = await storedRun([{ productId: "phone-a1", qty: 1 }], 0);
+    const result = await editRunProposal(db, runId, {
+      items: [{ productId: "phone-a1", qty: 1 }],
+      discountPct: 95,
+    });
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.code).toBe("blocked");
+    expect((await getRunDetail(db, runId))?.run.proposal?.discountPct).toBe(0);
   });
 
   it("handles unknown runs and runs that are not awaiting approval", async () => {
