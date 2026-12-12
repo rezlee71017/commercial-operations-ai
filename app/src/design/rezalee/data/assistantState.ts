@@ -1,4 +1,4 @@
-import type { AssistantContextState, AssistantConversation, AssistantState } from "./persistence"
+import type { AssistantMemory, AssistantConversation, AssistantState } from "./persistence"
 
 export function createAssistantConversation(id: string, welcome: AssistantConversation["messages"][number], now = Date.now()): AssistantConversation {
   return { id, title: "New shopping conversation", updatedAt: now, messages: [welcome] }
@@ -23,9 +23,9 @@ export function deleteAssistantConversation(state: AssistantState, id: string, r
   }
 }
 
-export function reduceAssistantContext(current: AssistantContextState | undefined, patch: Partial<AssistantContextState>): AssistantContextState {
+export function reduceAssistantMemory(current: AssistantMemory | undefined, patch: Partial<AssistantMemory>): AssistantMemory {
   return {
-    ...(current ?? { preferredCategories: [], preferredBrands: [], viewedProductIds: [] }),
+    ...(current ?? { preferredCategories: [], preferredBrands: [] }),
     ...patch,
   }
 }

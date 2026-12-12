@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest"
-import { createAssistantConversation, deleteAssistantConversation, extractStatedBudget, reduceAssistantContext, renameAssistantConversation } from "./assistantState"
+import { createAssistantConversation, deleteAssistantConversation, extractStatedBudget, reduceAssistantMemory, renameAssistantConversation } from "./assistantState"
 import type { AssistantState } from "./persistence"
 
 const welcome = { id: "welcome", role: "assistant" as const, text: "Hello" }
 const conversation = createAssistantConversation("c1", welcome, 10)
-const state: AssistantState = { activeId: "c1", conversations: [conversation], projectIds: [], context: { preferredCategories: ["Audio"], preferredBrands: [], viewedProductIds: ["p1"] } }
+const state: AssistantState = { activeId: "c1", conversations: [conversation], projectIds: [], memoryByConversationId: { c1: { preferredCategories: ["Audio"], preferredBrands: [] } } }
 
 describe("assistant conversation state", () => {
   it("creates a persisted conversation with a stable initial message", () => {
@@ -21,10 +21,10 @@ describe("assistant conversation state", () => {
   })
 })
 
-describe("assistant context reducer", () => {
+describe("assistant memory reducer", () => {
   it("applies edits and removals without inventing fields", () => {
-    const next = reduceAssistantContext(state.context, { preferredCategories: ["Computing"], viewedProductIds: [] })
-    expect(next).toEqual({ preferredCategories: ["Computing"], preferredBrands: [], viewedProductIds: [] })
+    const next = reduceAssistantMemory(state.memoryByConversationId?.c1, { preferredCategories: ["Computing"] })
+    expect(next).toEqual({ preferredCategories: ["Computing"], preferredBrands: [] })
   })
 })
 

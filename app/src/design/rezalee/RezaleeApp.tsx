@@ -35,7 +35,7 @@ export default function RezaleeApp() {
   const [cartOpen, setCartOpen] = useState(false)
   const [cart, setCart] = usePersistedState<CartLine[]>("cart", [], isCartLines)
   const cartRef = useRef(cart)
-  cartRef.current = cart
+  useEffect(() => { cartRef.current = cart }, [cart])
   const pendingCartOperations = useRef(new CartOperationGate())
   const pendingCartCount = useRef(0)
   const [cartPending, setCartPending] = useState(false)
