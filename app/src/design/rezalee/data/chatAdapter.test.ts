@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach, vi } from "vitest"
-import { sendMessage, _test } from "./chatAdapter"
+import { sendMessage, _test, buildProductReasons, extractStatedBudgetCents } from "./chatAdapter"
 import { products } from "./demo"
 
 const { hasWord, deterministicMatch } = _test
@@ -28,19 +28,6 @@ describe("hasWord (word-boundary matching)", () => {
 describe("deterministicMatch parsing", () => {
   beforeEach(() => {
     deterministicMatch({ sessionId: "t", message: "reset context headphones" }, products)
-  })
-
-  it("uses the user-stated budget and preferences from context in offline mode", async () => {
-    const result = await _test.deterministicMatch({
-      sessionId: "ctx", message: "find something",
-      context: { budgetDollars: 100, preferredCategories: ["Audio & Sound"], preferredBrands: [], cart: [], viewedProductIds: [], comparedProductIds: [] },
-    }, products)
-    expect(result.usedProductIds.length).toBeGreaterThan(0)
-    for (const id of result.usedProductIds) {
-      const product = products.find(item => item.id === id)!
-      expect(product.priceCents).toBeLessThanOrEqual(10_000)
-      expect(product.category).toBe("Audio & Sound")
-    }
   })
 
   it("parses budget", async () => {
@@ -73,53 +60,85 @@ describe("deterministicMatch parsing", () => {
     expect(hasCompare || hasCards).toBe(true)
   })
 
-  it("marks nearest in-stock options as over budget when no in-budget match exists", async () => {
-    const res = await _test.deterministicMatch({ sessionId: "t", message: "headphones under $1" }, products)
-    const cards = res.blocks.find(block => block.type === "product_cards")
-    expect(cards?.type).toBe("product_cards")
-    if (cards?.type === "product_cards") expect(Object.values(cards.reasons).some(reason => reason.includes("Above your stated budget"))).toBe(true)
+  it("returns no_match when constraints cannot be satisfied", async () => {
+    const res = await sendMessage({ sessionId: "t", message: "headphones under $1" })
+    expect(res.blocks.some(b => b.type === "no_match")).toBe(true)
   })
 })
 
 
-describe("real assistant API adapter", () => {
-  it("routes the last bounded history and user context to the same-origin API", async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ status: "answered", answer: "Catalog-backed answer" }), { status: 200 }))
-    const result = await sendMessage({
-      sessionId: "s1", message: "find headphones", history: [{ role: "user", content: "previous" }],
-      context: { preferredCategories: ["Audio & Sound"], preferredBrands: [], cart: [{ productId: "p1", qty: 1 }], viewedProductIds: [], comparedProductIds: [] },
-    }, products, undefined, fetchMock as unknown as typeof fetch)
-    expect(fetchMock).toHaveBeenCalledOnce()
-    expect(fetchMock.mock.calls[0][0]).toBe("/api/assistant")
-    const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body))
-    expect(body.message).toBe("find headphones")
-    expect(body.context.cart).toEqual([{ productId: "p1", qty: 1 }])
-    expect(body.context.cart[0]).not.toHaveProperty("priceCents")
-    expect(result.source).toBe("ai")
-    expect(result.blocks.some(block => block.type === "text" && block.text === "Catalog-backed answer")).toBe(true)
+describe("remote assistant adapter", () => {
+  it("routes messages, bounded history and identifiers to the same-origin API without catalog snapshots", async () => {
+    const fetchFn = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      status: "answered",
+      answer: "Here are two catalog options.",
+      recommendedProductIds: [products[0].id],
+      toolTrace: [{ tool: "search_products", inputs: { query: "headphones" }, resultSummary: "Returned 1 catalog product(s).", productIds: [products[0].id], ok: true }],
+    }), { status: 200, headers: { "Content-Type": "application/json" } }))
+    const request = { sessionId: "session-1", message: "headphones", history: [{ role: "user" as const, content: "hello" }], context: { budgetCents: 12000, cart: [{ productId: "cart-p1", qty: 2 }] } }
+    const result = await sendMessage(request, products, { fetchFn: fetchFn as unknown as typeof fetch })
+    expect(fetchFn).toHaveBeenCalledOnce()
+    const [url, init] = fetchFn.mock.calls[0]
+    expect(url).toBe("/api/assistant")
+    expect(JSON.parse(init.body)).toEqual({ sessionId: "session-1", message: "headphones", history: request.history, context: request.context })
+    expect(init.body).not.toContain("catalogSnapshot")
+    expect(result.usedProductIds).toEqual([products[0].id])
+    expect(result.toolTrace?.[0].tool).toBe("search_products")
+    expect(result.blocks.some(block => block.type === "product_cards")).toBe(true)
   })
 
-  it("falls back to deterministic catalog suggestions when the API fails", async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response("unavailable", { status: 503 }))
-    const result = await sendMessage({ sessionId: "s2", message: "headphones" }, products, undefined, fetchMock as unknown as typeof fetch)
-    expect(result.source).toBe("offline")
+  it("falls back to deterministic catalog matching when the API fails", async () => {
+    const fetchFn = vi.fn().mockRejectedValue(new Error("service unavailable"))
+    const result = await sendMessage({ sessionId: "session-2", message: "headphones under $100" }, products, { fetchFn: fetchFn as unknown as typeof fetch })
+    expect(result.offlineFallback).toBe(true)
     expect(result.blocks.length).toBeGreaterThan(0)
   })
 
-  it("falls back when the API request times out", async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockRejectedValue(new DOMException("timeout", "TimeoutError"))
-    const result = await sendMessage({ sessionId: "s-timeout", message: "headphones" }, products, undefined, fetchMock)
-    expect(result.source).toBe("offline")
-    expect(result.blocks.length).toBeGreaterThan(0)
-  })
-
-  it("propagates an explicit stop signal instead of silently falling back", async () => {
-    const controller = new AbortController()
-    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => new Promise<Response>((_, reject) => {
-      init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")), { once: true })
+  it("falls back when the assistant request times out", async () => {
+    vi.useFakeTimers()
+    const fetchFn = vi.fn((_url: string, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(new DOMException("timeout", "AbortError")), { once: true })
     }))
-    const request = _test.callAssistantApi({ sessionId: "s3", message: "stop me" }, controller.signal, fetchMock as unknown as typeof fetch)
+    const pending = sendMessage({ sessionId: "session-timeout", message: "headphones" }, products, { fetchFn: fetchFn as unknown as typeof fetch, timeoutMs: 10 })
+    await vi.advanceTimersByTimeAsync(10)
+    const result = await pending
+    expect(result.offlineFallback).toBe(true)
+    vi.useRealTimers()
+  })
+
+  it("propagates an explicit user abort instead of returning fallback suggestions", async () => {
+    const controller = new AbortController()
     controller.abort()
-    await expect(request).rejects.toMatchObject({ name: "AbortError" })
+    await expect(sendMessage({ sessionId: "session-3", message: "headphones" }, products, { signal: controller.signal, fetchFn: vi.fn() as unknown as typeof fetch })).rejects.toMatchObject({ name: "AbortError" })
+  })
+
+  it("uses explicitly saved budget and brand preferences in offline fallback", async () => {
+    const result = await sendMessage({ sessionId: "saved-context", message: "Find headphones", context: { budgetCents: 15000, preferredBrands: ["SONORA"] } }, products, { fetchFn: vi.fn().mockRejectedValue(new Error("offline")) as unknown as typeof fetch })
+    expect(result.offlineFallback).toBe(true)
+    const cards = result.blocks.find(block => block.type === "product_cards")
+    if (cards?.type === "product_cards") {
+      for (const id of cards.productIds) {
+        const product = products.find(item => item.id === id)
+        expect(product?.priceCents).toBeLessThanOrEqual(15000)
+        expect(product?.brand.toLowerCase()).toBe("sonora")
+      }
+    }
+  })
+
+  it("builds recommendation reasons only from catalog values and stated preferences", () => {
+    const product = products[0]
+    const reasons = buildProductReasons(products, [product.id], { sessionId: "reason", message: "find it", context: { budgetCents: product.priceCents + 100, preferredBrands: [product.brand] } })
+    expect(reasons[product.id]).toContain("Within your")
+    expect(reasons[product.id]).toContain(product.brand)
+  })
+})
+
+
+describe("explicit memory extraction", () => {
+  it("extracts only explicit budget statements into integer cents", () => {
+    expect(extractStatedBudgetCents("headphones under $120.50")).toBe(12050)
+    expect(extractStatedBudgetCents("my budget is 300 USD")).toBe(30000)
+    expect(extractStatedBudgetCents("compare two headphones")).toBeUndefined()
+    expect(extractStatedBudgetCents("under $0")).toBeUndefined()
   })
 })

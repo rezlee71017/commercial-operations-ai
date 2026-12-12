@@ -12,7 +12,8 @@ export type PersistedKey =
   | "compare"
   | "storefront"
   | "workspace"
-  | "assistant";
+  | "assistant"
+  | "aiMode";
 
 type Envelope<T> = {
   version: 1;
@@ -109,7 +110,9 @@ export type AssistantMessage = {
   projectTitle?: string;
   budgetCents?: number;
   errorBlock?: boolean;
-  offline?: boolean;
+  offlineFallback?: boolean;
+  toolTrace?: Array<{ tool: string; resultSummary: string; ok: boolean }>;
+  suggestions?: string[];
 };
 
 export type AssistantConversation = {
@@ -119,18 +122,18 @@ export type AssistantConversation = {
   messages: AssistantMessage[];
 };
 
-export type AssistantContextState = {
-  budgetDollars?: number;
-  preferredCategories: string[];
-  preferredBrands: string[];
-  viewedProductIds: string[];
-};
+export type AssistantMemory = {
+  budgetCents?: number
+  preferredCategories: string[]
+  preferredBrands: string[]
+}
 
 export type AssistantState = {
   activeId: string;
   conversations: AssistantConversation[];
   projectIds: string[];
-  context?: AssistantContextState;
+  memoryByConversationId?: Record<string, AssistantMemory>;
+  viewedIds?: string[];
 };
 
 export function isStorefrontState(value: unknown): value is StorefrontState {
@@ -158,19 +161,16 @@ function isAssistantMessage(value: unknown): value is AssistantMessage {
     (message.projectTitle === undefined || typeof message.projectTitle === "string") &&
     (message.budgetCents === undefined || (typeof message.budgetCents === "number" && Number.isFinite(message.budgetCents))) &&
     (message.errorBlock === undefined || typeof message.errorBlock === "boolean") &&
-    (message.offline === undefined || typeof message.offline === "boolean");
+    (message.offlineFallback === undefined || typeof message.offlineFallback === "boolean") &&
+    (message.toolTrace === undefined || (Array.isArray(message.toolTrace) && message.toolTrace.every(trace => typeof trace === "object" && trace !== null && typeof trace.tool === "string" && typeof trace.resultSummary === "string" && typeof trace.ok === "boolean"))) &&
+    (message.suggestions === undefined || isStringArray(message.suggestions));
 }
 
 export function isAssistantState(value: unknown): value is AssistantState {
   if (!value || typeof value !== "object") return false;
   const state = value as Partial<AssistantState>;
-  const context = state.context;
-  const validContext = context === undefined || (typeof context === "object" && context !== null &&
-    (context.budgetDollars === undefined || (typeof context.budgetDollars === "number" && Number.isFinite(context.budgetDollars) && context.budgetDollars > 0 && context.budgetDollars <= 1_000_000)) &&
-    isStringArray(context.preferredCategories) && context.preferredCategories.length <= 10 && context.preferredCategories.every(item => item.length <= 100) &&
-    isStringArray(context.preferredBrands) && context.preferredBrands.length <= 10 && context.preferredBrands.every(item => item.length <= 100) &&
-    isStringArray(context.viewedProductIds) && context.viewedProductIds.length <= 20);
-  return validContext && typeof state.activeId === "string" && isStringArray(state.projectIds) &&
+  const memoryValid = state.memoryByConversationId === undefined || (typeof state.memoryByConversationId === "object" && state.memoryByConversationId !== null && !Array.isArray(state.memoryByConversationId) && Object.values(state.memoryByConversationId).every(memory => typeof memory === "object" && memory !== null && (memory.budgetCents === undefined || (Number.isSafeInteger(memory.budgetCents) && memory.budgetCents > 0)) && isStringArray(memory.preferredCategories) && isStringArray(memory.preferredBrands)))
+  return typeof state.activeId === "string" && isStringArray(state.projectIds) && (state.viewedIds === undefined || isStringArray(state.viewedIds)) && memoryValid &&
     Array.isArray(state.conversations) && state.conversations.every((item) => {
       if (!item || typeof item !== "object") return false;
       const conversation = item as Partial<AssistantConversation>;

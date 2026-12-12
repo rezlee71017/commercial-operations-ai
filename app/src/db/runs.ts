@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import type { RunEvent } from "../core/types";
 import type { RunResult } from "../core/run";
 import type { RunSink } from "../core/stream";
 import type { Db, Queryable } from "./client";
-import { approvals, auditLog, orderItems, orders, runEvents, workflowRuns } from "./schema";
+import { approvals, auditLog, orderItems, orders, products, runEvents, workflowRuns } from "./schema";
 
 export async function createRun(
   db: Db,
@@ -107,9 +107,23 @@ export async function listOrders(db: Queryable, limit = 50) {
   const rows = await db.select().from(orders).orderBy(desc(orders.createdAt)).limit(limit);
   if (rows.length === 0) return [];
   const items = await db.select().from(orderItems).where(inArray(orderItems.orderId, rows.map((r) => r.id)));
+  const productIds = [...new Set(items.map(item => item.productId))];
+  const names = productIds.length
+    ? await db.select({ id: products.id, name: products.name }).from(products).where(inArray(products.id, productIds))
+    : [];
+  const nameById = new Map(names.map(product => [product.id, product.name]));
+  const orderAudits = await db.select({ entityId: auditLog.entityId, data: auditLog.data }).from(auditLog)
+    .where(and(eq(auditLog.action, "order.created"), inArray(auditLog.entityId, rows.map(row => row.id))));
+  const reasonByOrder = new Map(orderAudits.flatMap(entry => {
+    const data = entry.data;
+    return typeof data === "object" && data !== null && "sellerRuleReason" in data && typeof data.sellerRuleReason === "string"
+      ? [[entry.entityId, data.sellerRuleReason] as const]
+      : [];
+  }));
   return rows.map((o) => ({
     ...o,
-    items: items.filter((i) => i.orderId === o.id),
+    sellerRuleReason: reasonByOrder.get(o.id),
+    items: items.filter((i) => i.orderId === o.id).map(item => ({ ...item, productName: nameById.get(item.productId) ?? item.productId })),
   }));
 }
 

@@ -27,7 +27,19 @@ export type Proposal = {
   budgetCents?: number;
 };
 
-export type Rules = { minMarginPct: number; maxDiscountPct: number };
+export type BundleDiscountTier = {
+  id: string
+  minItemCount: number
+  minCategoryCount: number
+  discountPct: number
+}
+
+export type Rules = {
+  minMarginPct: number
+  maxDiscountPct: number
+  /** Optional seller-authored tiers stored in the existing JSONB policy value; no schema migration. */
+  bundleDiscountTiers?: BundleDiscountTier[]
+};
 
 export type RuleResult = { rule: string; passed: boolean; detail: string };
 

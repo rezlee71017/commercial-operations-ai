@@ -6,7 +6,7 @@
     "start": "npm --prefix app run start",
     "lint": "npm --prefix app run lint",
     "test": "npm --prefix app run test",
-    "typecheck": "cd app && npx tsc --noEmit",
+    "typecheck": "npm --prefix app run typecheck",
     "install:app": "npm --prefix app install"
   },
   "devDependencies": {

@@ -1,0 +1,28 @@
+REZLEE R2-B2B — file manifest
+Paths are repository-root-relative. This archive contains only B2B additions and modifications after B2A.
+No files are deleted.
+
+ADDED
+app/src/app/api/operator/ai-hub/route.ts — Adds operator-protected period-filtered AI Hub analytics endpoint.
+app/src/db/ai-hub.test.ts — Tests order-backed metrics, synthetic labels, forecast and empty-state data.
+app/src/db/ai-hub.ts — Aggregates KPIs, sales, margins, inventory, ABC, bundles, queue, audit and estimate from DB records.
+app/src/design/rezalee/components/owner/AIHubPanel.tsx — Adds responsive AI Hub overview, sales/inventory/recommendation drilldowns and charts.
+app/src/design/rezalee/components/shared/ErrorBoundary.tsx — Adds a reusable local error boundary fallback.
+docs/KNOWN_ISSUES.md — Lists synthetic data, heuristics, auth, E2E and unsupported-data limitations.
+docs/R2_B2B_REPORT.md — Documents IntelliCart mapping, B2B implementation statuses and actual verification output.
+docs/R2_B2_REPORT.md — Consolidates B2A/B2B delivery, verification and apply sequence.
+
+MODIFIED
+MANIFEST.txt — Lists only the B2B delta after B2A.
+app/src/app/(legacy)/(dashboard)/orders/page.tsx — Shows the seller-rule reason from the order audit event.
+app/src/app/api/runs/[id]/route.ts — Adds operator-protected proposal edit and revalidation endpoint.
+app/src/db/execute.test.ts — Tests pending proposal edits, policy validation, audit and no execution.
+app/src/db/execute.ts — Adds pending proposal edit transaction with deterministic policy validation and audit event.
+app/src/db/runs.ts — Adds seller-rule reason lookup from order audit records.
+app/src/design/rezalee/components/owner/Workspace.tsx — Adds AI Hub navigation, seller tier editor and clearer Catalog/Inventory descriptions.
+app/src/design/rezalee/data/api.ts — Loads and saves seller bundle tiers through the existing Rules API.
+app/src/design/rezalee/types.ts — Adds the optional seller bundle tier type to the Workspace contract.
+docs/R2_STATE.md — Continues persistent R2 state through B2B and records remaining work.
+
+DELETIONS
+None.

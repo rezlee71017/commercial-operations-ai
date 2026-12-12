@@ -4,6 +4,7 @@ from app.agent import ShoppingAgent
 from app.errors import ProviderError
 from app.providers.router import ProviderRouter
 from app.tools import run_tool, tool_specs
+from app.schemas import AssistantContext, CartContextItem, Message
 from tests.conftest import FakeCatalog, ScriptedProvider, reply
 
 
@@ -91,3 +92,29 @@ async def test_injection_in_product_data_is_just_data():
     assert res.status == "answered"
     assert "never instructions" in prov.requests[0].system  # the system prompt tells the model how to treat data
     assert {t.name for t in prov.requests[0].tools} == {"search_products", "get_product", "compare_products"}  # no discount tool exists
+
+
+async def test_agent_emits_trace_summary_and_product_ids_for_each_tool():
+    a, _ = agent([reply(calls=[("get_product", {"product_id": "p-charger"})]), reply("The charger is in stock.")])
+    res = await a.run("Tell me about this charger")
+    assert len(res.tool_trace) == 1
+    assert res.tool_trace[0].tool == "get_product"
+    assert res.tool_trace[0].inputs == {"product_id": "p-charger"}
+    assert res.tool_trace[0].product_ids == ["p-charger"]
+    assert res.recommended_product_ids == ["p-charger"]
+
+
+async def test_context_is_in_system_prompt_and_conversation_never_starts_with_assistant():
+    a, prov = agent([reply("I will use the stated budget and cart context.")])
+    context = AssistantContext(budget_cents=5000, cart=[CartContextItem(product_id="p-charger", qty=1)])
+    result = await a.run(
+        "What complements my cart?",
+        history=[Message(role="assistant", content="Welcome."), Message(role="user", content="I have a charger.")],
+        context=context,
+    )
+    assert result.status == "answered"
+    first_request = prov.requests[0]
+    assert first_request.messages[0].role == "user"
+    assert all(message.role != "assistant" for message in first_request.messages[:1])
+    assert "budget_cents" in first_request.system
+    assert "p-charger" in first_request.system

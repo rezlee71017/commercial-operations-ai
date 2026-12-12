@@ -50,7 +50,17 @@ export async function loadCatalog(db: Queryable): Promise<Product[]> {
   });
 }
 
-const RulesSchema = z.object({ minMarginPct: z.number(), maxDiscountPct: z.number() });
+const BundleDiscountTierSchema = z.object({
+  id: z.string().min(1).max(64),
+  minItemCount: z.number().int().min(2).max(20),
+  minCategoryCount: z.number().int().min(1).max(20),
+  discountPct: z.number().min(0).max(90),
+}).strict();
+const RulesSchema = z.object({
+  minMarginPct: z.number(),
+  maxDiscountPct: z.number(),
+  bundleDiscountTiers: z.array(BundleDiscountTierSchema).max(20).optional(),
+}).strict();
 
 export async function loadRules(db: Queryable): Promise<Rules> {
   const [row] = await db.select().from(policies).where(eq(policies.key, "rules"));
@@ -66,20 +76,22 @@ export async function loadCategories(db: Queryable): Promise<{ id: string; name:
 export const RulesInput = z.object({
   minMarginPct: z.number().min(0).max(95),
   maxDiscountPct: z.number().min(0).max(90),
-});
+  bundleDiscountTiers: z.array(BundleDiscountTierSchema).max(20).optional(),
+}).strict();
 
 // Changes the rules and records who changed what in the audit log.
 export async function saveRules(db: Queryable, rules: Rules, actor = "operator"): Promise<Rules> {
   const before = await loadRules(db);
-  await db.update(policies).set({ value: rules, updatedAt: new Date() }).where(eq(policies.key, "rules"));
+  const next = { ...before, ...rules };
+  await db.update(policies).set({ value: next, updatedAt: new Date() }).where(eq(policies.key, "rules"));
   await db.insert(auditLog).values({
     actor,
     action: "rules.updated",
     entityType: "policy",
     entityId: "rules",
-    data: { before, after: rules },
+    data: { before, after: next },
   });
-  return rules;
+  return next;
 }
 
 // Operator edit of one product's price and stock. Limits are validated again on the server.

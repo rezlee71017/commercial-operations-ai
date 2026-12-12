@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { evaluateProposal } from "../core/policy";
 import type { Proposal, RuleResult } from "../core/types";
 import type { Db } from "./client";
 import { loadCatalog, loadRules } from "./repo";
-import { approvals, auditLog, inventory, orderItems, orders, workflowRuns } from "./schema";
+import { approvals, auditLog, inventory, orderItems, orders, runEvents, workflowRuns } from "./schema";
 
 export type DecisionResult =
   | { ok: true; status: "executed"; orderId: string; totalCents: number; replay: boolean }
@@ -34,6 +34,49 @@ class Blocked extends Error {
 //  2. checks the business rules AGAIN against the current database (stock may have changed),
 //  3. removes stock, creates the order and records the approval and audit trail,
 //  all in one transaction: either everything happens or nothing does.
+export type EditRunResult =
+  | { ok: true; status: "awaiting_approval" }
+  | { ok: false; code: "not_found" | "not_awaiting" | "invalid_proposal" | "blocked"; message: string; reasons?: RuleResult[] };
+
+/** Edits a pending proposal only; it never executes stock/order changes. */
+export async function editRunProposal(db: Db, runId: string, rawProposal: unknown, actor = "demo-merchant"): Promise<EditRunResult> {
+  const parsed = ProposalSchema.safeParse(rawProposal);
+  if (!parsed.success) return { ok: false, code: "invalid_proposal", message: "The edited proposal is invalid." };
+  try {
+    return await db.transaction(async tx => {
+      const [run] = await tx.select().from(workflowRuns).where(eq(workflowRuns.id, runId)).for("update");
+      if (!run) return { ok: false, code: "not_found", message: "Run not found." };
+      if (run.status !== "awaiting_approval") return { ok: false, code: "not_awaiting", message: `This run is '${run.status}', not awaiting approval.` };
+      const [catalog, rules] = await Promise.all([loadCatalog(tx), loadRules(tx)]);
+      const evaluation = evaluateProposal(parsed.data, catalog, rules, run.owned);
+      if (!evaluation.approvable) {
+        return { ok: false, code: "blocked", message: "The edited proposal does not pass current seller rules.", reasons: evaluation.results.filter(result => !result.passed) };
+      }
+      await tx.update(workflowRuns).set({ proposal: parsed.data, evaluation, status: "awaiting_approval" }).where(eq(workflowRuns.id, runId));
+      const [latest] = await tx.select({ seq: runEvents.seq }).from(runEvents).where(eq(runEvents.runId, runId)).orderBy(desc(runEvents.seq)).limit(1);
+      await tx.insert(runEvents).values({
+        runId,
+        seq: (latest?.seq ?? 0) + 1,
+        step: "Proposal edited",
+        status: "ok",
+        at: new Date().toISOString(),
+        data: { proposal: parsed.data, evaluation },
+      });
+      await tx.insert(auditLog).values({
+        actor,
+        action: "run.proposal_edited",
+        entityType: "run",
+        entityId: runId,
+        data: { proposal: parsed.data, evaluation },
+      });
+      return { ok: true, status: "awaiting_approval" };
+    });
+  } catch (error) {
+    if (error instanceof Error) throw error;
+    throw new Error("Could not edit the workflow proposal.");
+  }
+}
+
 export async function decideRun(
   db: Db,
   runId: string,

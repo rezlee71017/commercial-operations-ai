@@ -101,22 +101,105 @@ export async function getInventorySummary() {
   return catalog.reduce((a, p) => { a.total += 1; a.units += p.stock; a[p.stock === 0 ? "out" : p.stock <= 5 ? "low" : "healthy"] += 1; return a }, { total: 0, units: 0, healthy: 0, low: 0, out: 0 })
 }
 
-export type BundleQuote = { items: Array<{ product: PublicProduct; qty: number; unitPriceCents: number; lineTotalCents: number }>; subtotalCents: number; totalCents: number; missingProductIds: string[] }
-export async function getBundleQuote(proposal: Proposal, catalog: PublicProduct[]): Promise<BundleQuote> {
+export type BundleQuotePolicy = {
+  status: "validated" | "blocked" | "demo" | "unavailable"
+  appliedDiscountPct: number
+  maxAllowedDiscountPct: number | null
+  outcome: string
+  checks: Array<{ rule: string; passed: boolean; detail: string }>
+}
+export type BundleQuote = {
+  items: Array<{ product: PublicProduct; qty: number; unitPriceCents: number; lineTotalCents: number }>
+  subtotalCents: number
+  totalCents: number
+  missingProductIds: string[]
+  policy: BundleQuotePolicy
+}
+
+export async function getBundleQuote(proposal: Proposal, catalog: PublicProduct[], budgetCents?: number, purpose: "cart" | "bundle" = "bundle"): Promise<BundleQuote> {
+  try {
+    const response = await fetch("/api/customer/bundle-quote", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        items: proposal.items.map(item => ({ productId: item.productId, qty: item.qty })),
+        purpose,
+        ...(budgetCents !== undefined ? { budgetCents } : {}),
+      }),
+    })
+    if (response.ok) {
+      const data: unknown = await response.json()
+      if (typeof data === "object" && data !== null && !Array.isArray(data)) {
+        const result = data as Record<string, unknown>
+        const rawItems = Array.isArray(result.items) ? result.items : []
+        const items = rawItems.flatMap(raw => {
+          if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return []
+          const line = raw as Record<string, unknown>
+          const product = catalog.find(item => item.id === line.productId)
+          if (!product || !Number.isInteger(line.qty) || !Number.isInteger(line.unitPriceCents) || !Number.isInteger(line.lineTotalCents)) return []
+          return [{ product, qty: Number(line.qty), unitPriceCents: Number(line.unitPriceCents), lineTotalCents: Number(line.lineTotalCents) }]
+        })
+        const rawPolicy = typeof result.sellerDiscount === "object" && result.sellerDiscount !== null ? result.sellerDiscount as Record<string, unknown> : {}
+        const checks = Array.isArray(result.checks) ? result.checks.flatMap(raw => {
+          if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return []
+          const check = raw as Record<string, unknown>
+          if (typeof check.rule !== "string" || typeof check.passed !== "boolean" || typeof check.detail !== "string") return []
+          return [{ rule: check.rule, passed: check.passed, detail: check.detail }]
+        }) : []
+        const status = result.status === "validated" || result.status === "blocked" ? result.status : "unavailable"
+        const missingProductIds = Array.isArray(result.missingProductIds) ? result.missingProductIds.filter((id): id is string => typeof id === "string") : []
+        const mappedIds = new Set(items.map(item => item.product.id))
+        for (const raw of rawItems) {
+          if (typeof raw === "object" && raw !== null && !Array.isArray(raw)) {
+            const productId = (raw as Record<string, unknown>).productId
+            if (typeof productId === "string" && !mappedIds.has(productId) && !missingProductIds.includes(productId)) missingProductIds.push(productId)
+          }
+        }
+        const maxAllowedDiscountPct = typeof rawPolicy.maxAllowedPct === "number" ? rawPolicy.maxAllowedPct : null
+        if (Number.isInteger(result.subtotalCents) && Number.isInteger(result.totalCents)) {
+          return {
+            items,
+            subtotalCents: Number(result.subtotalCents),
+            totalCents: Number(result.totalCents),
+            missingProductIds,
+            policy: {
+              status: missingProductIds.length ? "blocked" : status,
+              appliedDiscountPct: typeof rawPolicy.appliedPct === "number" ? rawPolicy.appliedPct : 0,
+              maxAllowedDiscountPct,
+              outcome: typeof rawPolicy.reason === "string" ? rawPolicy.reason : typeof rawPolicy.outcome === "string" ? rawPolicy.outcome : "Seller policy response unavailable.",
+              checks,
+            },
+          }
+        }
+      }
+    }
+  } catch {
+    // Synthetic demo catalog remains usable offline, but it is never presented as a server-validated quote.
+  }
+
   const items: BundleQuote["items"] = []
   const missingProductIds: string[] = []
-  const discountFactor = 1 - Math.max(0, Math.min(100, proposal.discountPct)) / 100
   for (const line of proposal.items) {
     const product = catalog.find(item => item.id === line.productId)
     if (!product) missingProductIds.push(line.productId)
-    else {
-      const unitPriceCents = Math.round(product.priceCents * discountFactor)
-      items.push({ product, qty: line.qty, unitPriceCents, lineTotalCents: unitPriceCents * line.qty })
-    }
+    else items.push({ product, qty: line.qty, unitPriceCents: product.priceCents, lineTotalCents: product.priceCents * line.qty })
   }
   const subtotalCents = items.reduce((sum, line) => sum + line.product.priceCents * line.qty, 0)
   const totalCents = items.reduce((sum, line) => sum + line.lineTotalCents, 0)
-  return { items, subtotalCents, totalCents, missingProductIds }
+  const isSynthetic = catalog.length > 0 && catalog.every(product => product.isSynthetic)
+  return {
+    items,
+    subtotalCents,
+    totalCents,
+    missingProductIds,
+    policy: {
+      status: isSynthetic ? "demo" : "unavailable",
+      appliedDiscountPct: 0,
+      maxAllowedDiscountPct: null,
+      outcome: isSynthetic ? "Synthetic demo quote · no discount applied · server rules unavailable." : "Server-side seller rules are unavailable; this quote cannot be approved.",
+      checks: [],
+    },
+  }
 }
 
 export async function getCartTotal(lines: Array<{ qty: number; unitPriceCents: number }>): Promise<number> {
@@ -152,25 +235,31 @@ export async function saveProduct(id: string, priceCents: number, stock: number)
   }
 }
 
-export async function fetchRules(): Promise<{ minMarginPct: number; maxDiscountPct: number } | null> {
+export type SellerRules = { minMarginPct: number; maxDiscountPct: number; bundleDiscountTiers?: Array<{ id: string; minItemCount: number; minCategoryCount: number; discountPct: number }> }
+
+export async function fetchRules(): Promise<SellerRules | null> {
   try {
     const res = await fetch("/api/operator/rules", { headers: { Accept: "application/json" } })
     if (!res.ok) return null
     const b = await res.json()
     if (!isRecord(b) || typeof b.minMarginPct !== "number" || typeof b.maxDiscountPct !== "number") return null
-    return { minMarginPct: b.minMarginPct, maxDiscountPct: b.maxDiscountPct }
+    const bundleDiscountTiers = Array.isArray(b.bundleDiscountTiers) ? b.bundleDiscountTiers.flatMap(raw => {
+      if (!isRecord(raw) || typeof raw.id !== "string" || typeof raw.minItemCount !== "number" || !Number.isInteger(raw.minItemCount) || typeof raw.minCategoryCount !== "number" || !Number.isInteger(raw.minCategoryCount) || typeof raw.discountPct !== "number" || !Number.isFinite(raw.discountPct)) return []
+      return [{ id: raw.id, minItemCount: Number(raw.minItemCount), minCategoryCount: Number(raw.minCategoryCount), discountPct: raw.discountPct }]
+    }) : undefined
+    return { minMarginPct: b.minMarginPct, maxDiscountPct: b.maxDiscountPct, ...(bundleDiscountTiers ? { bundleDiscountTiers } : {}) }
   } catch {
     return null
   }
 }
 
-export async function saveRulesRemote(rules: { minMarginPct: number; maxDiscountPct: number }): Promise<boolean> {
+export async function saveRulesRemote(rules: SellerRules): Promise<boolean> {
   if (source !== "api") return false
   try {
     const res = await fetch("/api/operator/rules", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ minMarginPct: rules.minMarginPct, maxDiscountPct: rules.maxDiscountPct }),
+      body: JSON.stringify({ minMarginPct: rules.minMarginPct, maxDiscountPct: rules.maxDiscountPct, ...(rules.bundleDiscountTiers ? { bundleDiscountTiers: rules.bundleDiscountTiers } : {}) }),
     })
     return res.ok
   } catch {
