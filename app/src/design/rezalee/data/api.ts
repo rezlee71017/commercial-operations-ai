@@ -1,15 +1,15 @@
-import { products, categories, heroImage, money, compatibility, initialRuns, defaultRules, bundle, creatorBundle, checkProposal, orders } from "./demo"
+import { products, categories, heroImage, money, compatibility, defaultRules, bundle, creatorBundle, checkProposal, orders } from "./demo"
 import type { Compatibility, MerchantProduct, Proposal, PublicProduct } from "../types"
 import { productImage } from "./productImages"
 
 // All UI-facing catalog access is routed through this asynchronous boundary.
-export { categories, heroImage, money, compatibility, initialRuns, defaultRules, bundle, creatorBundle, checkProposal, orders }
+export { categories, heroImage, money, compatibility, defaultRules, bundle, creatorBundle, checkProposal, orders }
 
 // ---- Catalog: GET /api/products, with the local synthetic catalog as a safe fallback ----
 
-export type CatalogSource = "api" | "demo"
-let source: CatalogSource = "demo"
-// Which source the last catalog load used. Useful for checks and for a future "demo data" badge.
+export type CatalogSource = "api" | "local"
+let source: CatalogSource = "local"
+// Which source the last catalog load used. Useful for choosing a truthful source disclosure.
 export const getCatalogSource = (): CatalogSource => source
 
 const CACHE_MS = 10_000
@@ -37,7 +37,7 @@ const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every(x =
 
 // Turns the public API response into the shapes the UI uses. Returns null for anything unexpected,
 // so a bad response falls back to the local catalog instead of breaking the page.
-// costCents is NOT in the public API. For now it comes from the local demo catalog by product id
+// costCents is NOT in the public API. For now it comes from the local local catalog by product id
 // (same values the database was seeded with). The merchant endpoints will replace this.
 export function mapApiProducts(payload: unknown, costById: Map<string, number>): MerchantProduct[] | null {
   if (!isRecord(payload) || !Array.isArray(payload.products) || payload.products.length === 0) return null
@@ -88,8 +88,8 @@ async function fetchCatalog(): Promise<MerchantProduct[]> {
     source = "api"
     return remote
   }
-  source = "demo"
-  if (typeof window !== "undefined") console.warn("Rezalee: /api/products is unavailable, showing the local synthetic catalog.")
+  source = "local"
+  if (typeof window !== "undefined") console.warn("Rezalee: /api/products is unavailable; using the local catalog fallback.")
   return products.map(product => deriveDynamicProductClaims(copy(product)))
 }
 
@@ -156,12 +156,22 @@ export async function getBundleQuote(proposal: Proposal, catalog: PublicProduct[
           return [{ product, qty: Number(line.qty), unitPriceCents: Number(line.unitPriceCents), lineTotalCents: Number(line.lineTotalCents) }]
         })
         const rawPolicy = typeof result.sellerDiscount === "object" && result.sellerDiscount !== null ? result.sellerDiscount as Record<string, unknown> : {}
-        const checks = Array.isArray(result.checks) ? result.checks.flatMap(raw => {
-          if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return []
+        const checksByRule = new Map<string, { rule: string; passed: boolean; detail: string }>()
+        if (Array.isArray(result.checks)) for (const raw of result.checks) {
+          if (typeof raw !== "object" || raw === null || Array.isArray(raw)) continue
           const check = raw as Record<string, unknown>
-          if (typeof check.rule !== "string" || typeof check.passed !== "boolean" || typeof check.detail !== "string") return []
-          return [{ rule: check.rule, passed: check.passed, detail: check.detail }]
-        }) : []
+          if (typeof check.rule !== "string" || typeof check.passed !== "boolean" || typeof check.detail !== "string") continue
+          const key = check.rule.trim().toLowerCase().replace(/[\s-]+/g, "_")
+          if (!key) continue
+          const labels: Record<string, string> = { products_exist: "Products exist", stock_available: "Stock available", margin: "Commercial margin", max_discount: "Maximum discount", compatibility: "Compatibility" }
+          const previous = checksByRule.get(key)
+          checksByRule.set(key, {
+            rule: labels[key] ?? check.rule,
+            passed: previous ? previous.passed && check.passed : check.passed,
+            detail: previous && previous.detail !== check.detail ? `${previous.detail} ${check.detail}` : check.detail,
+          })
+        }
+        const checks = [...checksByRule.values()]
         const status = result.status === "validated" || result.status === "blocked" ? result.status : "unavailable"
         const missingProductIds = Array.isArray(result.missingProductIds) ? result.missingProductIds.filter((id): id is string => typeof id === "string") : []
         const mappedIds = new Set(items.map(item => item.product.id))
@@ -190,7 +200,7 @@ export async function getBundleQuote(proposal: Proposal, catalog: PublicProduct[
       }
     }
   } catch {
-    // Synthetic demo catalog remains usable offline, but it is never presented as a server-validated quote.
+    // Synthetic local catalog remains usable offline, but it is never presented as a server-validated quote.
   }
 
   const items: BundleQuote["items"] = []
@@ -212,7 +222,7 @@ export async function getBundleQuote(proposal: Proposal, catalog: PublicProduct[
       status: isSynthetic ? "demo" : "unavailable",
       appliedDiscountPct: 0,
       maxAllowedDiscountPct: null,
-      outcome: isSynthetic ? "Synthetic demo quote · no discount applied · server rules unavailable." : "Server-side seller rules are unavailable; this quote cannot be approved.",
+      outcome: isSynthetic ? "Local quote preview · no discount applied · server rules unavailable." : "Server-side seller rules are unavailable; this quote cannot be approved.",
       checks: [],
     },
   }

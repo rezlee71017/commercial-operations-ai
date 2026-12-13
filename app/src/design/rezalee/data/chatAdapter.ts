@@ -128,7 +128,7 @@ function deterministicMatch(request: ChatRequest, catalog: MerchantProduct[]): C
   if (sessionId) {
     previousRequestBySession.delete(sessionId)
     previousRequestBySession.set(sessionId, effectiveMessage)
-    if (previousRequestBySession.size > 100) previousRequestBySession.delete(previousRequestBySession.keys().next().value!)
+    if (previousRequestBySession.size > 200) previousRequestBySession.delete(previousRequestBySession.keys().next().value!)
   }
   const q = effectiveMessage.toLowerCase()
 
@@ -167,7 +167,15 @@ function deterministicMatch(request: ChatRequest, catalog: MerchantProduct[]): C
   const wantsPortableWork = /portable work|work setup|remote.?work|desk setup|workspace/i.test(q)
   const wantsCompare = hasWord(q, "compare")
 
-  let candidates = [...catalog]
+  const rejectedIds = new Set<string>()
+  for (const turn of request.history ?? []) {
+    if (turn.role !== "user") continue
+    const rejectMatches = turn.content.matchAll(/(?:do not recommend|avoid) product ([a-z0-9._:-]+)/gi)
+    for (const match of rejectMatches) rejectedIds.add(match[1])
+    const allowMatches = turn.content.matchAll(/recommend product ([a-z0-9._:-]+) again/gi)
+    for (const match of allowMatches) rejectedIds.delete(match[1])
+  }
+  let candidates = catalog.filter(product => !rejectedIds.has(product.id))
   if (budget !== undefined) candidates = candidates.filter(p => p.priceCents <= budget)
   if (brand) candidates = candidates.filter(p => p.brand.toLowerCase() === brand)
   if (kind) candidates = candidates.filter(p => p.kind.toLowerCase().includes(kind) || kind.includes(p.kind.toLowerCase()))
@@ -219,7 +227,7 @@ function deterministicMatch(request: ChatRequest, catalog: MerchantProduct[]): C
         budget !== undefined && p.priceCents <= budget ? `Within your ${money(budget)} budget` : null,
         brand && p.brand.toLowerCase() === brand ? `Brand: ${p.brand}` : null,
         kind && (p.kind.toLowerCase().includes(kind) || kind.includes(p.kind.toLowerCase())) ? `Product type: ${p.kind}` : null,
-        p.stock <= 5 ? `Only ${p.stock} left in demo stock` : null,
+        p.stock <= 5 ? `Only ${p.stock} units are listed in the catalog` : null,
         ...specs.filter(t => hasWord(Object.values(p.specs).join(" ").toLowerCase(), t)).map(t => `Includes ${t.toUpperCase()}`),
       ]
         .filter(Boolean)
@@ -280,4 +288,4 @@ export async function sendMessage(
 }
 
 /** Exported pure helpers for unit tests. */
-export const _test = { hasWord, deterministicMatch, previousRequestBySession }
+export const _test = { hasWord, deterministicMatch, previousRequestBySession, clearSession: (sessionId: string) => previousRequestBySession.delete(sessionId) }

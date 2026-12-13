@@ -26,7 +26,10 @@ export const rezleeCategories: string[] = [
   "Travel & Portable Tech",
   "Creator & Photography",
   "Wearables",
-  "Networking & Storage"
+  "Networking & Storage",
+  "Phones",
+  "Tablets",
+  "Laptops"
 ];
 
 export const rezleeProducts: RezleeProduct[] = [
@@ -39,7 +42,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 12900,
     "costCents": 8256,
     "stock": 24,
-    "imageUrl": "https://images.unsplash.com/photo-1546435770-a3e426bf472b?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/a1.webp",
     "specs": {
       "Noise cancellation": "Hybrid ANC",
       "Battery life": "40 hours",
@@ -68,7 +71,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 8900,
     "costCents": 5785,
     "stock": 18,
-    "imageUrl": "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/a2.webp",
     "specs": {
       "Noise cancellation": "Passive isolation",
       "Battery life": "50 hours",
@@ -78,8 +81,8 @@ export const rezleeProducts: RezleeProduct[] = [
       "Multipoint": "Not supported"
     },
     "strengths": [
-      "Lowest headphone price",
-      "50-hour demo battery",
+      "Value-oriented audio profile",
+      "Extended battery profile",
       "Wired input available"
     ],
     "limitation": "No active noise cancellation",
@@ -97,7 +100,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 19900,
     "costCents": 13134,
     "stock": 0,
-    "imageUrl": "https://images.unsplash.com/photo-1583394838336-acd977736f90?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/a3.webp",
     "specs": {
       "Noise cancellation": "Adaptive ANC",
       "Battery life": "60 hours",
@@ -108,7 +111,7 @@ export const rezleeProducts: RezleeProduct[] = [
     },
     "strengths": [
       "Adaptive ANC",
-      "60-hour demo battery"
+      "Extended battery profile"
     ],
     "limitation": "Out of stock; above $150",
     "compatibleWith": [
@@ -124,7 +127,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 6900,
     "costCents": 4623,
     "stock": 31,
-    "imageUrl": "https://images.unsplash.com/photo-1606220945770-b5b6c2c55bf1?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/a4.webp",
     "specs": {
       "Noise cancellation": "ANC",
       "Battery life": "7 hours · 28 with case",
@@ -134,7 +137,7 @@ export const rezleeProducts: RezleeProduct[] = [
     },
     "strengths": [
       "Compact format",
-      "Splash-resistant demo design"
+      "Splash-resistant design"
     ],
     "limitation": "Shorter continuous battery than headphones",
     "compatibleWith": []
@@ -148,7 +151,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 4900,
     "costCents": 3332,
     "stock": 42,
-    "imageUrl": "https://images.unsplash.com/photo-1590658268037-6bf12165a8df?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/a5.webp",
     "specs": {
       "Noise cancellation": "None",
       "Battery life": "6 hours · 24 with case",
@@ -172,7 +175,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 24900,
     "costCents": 17181,
     "stock": 7,
-    "imageUrl": "https://images.unsplash.com/photo-1484704849700-f032a568e944?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/audio-sound.svg",
     "specs": {
       "Noise cancellation": "Hybrid ANC",
       "Battery life": "45 hours",
@@ -197,7 +200,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 9900,
     "costCents": 6930,
     "stock": 19,
-    "imageUrl": "https://images.unsplash.com/photo-1606220588913-b3aacb4d2f46?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/audio-sound.svg",
     "specs": {
       "Noise cancellation": "Hybrid ANC",
       "Battery life": "8 hours · 32 with case",
@@ -222,7 +225,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 11900,
     "costCents": 8449,
     "stock": 12,
-    "imageUrl": "https://images.unsplash.com/photo-1545454675-3531b543be5d?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/audio-sound.svg",
     "specs": {
       "Power": "2 × 20 W",
       "Connectivity": "Bluetooth 5.0 · 3.5 mm · USB",
@@ -245,7 +248,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 7900,
     "costCents": 5688,
     "stock": 15,
-    "imageUrl": "https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/audio-sound.svg",
     "specs": {
       "Power": "12 W",
       "Battery life": "12 hours",
@@ -254,7 +257,7 @@ export const rezleeProducts: RezleeProduct[] = [
       "Weight": "480 g"
     },
     "strengths": [
-      "IPX7 waterproof demo rating",
+      "IPX7 water resistance",
       "Long playback"
     ],
     "limitation": "Mono output only",
@@ -269,7 +272,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 32900,
     "costCents": 21056,
     "stock": 4,
-    "imageUrl": "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/audio-sound.svg",
     "specs": {
       "Power": "2 × 50 W",
       "Connectivity": "XLR · TRS · RCA",
@@ -292,7 +295,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 4500,
     "costCents": 2880,
     "stock": 28,
-    "imageUrl": "https://images.unsplash.com/photo-1572569511254-d8f925fe2cbb?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/audio-sound.svg",
     "specs": {
       "Noise cancellation": "None",
       "Battery life": "14 hours",
@@ -316,7 +319,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 11900,
     "costCents": 7616,
     "stock": 9,
-    "imageUrl": "https://images.unsplash.com/photo-1590650046871-92c887180603?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/audio-sound.svg",
     "specs": {
       "Noise cancellation": "Open-ear design",
       "Battery life": "6 hours · 24 with case",
@@ -340,7 +343,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 8900,
     "costCents": 5696,
     "stock": 21,
-    "imageUrl": "https://images.unsplash.com/photo-1618366712010-f4ae9c647dcb?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/audio-sound.svg",
     "specs": {
       "Noise cancellation": "Passive",
       "Battery life": "Wired only",
@@ -364,7 +367,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 15900,
     "costCents": 10176,
     "stock": 6,
-    "imageUrl": "https://images.unsplash.com/photo-1545454675-3531b543be5d?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/audio-sound.svg",
     "specs": {
       "Channels": "2.1 virtual",
       "Connectivity": "HDMI ARC · Optical · Bluetooth",
@@ -387,7 +390,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 3900,
     "costCents": 2496,
     "stock": 26,
-    "imageUrl": "https://images.unsplash.com/photo-1601972599720-36938d4ecd31?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/mobile-power.svg",
     "specs": {
       "Output": "65 W",
       "Ports": "2 USB-C · 1 USB-A",
@@ -418,7 +421,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 5900,
     "costCents": 3835,
     "stock": 4,
-    "imageUrl": "https://images.unsplash.com/photo-1609592424825-5c89b467a05b?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/mobile-power.svg",
     "specs": {
       "Capacity": "20,000 mAh",
       "Output": "30 W USB-C",
@@ -427,7 +430,7 @@ export const rezleeProducts: RezleeProduct[] = [
     },
     "strengths": [
       "30 W portable power",
-      "20,000 mAh demo capacity"
+      "High-capacity portable power"
     ],
     "limitation": "345 g adds travel weight",
     "compatibleWith": [
@@ -445,7 +448,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 1500,
     "costCents": 990,
     "stock": 40,
-    "imageUrl": "https://images.unsplash.com/photo-1555617981-dac3880eac6e?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/mobile-power.svg",
     "specs": {
       "Power": "100 W",
       "Length": "2 m",
@@ -473,7 +476,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 5900,
     "costCents": 3953,
     "stock": 14,
-    "imageUrl": "https://images.unsplash.com/photo-1625948515291-69613efd103f?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/mobile-power.svg",
     "specs": {
       "Output": "100 W",
       "Ports": "3 USB-C · 1 USB-A",
@@ -496,7 +499,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 4900,
     "costCents": 3332,
     "stock": 22,
-    "imageUrl": "https://images.unsplash.com/photo-1609592424825-5c89b467a05b?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/mobile-power.svg",
     "specs": {
       "Capacity": "10,000 mAh",
       "Output": "15 W MagSafe-compatible + 20 W USB-C",
@@ -504,7 +507,7 @@ export const rezleeProducts: RezleeProduct[] = [
       "Thickness": "12 mm"
     },
     "strengths": [
-      "Magnetic attachment demo",
+      "Magnetic attachment",
       "Slim profile"
     ],
     "limitation": "Lower capacity than Reserve 20K",
@@ -519,7 +522,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 2900,
     "costCents": 2001,
     "stock": 33,
-    "imageUrl": "https://images.unsplash.com/photo-1616432043562-3671ea758ecc?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/mobile-power.svg",
     "specs": {
       "Output": "45 W",
       "Ports": "2 USB-C",
@@ -542,7 +545,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 1200,
     "costCents": 840,
     "stock": 55,
-    "imageUrl": "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/mobile-power.svg",
     "specs": {
       "Power": "60 W",
       "Length": "1.5 m",
@@ -566,7 +569,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 2400,
     "costCents": 1704,
     "stock": 38,
-    "imageUrl": "https://images.unsplash.com/photo-1601972599720-36938d4ecd31?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/mobile-power.svg",
     "specs": {
       "Output": "30 W",
       "Ports": "1 USB-C",
@@ -589,7 +592,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 7900,
     "costCents": 5688,
     "stock": 8,
-    "imageUrl": "https://images.unsplash.com/photo-1609592424825-5c89b467a05b?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/mobile-power.svg",
     "specs": {
       "Capacity": "27,000 mAh",
       "Output": "45 W USB-C",
@@ -613,7 +616,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 1800,
     "costCents": 1152,
     "stock": 27,
-    "imageUrl": "https://images.unsplash.com/photo-1555617981-dac3880eac6e?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/mobile-power.svg",
     "specs": {
       "Power": "20 W",
       "Length": "1 m",
@@ -637,7 +640,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 6900,
     "costCents": 4416,
     "stock": 11,
-    "imageUrl": "https://images.unsplash.com/photo-1625948515291-69613efd103f?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/mobile-power.svg",
     "specs": {
       "Output": "65 W total",
       "Ports": "2 USB-C · 2 USB-A",
@@ -660,7 +663,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 3200,
     "costCents": 2048,
     "stock": 25,
-    "imageUrl": "https://images.unsplash.com/photo-1616432043562-3671ea758ecc?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/mobile-power.svg",
     "specs": {
       "Output": "15 W max",
       "Standard": "Qi",
@@ -683,7 +686,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 3500,
     "costCents": 2240,
     "stock": 17,
-    "imageUrl": "https://images.unsplash.com/photo-1601972599720-36938d4ecd31?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/mobile-power.svg",
     "specs": {
       "Output": "No built-in charging",
       "Ports": "2 USB-A · 1 USB-C passthrough",
@@ -706,7 +709,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 2800,
     "costCents": 1792,
     "stock": 20,
-    "imageUrl": "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/mobile-power.svg",
     "specs": {
       "Resolution": "4K 60 Hz",
       "Length": "1.8 m",
@@ -729,7 +732,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 9900,
     "costCents": 6336,
     "stock": 16,
-    "imageUrl": "https://images.unsplash.com/photo-1587829741301-dc798b83add3?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/computing-workspace.svg",
     "specs": {
       "Layout": "75% · 84 keys",
       "Connectivity": "USB-C · Bluetooth",
@@ -755,7 +758,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 4900,
     "costCents": 3185,
     "stock": 22,
-    "imageUrl": "https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/computing-workspace.svg",
     "specs": {
       "Sensor": "4,000 DPI",
       "Connectivity": "Bluetooth · USB receiver",
@@ -781,7 +784,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 7900,
     "costCents": 5214,
     "stock": 13,
-    "imageUrl": "https://images.unsplash.com/photo-1625948515291-69613efd103f?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/computing-workspace.svg",
     "specs": {
       "Ports": "HDMI 4K · 3 USB-A · 2 USB-C · SD · Ethernet",
       "Power": "Pass-through 100 W",
@@ -806,7 +809,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 100000,
     "costCents": 67000,
     "stock": 4,
-    "imageUrl": "https://images.unsplash.com/photo-1496181133206-80ce9b88a853?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/computing-workspace.svg",
     "specs": {
       "Display": "14-inch 2.2K",
       "Processor": "Demo octa-core",
@@ -819,7 +822,7 @@ export const rezleeProducts: RezleeProduct[] = [
       "Balanced portable work machine",
       "Good battery claim"
     ],
-    "limitation": "Synthetic demo specs only",
+    "limitation": "Illustrative configuration; verify before purchase",
     "compatibleWith": []
   },
   {
@@ -831,7 +834,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 140000,
     "costCents": 95200,
     "stock": 2,
-    "imageUrl": "https://images.unsplash.com/photo-1525547719571-a2d4ac882e4d?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/computing-workspace.svg",
     "specs": {
       "Display": "16-inch 3K",
       "Processor": "Demo high-performance",
@@ -856,7 +859,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 90000,
     "costCents": 62100,
     "stock": 7,
-    "imageUrl": "https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/computing-workspace.svg",
     "specs": {
       "Display": "13.3-inch FHD",
       "Processor": "Demo efficiency core",
@@ -881,7 +884,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 12900,
     "costCents": 9030,
     "stock": 9,
-    "imageUrl": "https://images.unsplash.com/photo-1587829741301-dc798b83add3?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/computing-workspace.svg",
     "specs": {
       "Layout": "Split ergonomic",
       "Connectivity": "USB-C · Bluetooth",
@@ -904,7 +907,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 5900,
     "costCents": 4189,
     "stock": 11,
-    "imageUrl": "https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/computing-workspace.svg",
     "specs": {
       "Sensor": "Trackball",
       "Connectivity": "USB · Bluetooth",
@@ -927,7 +930,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 3500,
     "costCents": 2520,
     "stock": 30,
-    "imageUrl": "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/computing-workspace.svg",
     "specs": {
       "Fits": "Up to 14-inch",
       "Material": "Neoprene + felt",
@@ -950,7 +953,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 3900,
     "costCents": 2496,
     "stock": 18,
-    "imageUrl": "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/computing-workspace.svg",
     "specs": {
       "Fits": "Up to 16-inch",
       "Material": "Neoprene + felt",
@@ -973,7 +976,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 8900,
     "costCents": 5696,
     "stock": 10,
-    "imageUrl": "https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/computing-workspace.svg",
     "specs": {
       "Capacity": "Up to 9 kg",
       "Mount": "VESA 75/100",
@@ -996,7 +999,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 4500,
     "costCents": 2880,
     "stock": 24,
-    "imageUrl": "https://images.unsplash.com/photo-1616432043562-3671ea758ecc?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/computing-workspace.svg",
     "specs": {
       "Material": "Aluminum",
       "Adjust": "6 angles",
@@ -1019,7 +1022,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 12900,
     "costCents": 8256,
     "stock": 8,
-    "imageUrl": "https://images.unsplash.com/photo-1587829741301-dc798b83add3?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/computing-workspace.svg",
     "specs": {
       "Resolution": "4K 30 fps · 1080p 60 fps",
       "FOV": "90°",
@@ -1042,7 +1045,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 5900,
     "costCents": 3776,
     "stock": 19,
-    "imageUrl": "https://images.unsplash.com/photo-1587829741301-dc798b83add3?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/computing-workspace.svg",
     "specs": {
       "Resolution": "1080p 30 fps",
       "FOV": "78°",
@@ -1065,7 +1068,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 4900,
     "costCents": 3136,
     "stock": 15,
-    "imageUrl": "https://images.unsplash.com/photo-1625948515291-69613efd103f?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/computing-workspace.svg",
     "specs": {
       "Ports": "HDMI · 2 USB-A · USB-C · SD",
       "Power": "Pass-through 60 W",
@@ -1087,7 +1090,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 7900,
     "costCents": 5056,
     "stock": 14,
-    "imageUrl": "https://images.unsplash.com/photo-1587829741301-dc798b83add3?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/computing-workspace.svg",
     "specs": {
       "Layout": "TKL · 87 keys",
       "Connectivity": "USB-C only",
@@ -1110,7 +1113,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 6900,
     "costCents": 4416,
     "stock": 18,
-    "imageUrl": "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/smart-home.svg",
     "specs": {
       "Resolution": "1080p",
       "Night": "Infrared",
@@ -1134,7 +1137,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 9900,
     "costCents": 6435,
     "stock": 9,
-    "imageUrl": "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/smart-home.svg",
     "specs": {
       "Resolution": "2K",
       "Night": "Color night vision",
@@ -1158,7 +1161,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 2900,
     "costCents": 1914,
     "stock": 27,
-    "imageUrl": "https://images.unsplash.com/photo-1558002038-1055907df827?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/smart-home.svg",
     "specs": {
       "Type": "Contact sensor",
       "Protocol": "Demo Zigbee",
@@ -1181,7 +1184,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 3500,
     "costCents": 2345,
     "stock": 32,
-    "imageUrl": "https://images.unsplash.com/photo-1558002038-1055907df827?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/smart-home.svg",
     "specs": {
       "Count": "2 plugs",
       "Protocol": "Wi-Fi",
@@ -1204,7 +1207,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 2400,
     "costCents": 1632,
     "stock": 21,
-    "imageUrl": "https://images.unsplash.com/photo-1558002038-1055907df827?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/smart-home.svg",
     "specs": {
       "Metrics": "Temperature · humidity",
       "Protocol": "Demo Zigbee",
@@ -1227,7 +1230,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 3900,
     "costCents": 2691,
     "stock": 14,
-    "imageUrl": "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/smart-home.svg",
     "specs": {
       "Type": "PIR motion",
       "Range": "8 m",
@@ -1250,7 +1253,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 4500,
     "costCents": 3150,
     "stock": 25,
-    "imageUrl": "https://images.unsplash.com/photo-1565814329452-e1efa11c5b89?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/smart-home.svg",
     "specs": {
       "Type": "A19 color",
       "Protocol": "Wi-Fi",
@@ -1273,7 +1276,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 11900,
     "costCents": 8449,
     "stock": 6,
-    "imageUrl": "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/smart-home.svg",
     "specs": {
       "Resolution": "1536p",
       "Night": "Infrared",
@@ -1297,7 +1300,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 3200,
     "costCents": 2304,
     "stock": 16,
-    "imageUrl": "https://images.unsplash.com/photo-1558002038-1055907df827?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/smart-home.svg",
     "specs": {
       "Type": "Water leak",
       "Protocol": "Demo Zigbee",
@@ -1320,7 +1323,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 4800,
     "costCents": 3072,
     "stock": 12,
-    "imageUrl": "https://images.unsplash.com/photo-1565814329452-e1efa11c5b89?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/smart-home.svg",
     "specs": {
       "Type": "In-wall dimmer",
       "Protocol": "Wi-Fi",
@@ -1343,7 +1346,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 12900,
     "costCents": 8256,
     "stock": 11,
-    "imageUrl": "https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/automotive.svg",
     "specs": {
       "Resolution": "Front 1440p · Rear 1080p",
       "Night": "WDR",
@@ -1366,7 +1369,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 2900,
     "costCents": 1885,
     "stock": 34,
-    "imageUrl": "https://images.unsplash.com/photo-1616432043562-3671ea758ecc?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/automotive.svg",
     "specs": {
       "Type": "Magnetic vent mount",
       "Magnets": "Strong N52 demo",
@@ -1389,7 +1392,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 3900,
     "costCents": 2574,
     "stock": 15,
-    "imageUrl": "https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/automotive.svg",
     "specs": {
       "Protocol": "OBD-II",
       "Connectivity": "Bluetooth",
@@ -1412,7 +1415,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 4500,
     "costCents": 3015,
     "stock": 13,
-    "imageUrl": "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/automotive.svg",
     "specs": {
       "Power": "12 V",
       "Suction": "Demo strong",
@@ -1435,7 +1438,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 5900,
     "costCents": 4012,
     "stock": 10,
-    "imageUrl": "https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/automotive.svg",
     "specs": {
       "Power": "12 V · rechargeable",
       "Max pressure": "150 PSI",
@@ -1458,7 +1461,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 7900,
     "costCents": 5451,
     "stock": 17,
-    "imageUrl": "https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/automotive.svg",
     "specs": {
       "Resolution": "1440p",
       "Night": "WDR",
@@ -1482,7 +1485,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 1800,
     "costCents": 1260,
     "stock": 40,
-    "imageUrl": "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/automotive.svg",
     "specs": {
       "Material": "PU leather + felt",
       "Pockets": "Multiple",
@@ -1505,7 +1508,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 4900,
     "costCents": 3479,
     "stock": 19,
-    "imageUrl": "https://images.unsplash.com/photo-1616432043562-3671ea758ecc?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/automotive.svg",
     "specs": {
       "Charging": "15 W Qi",
       "Mount": "Air vent or dash",
@@ -1528,7 +1531,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 4500,
     "costCents": 2880,
     "stock": 20,
-    "imageUrl": "https://images.unsplash.com/photo-1544197150-b99a580bb7a8?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/travel.svg",
     "specs": {
       "Regions": "US · EU · UK · AU · more",
       "USB": "2 USB-A · 1 USB-C 30 W",
@@ -1555,7 +1558,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 7900,
     "costCents": 5135,
     "stock": 3,
-    "imageUrl": "https://images.unsplash.com/photo-1544197150-b99a580bb7a8?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/travel.svg",
     "specs": {
       "Network": "4G LTE",
       "WiFi": "Wi-Fi 5",
@@ -1577,7 +1580,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 3200,
     "costCents": 2112,
     "stock": 28,
-    "imageUrl": "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/travel.svg",
     "specs": {
       "Pieces": "4 cubes",
       "Material": "Nylon",
@@ -1600,7 +1603,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 2900,
     "costCents": 1943,
     "stock": 22,
-    "imageUrl": "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/travel.svg",
     "specs": {
       "Fill": "Memory foam",
       "Cover": "Removable · washable",
@@ -1623,7 +1626,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 9900,
     "costCents": 6732,
     "stock": 12,
-    "imageUrl": "https://images.unsplash.com/photo-1597872200969-2b65d56bd16b?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/travel.svg",
     "specs": {
       "Capacity": "1 TB",
       "Interface": "USB-C 10 Gbps",
@@ -1634,7 +1637,7 @@ export const rezleeProducts: RezleeProduct[] = [
       "Fast transfers",
       "Compact"
     ],
-    "limitation": "Synthetic speed claims",
+    "limitation": "Illustrative speed profile; verify host-device performance",
     "compatibleWith": []
   },
   {
@@ -1646,7 +1649,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 1800,
     "costCents": 1242,
     "stock": 35,
-    "imageUrl": "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/travel.svg",
     "specs": {
       "Max": "50 kg",
       "Display": "LCD",
@@ -1669,7 +1672,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 900,
     "costCents": 630,
     "stock": 50,
-    "imageUrl": "https://images.unsplash.com/photo-1544197150-b99a580bb7a8?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/t7.webp",
     "specs": {
       "Sizes": "Nano · Micro · Standard",
       "Material": "Metal + plastic",
@@ -1691,7 +1694,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 18900,
     "costCents": 13419,
     "stock": 5,
-    "imageUrl": "https://images.unsplash.com/photo-1525547719571-a2d4ac882e4d?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/travel.svg",
     "specs": {
       "Size": "15.6-inch FHD",
       "Ports": "USB-C · mini HDMI",
@@ -1714,7 +1717,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 1200,
     "costCents": 864,
     "stock": 45,
-    "imageUrl": "https://images.unsplash.com/photo-1572569511254-d8f925fe2cbb?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/travel.svg",
     "specs": {
       "Type": "Foam earplugs",
       "SNR": "Demo 33 dB",
@@ -1737,7 +1740,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 1500,
     "costCents": 960,
     "stock": 38,
-    "imageUrl": "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/travel.svg",
     "specs": {
       "Pieces": "Ties · pouch · clips",
       "Material": "Elastic + fabric",
@@ -1759,7 +1762,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 7900,
     "costCents": 5056,
     "stock": 17,
-    "imageUrl": "https://images.unsplash.com/photo-1590602847861-f357a9332bbc?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/creator.svg",
     "specs": {
       "Pattern": "Cardioid",
       "Connection": "USB-C",
@@ -1785,7 +1788,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 5900,
     "costCents": 3835,
     "stock": 14,
-    "imageUrl": "https://images.unsplash.com/photo-1516035069371-29a1b824cc2e?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/creator.svg",
     "specs": {
       "Power": "USB-C powered",
       "Temperature": "3200–5600 K",
@@ -1811,7 +1814,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 3500,
     "costCents": 2310,
     "stock": 23,
-    "imageUrl": "https://images.unsplash.com/photo-1606983340126-99ab4feaa64a?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/creator.svg",
     "specs": {
       "Height": "Up to 30 cm",
       "Head": "Ball head",
@@ -1837,7 +1840,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 9900,
     "costCents": 6633,
     "stock": 9,
-    "imageUrl": "https://images.unsplash.com/photo-1590602847861-f357a9332bbc?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/creator.svg",
     "specs": {
       "Type": "Wireless lavalier",
       "Range": "50 m demo",
@@ -1860,7 +1863,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 4500,
     "costCents": 3060,
     "stock": 16,
-    "imageUrl": "https://images.unsplash.com/photo-1516035069371-29a1b824cc2e?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/creator.svg",
     "specs": {
       "Size": "10-inch",
       "Temperature": "3200–5600 K",
@@ -1883,7 +1886,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 3900,
     "costCents": 2691,
     "stock": 18,
-    "imageUrl": "https://images.unsplash.com/photo-1606983340126-99ab4feaa64a?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/creator.svg",
     "specs": {
       "Pieces": "Handle · chest · helmet · suction",
       "Compatibility": "Common action camera thread",
@@ -1905,7 +1908,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 2400,
     "costCents": 1680,
     "stock": 40,
-    "imageUrl": "https://images.unsplash.com/photo-1597872200969-2b65d56bd16b?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/c7.webp",
     "specs": {
       "Capacity": "128 GB",
       "Speed": "V30 · U3",
@@ -1916,7 +1919,7 @@ export const rezleeProducts: RezleeProduct[] = [
       "Good for 4K video",
       "Adapter included"
     ],
-    "limitation": "Synthetic speed claims",
+    "limitation": "Illustrative speed profile; verify host-device performance",
     "compatibleWith": []
   },
   {
@@ -1928,7 +1931,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 12900,
     "costCents": 9159,
     "stock": 7,
-    "imageUrl": "https://images.unsplash.com/photo-1606983340126-99ab4feaa64a?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/creator.svg",
     "specs": {
       "Axes": "3-axis",
       "Payload": "Up to 280 g",
@@ -1951,7 +1954,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 6900,
     "costCents": 4968,
     "stock": 8,
-    "imageUrl": "https://images.unsplash.com/photo-1516035069371-29a1b824cc2e?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/creator.svg",
     "specs": {
       "Width": "Up to 2 m",
       "Height": "Up to 2 m",
@@ -1974,7 +1977,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 8900,
     "costCents": 5696,
     "stock": 11,
-    "imageUrl": "https://images.unsplash.com/photo-1590602847861-f357a9332bbc?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/creator.svg",
     "specs": {
       "Pattern": "Supercardioid",
       "Connection": "3.5 mm",
@@ -1997,12 +2000,12 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 9900,
     "costCents": 6336,
     "stock": 6,
-    "imageUrl": "https://images.unsplash.com/photo-1516035069371-29a1b824cc2e?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/creator.svg",
     "specs": {
       "Size": "12-inch panel",
       "Temperature": "3200–5600 K",
       "Power": "AC · battery option",
-      "Brightness": "Demo high output"
+      "Brightness": "High-output LED array"
     },
     "strengths": [
       "Higher output than mini softbox",
@@ -2020,7 +2023,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 5500,
     "costCents": 3520,
     "stock": 13,
-    "imageUrl": "https://images.unsplash.com/photo-1606983340126-99ab4feaa64a?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/creator.svg",
     "specs": {
       "Fit": "Most modern phones",
       "Cold shoes": "2",
@@ -2043,11 +2046,11 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 7900,
     "costCents": 5056,
     "stock": 20,
-    "imageUrl": "https://images.unsplash.com/photo-1575311373937-040b8e1fd5b6?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/wearables.svg",
     "specs": {
       "Display": "AMOLED 1.4-inch",
       "Sensors": "Heart · SpO2 · sleep",
-      "Battery": "14 days demo",
+      "Battery": "Up to 14 days (illustrative)",
       "Water": "5 ATM"
     },
     "strengths": [
@@ -2066,11 +2069,11 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 14900,
     "costCents": 9685,
     "stock": 9,
-    "imageUrl": "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/wearables.svg",
     "specs": {
       "Display": "1.3-inch always-on",
       "Sensors": "Heart · GPS · SpO2",
-      "Battery": "2 days demo",
+      "Battery": "Up to 2 days (illustrative)",
       "Water": "5 ATM"
     },
     "strengths": [
@@ -2082,17 +2085,17 @@ export const rezleeProducts: RezleeProduct[] = [
   },
   {
     "id": "r3",
-    "name": "Sleep Ring Demo",
+    "name": "Sleep Ring Sense",
     "brand": "SONORA",
     "category": "Wearables",
     "kind": "Rings",
     "priceCents": 19900,
     "costCents": 13134,
     "stock": 5,
-    "imageUrl": "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/wearables.svg",
     "specs": {
       "Sensors": "Heart · temp · movement",
-      "Battery": "7 days demo",
+      "Battery": "Up to 7 days (illustrative)",
       "App": "Sleep scoring",
       "Sizes": "Multiple"
     },
@@ -2112,11 +2115,11 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 4900,
     "costCents": 3283,
     "stock": 16,
-    "imageUrl": "https://images.unsplash.com/photo-1575311373937-040b8e1fd5b6?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/wearables.svg",
     "specs": {
       "Form": "Clip-on",
       "Sensors": "Steps · activity",
-      "Battery": "30 days demo",
+      "Battery": "Up to 30 days (illustrative)",
       "Alerts": "Parent app"
     },
     "strengths": [
@@ -2135,11 +2138,11 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 17900,
     "costCents": 12172,
     "stock": 7,
-    "imageUrl": "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/wearables.svg",
     "specs": {
       "Display": "1.4-inch MIP",
       "Sensors": "GPS · heart · barometer",
-      "Battery": "20 days demo",
+      "Battery": "Up to 20 days (illustrative)",
       "Water": "10 ATM"
     },
     "strengths": [
@@ -2158,11 +2161,11 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 3900,
     "costCents": 2691,
     "stock": 14,
-    "imageUrl": "https://images.unsplash.com/photo-1575311373937-040b8e1fd5b6?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/wearables.svg",
     "specs": {
       "Type": "Posture reminder",
       "Form": "Clip",
-      "Battery": "10 days demo",
+      "Battery": "Up to 10 days (illustrative)",
       "Alerts": "Vibration"
     },
     "strengths": [
@@ -2181,11 +2184,11 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 5900,
     "costCents": 4130,
     "stock": 25,
-    "imageUrl": "https://images.unsplash.com/photo-1575311373937-040b8e1fd5b6?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/wearables.svg",
     "specs": {
       "Display": "Color TFT",
       "Sensors": "Heart · steps",
-      "Battery": "10 days demo",
+      "Battery": "Up to 10 days (illustrative)",
       "Water": "5 ATM",
       "Bands": "Interchangeable"
     },
@@ -2205,11 +2208,11 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 12900,
     "costCents": 9159,
     "stock": 11,
-    "imageUrl": "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/wearables.svg",
     "specs": {
       "Display": "Analog + hidden digital",
       "Sensors": "Steps · sleep · notifications",
-      "Battery": "6 months demo",
+      "Battery": "Up to 6 months (illustrative)",
       "Water": "5 ATM"
     },
     "strengths": [
@@ -2228,11 +2231,11 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 15900,
     "costCents": 10176,
     "stock": 8,
-    "imageUrl": "https://images.unsplash.com/photo-1544197150-b99a580bb7a8?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/networking.svg",
     "specs": {
       "Standard": "Wi-Fi 6",
       "Nodes": "2-pack",
-      "Coverage": "Demo 3,000 sq ft",
+      "Coverage": "Up to 3,000 sq ft (illustrative)",
       "Ports": "Gigabit Ethernet"
     },
     "strengths": [
@@ -2251,7 +2254,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 14900,
     "costCents": 9685,
     "stock": 10,
-    "imageUrl": "https://images.unsplash.com/photo-1597872200969-2b65d56bd16b?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/networking.svg",
     "specs": {
       "Capacity": "2 TB",
       "Interface": "USB-C 10 Gbps",
@@ -2262,7 +2265,7 @@ export const rezleeProducts: RezleeProduct[] = [
       "Large portable capacity",
       "Fast interface"
     ],
-    "limitation": "Synthetic speed claims",
+    "limitation": "Illustrative speed profile; verify host-device performance",
     "compatibleWith": []
   },
   {
@@ -2274,12 +2277,12 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 22900,
     "costCents": 15114,
     "stock": 4,
-    "imageUrl": "https://images.unsplash.com/photo-1597872200969-2b65d56bd16b?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/networking.svg",
     "specs": {
       "Bays": "2",
       "RAID": "0 · 1 · JBOD",
       "Network": "1 GbE",
-      "Apps": "Backup · media demo"
+      "Apps": "Backup · media server apps"
     },
     "strengths": [
       "Home backup focus",
@@ -2297,12 +2300,12 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 9900,
     "costCents": 6633,
     "stock": 12,
-    "imageUrl": "https://images.unsplash.com/photo-1544197150-b99a580bb7a8?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/networking.svg",
     "specs": {
       "Standard": "Wi-Fi 6",
       "Bands": "Dual-band",
       "Ports": "4× Gigabit",
-      "Features": "OFDMA · MU-MIMO demo"
+      "Features": "OFDMA · MU-MIMO"
     },
     "strengths": [
       "Modern Wi-Fi 6",
@@ -2320,7 +2323,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 3500,
     "costCents": 2380,
     "stock": 22,
-    "imageUrl": "https://images.unsplash.com/photo-1625948515291-69613efd103f?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/networking.svg",
     "specs": {
       "Ports": "7 USB-A 3.0",
       "Power": "External adapter",
@@ -2342,11 +2345,11 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 2800,
     "costCents": 1932,
     "stock": 26,
-    "imageUrl": "https://images.unsplash.com/photo-1544197150-b99a580bb7a8?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/networking.svg",
     "specs": {
       "Speed": "1 Gbps",
       "Connector": "USB-C to RJ45",
-      "Chipset": "Demo reliable"
+      "Chipset": "Ethernet controller"
     },
     "strengths": [
       "Stable wired connection",
@@ -2364,7 +2367,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 3900,
     "costCents": 2730,
     "stock": 30,
-    "imageUrl": "https://images.unsplash.com/photo-1597872200969-2b65d56bd16b?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/networking.svg",
     "specs": {
       "Capacity": "256 GB",
       "Speed": "V30 · U3",
@@ -2375,7 +2378,7 @@ export const rezleeProducts: RezleeProduct[] = [
       "Higher capacity card",
       "Adapter included"
     ],
-    "limitation": "Synthetic speed claims",
+    "limitation": "Illustrative speed profile; verify host-device performance",
     "compatibleWith": []
   },
   {
@@ -2387,7 +2390,7 @@ export const rezleeProducts: RezleeProduct[] = [
     "priceCents": 5900,
     "costCents": 4189,
     "stock": 14,
-    "imageUrl": "https://images.unsplash.com/photo-1544197150-b99a580bb7a8?auto=format&fit=crop&w=900&q=85",
+    "imageUrl": "/products/fallback/networking.svg",
     "specs": {
       "Standard": "Wi-Fi 6",
       "Mode": "Extender · AP",
@@ -2400,5 +2403,1859 @@ export const rezleeProducts: RezleeProduct[] = [
     ],
     "limitation": "Halves throughput in pure extender mode",
     "compatibleWith": []
+  },
+  {
+    "id": "ph1",
+    "name": "Novaq Phone 01",
+    "brand": "NOVAQ",
+    "category": "Phones",
+    "kind": "Phones",
+    "priceCents": 33400,
+    "costCents": 20708,
+    "stock": 3,
+    "imageUrl": "/products/fallback/phones.svg",
+    "specs": {
+      "Display": "6.3-inch OLED",
+      "Chipset": "NovaCore 9-series",
+      "RAM": "8 GB",
+      "Storage": "256 GB",
+      "Battery": "4550 mAh",
+      "Main camera": "64 MP",
+      "Weight": "177 g"
+    },
+    "strengths": [
+      "Bright high-resolution display"
+    ],
+    "limitation": "Illustrative specification profile; verify regional bands and accessories before purchase.",
+    "compatibleWith": [
+      "m1",
+      "m3",
+      "a4",
+      "a5"
+    ]
+  },
+  {
+    "id": "ph2",
+    "name": "Vanta Phone 02",
+    "brand": "VANTA",
+    "category": "Phones",
+    "kind": "Phones",
+    "priceCents": 41900,
+    "costCents": 25978,
+    "stock": 8,
+    "imageUrl": "/products/fallback/phones.svg",
+    "specs": {
+      "Display": "6.6-inch AMOLED",
+      "Chipset": "NovaCore 10-series",
+      "RAM": "10 GB",
+      "Storage": "384 GB",
+      "Battery": "4900 mAh",
+      "Main camera": "80 MP",
+      "Weight": "186 g"
+    },
+    "strengths": [
+      "Multi-day usage profile"
+    ],
+    "limitation": "Illustrative specification profile; verify regional bands and accessories before purchase.",
+    "compatibleWith": [
+      "m1",
+      "m3",
+      "a4",
+      "a5"
+    ]
+  },
+  {
+    "id": "ph3",
+    "name": "Orbital Phone 03",
+    "brand": "ORBITAL",
+    "category": "Phones",
+    "kind": "Phones",
+    "priceCents": 50400,
+    "costCents": 31248,
+    "stock": 14,
+    "imageUrl": "/products/fallback/phones.svg",
+    "specs": {
+      "Display": "6.7-inch OLED",
+      "Chipset": "NovaCore 11-series",
+      "RAM": "12 GB",
+      "Storage": "512 GB",
+      "Battery": "5250 mAh",
+      "Main camera": "96 MP",
+      "Weight": "195 g"
+    },
+    "strengths": [
+      "Balanced daily performance"
+    ],
+    "limitation": "Illustrative specification profile; verify regional bands and accessories before purchase.",
+    "compatibleWith": [
+      "m1",
+      "m3",
+      "a4",
+      "a5"
+    ]
+  },
+  {
+    "id": "ph4",
+    "name": "Kite Phone 04",
+    "brand": "KITE",
+    "category": "Phones",
+    "kind": "Phones",
+    "priceCents": 58900,
+    "costCents": 36518,
+    "stock": 22,
+    "imageUrl": "/products/fallback/phones.svg",
+    "specs": {
+      "Display": "6.4-inch AMOLED",
+      "Chipset": "NovaCore 12-series",
+      "RAM": "6 GB",
+      "Storage": "128 GB",
+      "Battery": "5600 mAh",
+      "Main camera": "48 MP",
+      "Weight": "204 g"
+    },
+    "strengths": [
+      "Bright high-resolution display"
+    ],
+    "limitation": "Illustrative specification profile; verify regional bands and accessories before purchase.",
+    "compatibleWith": [
+      "m1",
+      "m3",
+      "a4",
+      "a5"
+    ]
+  },
+  {
+    "id": "ph5",
+    "name": "Mira Phone 05",
+    "brand": "MIRA",
+    "category": "Phones",
+    "kind": "Phones",
+    "priceCents": 67400,
+    "costCents": 41788,
+    "stock": 31,
+    "imageUrl": "/products/fallback/phones.svg",
+    "specs": {
+      "Display": "6.3-inch OLED",
+      "Chipset": "NovaCore 8-series",
+      "RAM": "8 GB",
+      "Storage": "256 GB",
+      "Battery": "4200 mAh",
+      "Main camera": "64 MP",
+      "Weight": "213 g"
+    },
+    "strengths": [
+      "Multi-day usage profile"
+    ],
+    "limitation": "Illustrative specification profile; verify regional bands and accessories before purchase.",
+    "compatibleWith": [
+      "m1",
+      "m3",
+      "a4",
+      "a5"
+    ]
+  },
+  {
+    "id": "ph6",
+    "name": "Solstice Phone 06",
+    "brand": "SOLSTICE",
+    "category": "Phones",
+    "kind": "Phones",
+    "priceCents": 75900,
+    "costCents": 47058,
+    "stock": 0,
+    "imageUrl": "/products/fallback/phones.svg",
+    "specs": {
+      "Display": "6.2-inch AMOLED",
+      "Chipset": "NovaCore 9-series",
+      "RAM": "10 GB",
+      "Storage": "384 GB",
+      "Battery": "4550 mAh",
+      "Main camera": "80 MP",
+      "Weight": "168 g"
+    },
+    "strengths": [
+      "Balanced daily performance"
+    ],
+    "limitation": "Illustrative specification profile; verify regional bands and accessories before purchase.",
+    "compatibleWith": [
+      "m1",
+      "m3",
+      "a4",
+      "a5"
+    ]
+  },
+  {
+    "id": "ph7",
+    "name": "Novaq Phone 07",
+    "brand": "NOVAQ",
+    "category": "Phones",
+    "kind": "Phones",
+    "priceCents": 84400,
+    "costCents": 52328,
+    "stock": 3,
+    "imageUrl": "/products/fallback/phones.svg",
+    "specs": {
+      "Display": "6.7-inch OLED",
+      "Chipset": "NovaCore 10-series",
+      "RAM": "12 GB",
+      "Storage": "512 GB",
+      "Battery": "4900 mAh",
+      "Main camera": "96 MP",
+      "Weight": "177 g"
+    },
+    "strengths": [
+      "Bright high-resolution display"
+    ],
+    "limitation": "Illustrative specification profile; verify regional bands and accessories before purchase.",
+    "compatibleWith": [
+      "m1",
+      "m3",
+      "a4",
+      "a5"
+    ]
+  },
+  {
+    "id": "ph8",
+    "name": "Vanta Phone 08",
+    "brand": "VANTA",
+    "category": "Phones",
+    "kind": "Phones",
+    "priceCents": 24900,
+    "costCents": 15438,
+    "stock": 8,
+    "imageUrl": "/products/fallback/phones.svg",
+    "specs": {
+      "Display": "6.6-inch AMOLED",
+      "Chipset": "NovaCore 11-series",
+      "RAM": "6 GB",
+      "Storage": "128 GB",
+      "Battery": "5250 mAh",
+      "Main camera": "48 MP",
+      "Weight": "186 g"
+    },
+    "strengths": [
+      "Multi-day usage profile"
+    ],
+    "limitation": "Illustrative specification profile; verify regional bands and accessories before purchase.",
+    "compatibleWith": [
+      "m1",
+      "m3",
+      "a4",
+      "a5"
+    ]
+  },
+  {
+    "id": "ph9",
+    "name": "Orbital Phone 09",
+    "brand": "ORBITAL",
+    "category": "Phones",
+    "kind": "Phones",
+    "priceCents": 33400,
+    "costCents": 20708,
+    "stock": 14,
+    "imageUrl": "/products/fallback/phones.svg",
+    "specs": {
+      "Display": "6.3-inch OLED",
+      "Chipset": "NovaCore 12-series",
+      "RAM": "8 GB",
+      "Storage": "256 GB",
+      "Battery": "5600 mAh",
+      "Main camera": "64 MP",
+      "Weight": "195 g"
+    },
+    "strengths": [
+      "Balanced daily performance"
+    ],
+    "limitation": "Illustrative specification profile; verify regional bands and accessories before purchase.",
+    "compatibleWith": [
+      "m1",
+      "m3",
+      "a4",
+      "a5"
+    ]
+  },
+  {
+    "id": "ph10",
+    "name": "Kite Phone 10",
+    "brand": "KITE",
+    "category": "Phones",
+    "kind": "Phones",
+    "priceCents": 41900,
+    "costCents": 25978,
+    "stock": 22,
+    "imageUrl": "/products/fallback/phones.svg",
+    "specs": {
+      "Display": "6.4-inch AMOLED",
+      "Chipset": "NovaCore 8-series",
+      "RAM": "10 GB",
+      "Storage": "384 GB",
+      "Battery": "4200 mAh",
+      "Main camera": "80 MP",
+      "Weight": "204 g"
+    },
+    "strengths": [
+      "Bright high-resolution display"
+    ],
+    "limitation": "Illustrative specification profile; verify regional bands and accessories before purchase.",
+    "compatibleWith": [
+      "m1",
+      "m3",
+      "a4",
+      "a5"
+    ]
+  },
+  {
+    "id": "ph11",
+    "name": "Mira Phone 11",
+    "brand": "MIRA",
+    "category": "Phones",
+    "kind": "Phones",
+    "priceCents": 50400,
+    "costCents": 31248,
+    "stock": 31,
+    "imageUrl": "/products/fallback/phones.svg",
+    "specs": {
+      "Display": "6.7-inch OLED",
+      "Chipset": "NovaCore 9-series",
+      "RAM": "12 GB",
+      "Storage": "512 GB",
+      "Battery": "4550 mAh",
+      "Main camera": "96 MP",
+      "Weight": "213 g"
+    },
+    "strengths": [
+      "Multi-day usage profile"
+    ],
+    "limitation": "Illustrative specification profile; verify regional bands and accessories before purchase.",
+    "compatibleWith": [
+      "m1",
+      "m3",
+      "a4",
+      "a5"
+    ]
+  },
+  {
+    "id": "ph12",
+    "name": "Solstice Phone 12",
+    "brand": "SOLSTICE",
+    "category": "Phones",
+    "kind": "Phones",
+    "priceCents": 58900,
+    "costCents": 36518,
+    "stock": 0,
+    "imageUrl": "/products/fallback/phones.svg",
+    "specs": {
+      "Display": "6.2-inch AMOLED",
+      "Chipset": "NovaCore 10-series",
+      "RAM": "6 GB",
+      "Storage": "128 GB",
+      "Battery": "4900 mAh",
+      "Main camera": "48 MP",
+      "Weight": "168 g"
+    },
+    "strengths": [
+      "Balanced daily performance"
+    ],
+    "limitation": "Illustrative specification profile; verify regional bands and accessories before purchase.",
+    "compatibleWith": [
+      "m1",
+      "m3",
+      "a4",
+      "a5"
+    ]
+  },
+  {
+    "id": "ph13",
+    "name": "Novaq Phone 13",
+    "brand": "NOVAQ",
+    "category": "Phones",
+    "kind": "Phones",
+    "priceCents": 67400,
+    "costCents": 41788,
+    "stock": 3,
+    "imageUrl": "/products/fallback/phones.svg",
+    "specs": {
+      "Display": "6.3-inch OLED",
+      "Chipset": "NovaCore 11-series",
+      "RAM": "8 GB",
+      "Storage": "256 GB",
+      "Battery": "5250 mAh",
+      "Main camera": "64 MP",
+      "Weight": "177 g"
+    },
+    "strengths": [
+      "Bright high-resolution display"
+    ],
+    "limitation": "Illustrative specification profile; verify regional bands and accessories before purchase.",
+    "compatibleWith": [
+      "m1",
+      "m3",
+      "a4",
+      "a5"
+    ]
+  },
+  {
+    "id": "ph14",
+    "name": "Vanta Phone 14",
+    "brand": "VANTA",
+    "category": "Phones",
+    "kind": "Phones",
+    "priceCents": 75900,
+    "costCents": 47058,
+    "stock": 8,
+    "imageUrl": "/products/fallback/phones.svg",
+    "specs": {
+      "Display": "6.6-inch AMOLED",
+      "Chipset": "NovaCore 12-series",
+      "RAM": "10 GB",
+      "Storage": "384 GB",
+      "Battery": "5600 mAh",
+      "Main camera": "80 MP",
+      "Weight": "186 g"
+    },
+    "strengths": [
+      "Multi-day usage profile"
+    ],
+    "limitation": "Illustrative specification profile; verify regional bands and accessories before purchase.",
+    "compatibleWith": [
+      "m1",
+      "m3",
+      "a4",
+      "a5"
+    ]
+  },
+  {
+    "id": "ph15",
+    "name": "Orbital Phone 15",
+    "brand": "ORBITAL",
+    "category": "Phones",
+    "kind": "Phones",
+    "priceCents": 84400,
+    "costCents": 52328,
+    "stock": 14,
+    "imageUrl": "/products/fallback/phones.svg",
+    "specs": {
+      "Display": "6.7-inch OLED",
+      "Chipset": "NovaCore 8-series",
+      "RAM": "12 GB",
+      "Storage": "512 GB",
+      "Battery": "4200 mAh",
+      "Main camera": "96 MP",
+      "Weight": "195 g"
+    },
+    "strengths": [
+      "Balanced daily performance"
+    ],
+    "limitation": "Illustrative specification profile; verify regional bands and accessories before purchase.",
+    "compatibleWith": [
+      "m1",
+      "m3",
+      "a4",
+      "a5"
+    ]
+  },
+  {
+    "id": "ph16",
+    "name": "Kite Phone 16",
+    "brand": "KITE",
+    "category": "Phones",
+    "kind": "Phones",
+    "priceCents": 24900,
+    "costCents": 15438,
+    "stock": 22,
+    "imageUrl": "/products/fallback/phones.svg",
+    "specs": {
+      "Display": "6.4-inch AMOLED",
+      "Chipset": "NovaCore 9-series",
+      "RAM": "6 GB",
+      "Storage": "128 GB",
+      "Battery": "4550 mAh",
+      "Main camera": "48 MP",
+      "Weight": "204 g"
+    },
+    "strengths": [
+      "Bright high-resolution display"
+    ],
+    "limitation": "Illustrative specification profile; verify regional bands and accessories before purchase.",
+    "compatibleWith": [
+      "m1",
+      "m3",
+      "a4",
+      "a5"
+    ]
+  },
+  {
+    "id": "tb1",
+    "name": "Orbital Tablet 01",
+    "brand": "ORBITAL",
+    "category": "Tablets",
+    "kind": "Tablets",
+    "priceCents": 43900,
+    "costCents": 27218,
+    "stock": 5,
+    "imageUrl": "/products/fallback/tablets.svg",
+    "specs": {
+      "Display": "11.3-inch IPS",
+      "Chipset": "TabCore 7",
+      "RAM": "6 GB",
+      "Storage": "128 GB",
+      "Battery": "7900 mAh",
+      "Resolution": "2240 × 1360",
+      "Weight": "495 g"
+    },
+    "strengths": [
+      "Portable productivity form"
+    ],
+    "limitation": "Illustrative specification profile; stylus and keyboard availability varies by model.",
+    "compatibleWith": [
+      "m1",
+      "m3",
+      "a4",
+      "a5",
+      "ac14"
+    ]
+  },
+  {
+    "id": "tb2",
+    "name": "Kite Tablet 02",
+    "brand": "KITE",
+    "category": "Tablets",
+    "kind": "Tablets",
+    "priceCents": 54900,
+    "costCents": 34038,
+    "stock": 11,
+    "imageUrl": "/products/fallback/tablets.svg",
+    "specs": {
+      "Display": "11.0-inch OLED",
+      "Chipset": "TabCore 8",
+      "RAM": "8 GB",
+      "Storage": "192 GB",
+      "Battery": "8800 mAh",
+      "Resolution": "2480 × 1520",
+      "Weight": "550 g"
+    },
+    "strengths": [
+      "Pen-ready creative workflow"
+    ],
+    "limitation": "Illustrative specification profile; stylus and keyboard availability varies by model.",
+    "compatibleWith": [
+      "m1",
+      "m3",
+      "a4",
+      "a5",
+      "ac14"
+    ]
+  },
+  {
+    "id": "tb3",
+    "name": "Mira Tablet 03",
+    "brand": "MIRA",
+    "category": "Tablets",
+    "kind": "Tablets",
+    "priceCents": 65900,
+    "costCents": 40858,
+    "stock": 18,
+    "imageUrl": "/products/fallback/tablets.svg",
+    "specs": {
+      "Display": "10.1-inch IPS",
+      "Chipset": "TabCore 9",
+      "RAM": "10 GB",
+      "Storage": "256 GB",
+      "Battery": "9700 mAh",
+      "Resolution": "2000 × 1200",
+      "Weight": "605 g"
+    },
+    "strengths": [
+      "Large-screen reading and media"
+    ],
+    "limitation": "Illustrative specification profile; stylus and keyboard availability varies by model.",
+    "compatibleWith": [
+      "m1",
+      "m3",
+      "a4",
+      "a5",
+      "ac14"
+    ]
+  },
+  {
+    "id": "tb4",
+    "name": "Solstice Tablet 04",
+    "brand": "SOLSTICE",
+    "category": "Tablets",
+    "kind": "Tablets",
+    "priceCents": 76900,
+    "costCents": 47678,
+    "stock": 26,
+    "imageUrl": "/products/fallback/tablets.svg",
+    "specs": {
+      "Display": "11.0-inch OLED",
+      "Chipset": "TabCore 6",
+      "RAM": "4 GB",
+      "Storage": "64 GB",
+      "Battery": "7000 mAh",
+      "Resolution": "2240 × 1360",
+      "Weight": "660 g"
+    },
+    "strengths": [
+      "Portable productivity form"
+    ],
+    "limitation": "Illustrative specification profile; stylus and keyboard availability varies by model.",
+    "compatibleWith": [
+      "m1",
+      "m3",
+      "a4",
+      "a5",
+      "ac14"
+    ]
+  },
+  {
+    "id": "tb5",
+    "name": "Novaq Tablet 05",
+    "brand": "NOVAQ",
+    "category": "Tablets",
+    "kind": "Tablets",
+    "priceCents": 32900,
+    "costCents": 20398,
+    "stock": 2,
+    "imageUrl": "/products/fallback/tablets.svg",
+    "specs": {
+      "Display": "12.5-inch IPS",
+      "Chipset": "TabCore 7",
+      "RAM": "6 GB",
+      "Storage": "128 GB",
+      "Battery": "7900 mAh",
+      "Resolution": "2480 × 1520",
+      "Weight": "440 g"
+    },
+    "strengths": [
+      "Pen-ready creative workflow"
+    ],
+    "limitation": "Illustrative specification profile; stylus and keyboard availability varies by model.",
+    "compatibleWith": [
+      "m1",
+      "m3",
+      "a4",
+      "a5",
+      "ac14"
+    ]
+  },
+  {
+    "id": "tb6",
+    "name": "Vanta Tablet 06",
+    "brand": "VANTA",
+    "category": "Tablets",
+    "kind": "Tablets",
+    "priceCents": 43900,
+    "costCents": 27218,
+    "stock": 5,
+    "imageUrl": "/products/fallback/tablets.svg",
+    "specs": {
+      "Display": "11.0-inch OLED",
+      "Chipset": "TabCore 8",
+      "RAM": "8 GB",
+      "Storage": "192 GB",
+      "Battery": "8800 mAh",
+      "Resolution": "2000 × 1200",
+      "Weight": "495 g"
+    },
+    "strengths": [
+      "Large-screen reading and media"
+    ],
+    "limitation": "Illustrative specification profile; stylus and keyboard availability varies by model.",
+    "compatibleWith": [
+      "m1",
+      "m3",
+      "a4",
+      "a5",
+      "ac14"
+    ]
+  },
+  {
+    "id": "tb7",
+    "name": "Orbital Tablet 07",
+    "brand": "ORBITAL",
+    "category": "Tablets",
+    "kind": "Tablets",
+    "priceCents": 54900,
+    "costCents": 34038,
+    "stock": 11,
+    "imageUrl": "/products/fallback/tablets.svg",
+    "specs": {
+      "Display": "11.3-inch IPS",
+      "Chipset": "TabCore 9",
+      "RAM": "10 GB",
+      "Storage": "256 GB",
+      "Battery": "9700 mAh",
+      "Resolution": "2240 × 1360",
+      "Weight": "550 g"
+    },
+    "strengths": [
+      "Portable productivity form"
+    ],
+    "limitation": "Illustrative specification profile; stylus and keyboard availability varies by model.",
+    "compatibleWith": [
+      "m1",
+      "m3",
+      "a4",
+      "a5",
+      "ac14"
+    ]
+  },
+  {
+    "id": "tb8",
+    "name": "Kite Tablet 08",
+    "brand": "KITE",
+    "category": "Tablets",
+    "kind": "Tablets",
+    "priceCents": 65900,
+    "costCents": 40858,
+    "stock": 18,
+    "imageUrl": "/products/fallback/tablets.svg",
+    "specs": {
+      "Display": "11.0-inch OLED",
+      "Chipset": "TabCore 6",
+      "RAM": "4 GB",
+      "Storage": "64 GB",
+      "Battery": "7000 mAh",
+      "Resolution": "2480 × 1520",
+      "Weight": "605 g"
+    },
+    "strengths": [
+      "Pen-ready creative workflow"
+    ],
+    "limitation": "Illustrative specification profile; stylus and keyboard availability varies by model.",
+    "compatibleWith": [
+      "m1",
+      "m3",
+      "a4",
+      "a5",
+      "ac14"
+    ]
+  },
+  {
+    "id": "tb9",
+    "name": "Mira Tablet 09",
+    "brand": "MIRA",
+    "category": "Tablets",
+    "kind": "Tablets",
+    "priceCents": 76900,
+    "costCents": 47678,
+    "stock": 26,
+    "imageUrl": "/products/fallback/tablets.svg",
+    "specs": {
+      "Display": "10.1-inch IPS",
+      "Chipset": "TabCore 7",
+      "RAM": "6 GB",
+      "Storage": "128 GB",
+      "Battery": "7900 mAh",
+      "Resolution": "2000 × 1200",
+      "Weight": "660 g"
+    },
+    "strengths": [
+      "Large-screen reading and media"
+    ],
+    "limitation": "Illustrative specification profile; stylus and keyboard availability varies by model.",
+    "compatibleWith": [
+      "m1",
+      "m3",
+      "a4",
+      "a5",
+      "ac14"
+    ]
+  },
+  {
+    "id": "tb10",
+    "name": "Solstice Tablet 10",
+    "brand": "SOLSTICE",
+    "category": "Tablets",
+    "kind": "Tablets",
+    "priceCents": 32900,
+    "costCents": 20398,
+    "stock": 2,
+    "imageUrl": "/products/fallback/tablets.svg",
+    "specs": {
+      "Display": "11.0-inch OLED",
+      "Chipset": "TabCore 8",
+      "RAM": "8 GB",
+      "Storage": "192 GB",
+      "Battery": "8800 mAh",
+      "Resolution": "2240 × 1360",
+      "Weight": "440 g"
+    },
+    "strengths": [
+      "Portable productivity form"
+    ],
+    "limitation": "Illustrative specification profile; stylus and keyboard availability varies by model.",
+    "compatibleWith": [
+      "m1",
+      "m3",
+      "a4",
+      "a5",
+      "ac14"
+    ]
+  },
+  {
+    "id": "lp1",
+    "name": "Kite Laptop 01",
+    "brand": "KITE",
+    "category": "Laptops",
+    "kind": "Laptops",
+    "priceCents": 82900,
+    "costCents": 51398,
+    "stock": 4,
+    "imageUrl": "/products/fallback/laptops.svg",
+    "specs": {
+      "Display": "14-inch IPS",
+      "Processor": "NovaSilicon 6-series",
+      "RAM": "16 GB",
+      "Storage": "512 GB SSD",
+      "Graphics": "Integrated graphics",
+      "Battery": "55 Wh",
+      "Weight": "1.33 kg"
+    },
+    "strengths": [
+      "Multitasking-focused configuration"
+    ],
+    "limitation": "Illustrative specification profile; confirm operating-system and regional configuration.",
+    "compatibleWith": [
+      "ac1",
+      "ac2",
+      "ac3",
+      "ac4",
+      "ac5",
+      "ac6",
+      "ac7",
+      "ac12",
+      "ac13",
+      "mn1",
+      "mn2"
+    ]
+  },
+  {
+    "id": "lp2",
+    "name": "Mira Laptop 02",
+    "brand": "MIRA",
+    "category": "Laptops",
+    "kind": "Laptops",
+    "priceCents": 100900,
+    "costCents": 62558,
+    "stock": 7,
+    "imageUrl": "/products/fallback/laptops.svg",
+    "specs": {
+      "Display": "14-inch OLED",
+      "Processor": "NovaSilicon 7-series",
+      "RAM": "24 GB",
+      "Storage": "768 GB SSD",
+      "Graphics": "Entry discrete GPU",
+      "Battery": "62 Wh",
+      "Weight": "1.51 kg"
+    },
+    "strengths": [
+      "Creator-oriented performance tier"
+    ],
+    "limitation": "Illustrative specification profile; confirm operating-system and regional configuration.",
+    "compatibleWith": [
+      "ac1",
+      "ac2",
+      "ac3",
+      "ac4",
+      "ac5",
+      "ac6",
+      "ac7",
+      "ac12",
+      "ac13",
+      "mn1",
+      "mn2"
+    ]
+  },
+  {
+    "id": "lp3",
+    "name": "Solstice Laptop 03",
+    "brand": "SOLSTICE",
+    "category": "Laptops",
+    "kind": "Laptops",
+    "priceCents": 118900,
+    "costCents": 73718,
+    "stock": 12,
+    "imageUrl": "/products/fallback/laptops.svg",
+    "specs": {
+      "Display": "13-inch IPS",
+      "Processor": "NovaSilicon 8-series",
+      "RAM": "32 GB",
+      "Storage": "1024 GB SSD",
+      "Graphics": "Integrated graphics",
+      "Battery": "69 Wh",
+      "Weight": "1.69 kg"
+    },
+    "strengths": [
+      "Portable work profile"
+    ],
+    "limitation": "Illustrative specification profile; confirm operating-system and regional configuration.",
+    "compatibleWith": [
+      "ac1",
+      "ac2",
+      "ac3",
+      "ac4",
+      "ac5",
+      "ac6",
+      "ac7",
+      "ac12",
+      "ac13",
+      "mn1",
+      "mn2"
+    ]
+  },
+  {
+    "id": "lp4",
+    "name": "Novaq Laptop 04",
+    "brand": "NOVAQ",
+    "category": "Laptops",
+    "kind": "Laptops",
+    "priceCents": 136900,
+    "costCents": 84878,
+    "stock": 19,
+    "imageUrl": "/products/fallback/laptops.svg",
+    "specs": {
+      "Display": "14-inch OLED",
+      "Processor": "NovaSilicon 9-series",
+      "RAM": "8 GB",
+      "Storage": "256 GB SSD",
+      "Graphics": "Integrated graphics",
+      "Battery": "76 Wh",
+      "Weight": "1.87 kg"
+    },
+    "strengths": [
+      "Multitasking-focused configuration"
+    ],
+    "limitation": "Illustrative specification profile; confirm operating-system and regional configuration.",
+    "compatibleWith": [
+      "ac1",
+      "ac2",
+      "ac3",
+      "ac4",
+      "ac5",
+      "ac6",
+      "ac7",
+      "ac12",
+      "ac13",
+      "mn1",
+      "mn2"
+    ]
+  },
+  {
+    "id": "lp5",
+    "name": "Vanta Laptop 05",
+    "brand": "VANTA",
+    "category": "Laptops",
+    "kind": "Laptops",
+    "priceCents": 154900,
+    "costCents": 96038,
+    "stock": 25,
+    "imageUrl": "/products/fallback/laptops.svg",
+    "specs": {
+      "Display": "15-inch IPS",
+      "Processor": "NovaSilicon 5-series",
+      "RAM": "16 GB",
+      "Storage": "512 GB SSD",
+      "Graphics": "Entry discrete GPU",
+      "Battery": "48 Wh",
+      "Weight": "2.05 kg"
+    },
+    "strengths": [
+      "Creator-oriented performance tier"
+    ],
+    "limitation": "Illustrative specification profile; confirm operating-system and regional configuration.",
+    "compatibleWith": [
+      "ac1",
+      "ac2",
+      "ac3",
+      "ac4",
+      "ac5",
+      "ac6",
+      "ac7",
+      "ac12",
+      "ac13",
+      "mn1",
+      "mn2"
+    ]
+  },
+  {
+    "id": "lp6",
+    "name": "Orbital Laptop 06",
+    "brand": "ORBITAL",
+    "category": "Laptops",
+    "kind": "Laptops",
+    "priceCents": 64900,
+    "costCents": 40238,
+    "stock": 0,
+    "imageUrl": "/products/fallback/laptops.svg",
+    "specs": {
+      "Display": "14-inch OLED",
+      "Processor": "NovaSilicon 6-series",
+      "RAM": "24 GB",
+      "Storage": "768 GB SSD",
+      "Graphics": "Integrated graphics",
+      "Battery": "55 Wh",
+      "Weight": "1.15 kg"
+    },
+    "strengths": [
+      "Portable work profile"
+    ],
+    "limitation": "Illustrative specification profile; confirm operating-system and regional configuration.",
+    "compatibleWith": [
+      "ac1",
+      "ac2",
+      "ac3",
+      "ac4",
+      "ac5",
+      "ac6",
+      "ac7",
+      "ac12",
+      "ac13",
+      "mn1",
+      "mn2"
+    ]
+  },
+  {
+    "id": "lp7",
+    "name": "Kite Laptop 07",
+    "brand": "KITE",
+    "category": "Laptops",
+    "kind": "Laptops",
+    "priceCents": 82900,
+    "costCents": 51398,
+    "stock": 4,
+    "imageUrl": "/products/fallback/laptops.svg",
+    "specs": {
+      "Display": "14-inch IPS",
+      "Processor": "NovaSilicon 7-series",
+      "RAM": "32 GB",
+      "Storage": "1024 GB SSD",
+      "Graphics": "Integrated graphics",
+      "Battery": "62 Wh",
+      "Weight": "1.33 kg"
+    },
+    "strengths": [
+      "Multitasking-focused configuration"
+    ],
+    "limitation": "Illustrative specification profile; confirm operating-system and regional configuration.",
+    "compatibleWith": [
+      "ac1",
+      "ac2",
+      "ac3",
+      "ac4",
+      "ac5",
+      "ac6",
+      "ac7",
+      "ac12",
+      "ac13",
+      "mn1",
+      "mn2"
+    ]
+  },
+  {
+    "id": "lp8",
+    "name": "Mira Laptop 08",
+    "brand": "MIRA",
+    "category": "Laptops",
+    "kind": "Laptops",
+    "priceCents": 100900,
+    "costCents": 62558,
+    "stock": 7,
+    "imageUrl": "/products/fallback/laptops.svg",
+    "specs": {
+      "Display": "14-inch OLED",
+      "Processor": "NovaSilicon 8-series",
+      "RAM": "8 GB",
+      "Storage": "256 GB SSD",
+      "Graphics": "Entry discrete GPU",
+      "Battery": "69 Wh",
+      "Weight": "1.51 kg"
+    },
+    "strengths": [
+      "Creator-oriented performance tier"
+    ],
+    "limitation": "Illustrative specification profile; confirm operating-system and regional configuration.",
+    "compatibleWith": [
+      "ac1",
+      "ac2",
+      "ac3",
+      "ac4",
+      "ac5",
+      "ac6",
+      "ac7",
+      "ac12",
+      "ac13",
+      "mn1",
+      "mn2"
+    ]
+  },
+  {
+    "id": "lp9",
+    "name": "Solstice Laptop 09",
+    "brand": "SOLSTICE",
+    "category": "Laptops",
+    "kind": "Laptops",
+    "priceCents": 118900,
+    "costCents": 73718,
+    "stock": 12,
+    "imageUrl": "/products/fallback/laptops.svg",
+    "specs": {
+      "Display": "13-inch IPS",
+      "Processor": "NovaSilicon 9-series",
+      "RAM": "16 GB",
+      "Storage": "512 GB SSD",
+      "Graphics": "Integrated graphics",
+      "Battery": "76 Wh",
+      "Weight": "1.69 kg"
+    },
+    "strengths": [
+      "Portable work profile"
+    ],
+    "limitation": "Illustrative specification profile; confirm operating-system and regional configuration.",
+    "compatibleWith": [
+      "ac1",
+      "ac2",
+      "ac3",
+      "ac4",
+      "ac5",
+      "ac6",
+      "ac7",
+      "ac12",
+      "ac13",
+      "mn1",
+      "mn2"
+    ]
+  },
+  {
+    "id": "lp10",
+    "name": "Novaq Laptop 10",
+    "brand": "NOVAQ",
+    "category": "Laptops",
+    "kind": "Laptops",
+    "priceCents": 136900,
+    "costCents": 84878,
+    "stock": 19,
+    "imageUrl": "/products/fallback/laptops.svg",
+    "specs": {
+      "Display": "14-inch OLED",
+      "Processor": "NovaSilicon 5-series",
+      "RAM": "24 GB",
+      "Storage": "768 GB SSD",
+      "Graphics": "Integrated graphics",
+      "Battery": "48 Wh",
+      "Weight": "1.87 kg"
+    },
+    "strengths": [
+      "Multitasking-focused configuration"
+    ],
+    "limitation": "Illustrative specification profile; confirm operating-system and regional configuration.",
+    "compatibleWith": [
+      "ac1",
+      "ac2",
+      "ac3",
+      "ac4",
+      "ac5",
+      "ac6",
+      "ac7",
+      "ac12",
+      "ac13",
+      "mn1",
+      "mn2"
+    ]
+  },
+  {
+    "id": "lp11",
+    "name": "Vanta Laptop 11",
+    "brand": "VANTA",
+    "category": "Laptops",
+    "kind": "Laptops",
+    "priceCents": 154900,
+    "costCents": 96038,
+    "stock": 25,
+    "imageUrl": "/products/fallback/laptops.svg",
+    "specs": {
+      "Display": "15-inch IPS",
+      "Processor": "NovaSilicon 6-series",
+      "RAM": "32 GB",
+      "Storage": "1024 GB SSD",
+      "Graphics": "Entry discrete GPU",
+      "Battery": "55 Wh",
+      "Weight": "2.05 kg"
+    },
+    "strengths": [
+      "Creator-oriented performance tier"
+    ],
+    "limitation": "Illustrative specification profile; confirm operating-system and regional configuration.",
+    "compatibleWith": [
+      "ac1",
+      "ac2",
+      "ac3",
+      "ac4",
+      "ac5",
+      "ac6",
+      "ac7",
+      "ac12",
+      "ac13",
+      "mn1",
+      "mn2"
+    ]
+  },
+  {
+    "id": "lp12",
+    "name": "Orbital Laptop 12",
+    "brand": "ORBITAL",
+    "category": "Laptops",
+    "kind": "Laptops",
+    "priceCents": 64900,
+    "costCents": 40238,
+    "stock": 0,
+    "imageUrl": "/products/fallback/laptops.svg",
+    "specs": {
+      "Display": "14-inch OLED",
+      "Processor": "NovaSilicon 7-series",
+      "RAM": "8 GB",
+      "Storage": "256 GB SSD",
+      "Graphics": "Integrated graphics",
+      "Battery": "62 Wh",
+      "Weight": "1.15 kg"
+    },
+    "strengths": [
+      "Portable work profile"
+    ],
+    "limitation": "Illustrative specification profile; confirm operating-system and regional configuration.",
+    "compatibleWith": [
+      "ac1",
+      "ac2",
+      "ac3",
+      "ac4",
+      "ac5",
+      "ac6",
+      "ac7",
+      "ac12",
+      "ac13",
+      "mn1",
+      "mn2"
+    ]
+  },
+  {
+    "id": "mn1",
+    "name": "Mira Monitor 01",
+    "brand": "MIRA",
+    "category": "Computing & Workspace",
+    "kind": "Monitors",
+    "priceCents": 21400,
+    "costCents": 13268,
+    "stock": 6,
+    "imageUrl": "/products/fallback/computing-workspace.svg",
+    "specs": {
+      "Panel": "VA",
+      "Size": "25.9-inch",
+      "Resolution": "2560 × 1440",
+      "Refresh rate": "90 Hz",
+      "Inputs": "HDMI · DisplayPort",
+      "Stand": "Tilt adjustable"
+    },
+    "strengths": [
+      "High-refresh productivity"
+    ],
+    "limitation": "Illustrative specification profile; check host output and cable requirements.",
+    "compatibleWith": [
+      "lp1",
+      "lp2",
+      "lp3",
+      "n5"
+    ]
+  },
+  {
+    "id": "mn2",
+    "name": "Solstice Monitor 02",
+    "brand": "SOLSTICE",
+    "category": "Computing & Workspace",
+    "kind": "Monitors",
+    "priceCents": 30900,
+    "costCents": 19158,
+    "stock": 9,
+    "imageUrl": "/products/fallback/computing-workspace.svg",
+    "specs": {
+      "Panel": "IPS",
+      "Size": "28.0-inch",
+      "Resolution": "3840 × 2160",
+      "Refresh rate": "120 Hz",
+      "Inputs": "HDMI · DisplayPort",
+      "Stand": "Tilt adjustable"
+    },
+    "strengths": [
+      "Expanded desktop workspace"
+    ],
+    "limitation": "Illustrative specification profile; check host output and cable requirements.",
+    "compatibleWith": [
+      "lp1",
+      "lp2",
+      "lp3",
+      "n5"
+    ]
+  },
+  {
+    "id": "mn3",
+    "name": "Novaq Monitor 03",
+    "brand": "NOVAQ",
+    "category": "Computing & Workspace",
+    "kind": "Monitors",
+    "priceCents": 40400,
+    "costCents": 25048,
+    "stock": 16,
+    "imageUrl": "/products/fallback/computing-workspace.svg",
+    "specs": {
+      "Panel": "OLED",
+      "Size": "30.1-inch",
+      "Resolution": "1920 × 1080",
+      "Refresh rate": "150 Hz",
+      "Inputs": "HDMI · DisplayPort",
+      "Stand": "Tilt adjustable"
+    },
+    "strengths": [
+      "Sharp workspace display"
+    ],
+    "limitation": "Illustrative specification profile; check host output and cable requirements.",
+    "compatibleWith": [
+      "lp1",
+      "lp2",
+      "lp3",
+      "n5"
+    ]
+  },
+  {
+    "id": "mn4",
+    "name": "Vanta Monitor 04",
+    "brand": "VANTA",
+    "category": "Computing & Workspace",
+    "kind": "Monitors",
+    "priceCents": 11900,
+    "costCents": 7378,
+    "stock": 1,
+    "imageUrl": "/products/fallback/computing-workspace.svg",
+    "specs": {
+      "Panel": "IPS",
+      "Size": "23.8-inch",
+      "Resolution": "2560 × 1440",
+      "Refresh rate": "60 Hz",
+      "Inputs": "HDMI · DisplayPort",
+      "Stand": "Tilt adjustable"
+    },
+    "strengths": [
+      "High-refresh productivity"
+    ],
+    "limitation": "Illustrative specification profile; check host output and cable requirements.",
+    "compatibleWith": [
+      "lp1",
+      "lp2",
+      "lp3",
+      "n5"
+    ]
+  },
+  {
+    "id": "mn5",
+    "name": "Orbital Monitor 05",
+    "brand": "ORBITAL",
+    "category": "Computing & Workspace",
+    "kind": "Monitors",
+    "priceCents": 21400,
+    "costCents": 13268,
+    "stock": 6,
+    "imageUrl": "/products/fallback/computing-workspace.svg",
+    "specs": {
+      "Panel": "VA",
+      "Size": "25.9-inch",
+      "Resolution": "3840 × 2160",
+      "Refresh rate": "90 Hz",
+      "Inputs": "HDMI · DisplayPort",
+      "Stand": "Tilt adjustable"
+    },
+    "strengths": [
+      "Expanded desktop workspace"
+    ],
+    "limitation": "Illustrative specification profile; check host output and cable requirements.",
+    "compatibleWith": [
+      "lp1",
+      "lp2",
+      "lp3",
+      "n5"
+    ]
+  },
+  {
+    "id": "mn6",
+    "name": "Kite Monitor 06",
+    "brand": "KITE",
+    "category": "Computing & Workspace",
+    "kind": "Monitors",
+    "priceCents": 30900,
+    "costCents": 19158,
+    "stock": 9,
+    "imageUrl": "/products/fallback/computing-workspace.svg",
+    "specs": {
+      "Panel": "IPS",
+      "Size": "28.0-inch",
+      "Resolution": "1920 × 1080",
+      "Refresh rate": "120 Hz",
+      "Inputs": "HDMI · DisplayPort",
+      "Stand": "Tilt adjustable"
+    },
+    "strengths": [
+      "Sharp workspace display"
+    ],
+    "limitation": "Illustrative specification profile; check host output and cable requirements.",
+    "compatibleWith": [
+      "lp1",
+      "lp2",
+      "lp3",
+      "n5"
+    ]
+  },
+  {
+    "id": "mn7",
+    "name": "Mira Monitor 07",
+    "brand": "MIRA",
+    "category": "Computing & Workspace",
+    "kind": "Monitors",
+    "priceCents": 40400,
+    "costCents": 25048,
+    "stock": 16,
+    "imageUrl": "/products/fallback/computing-workspace.svg",
+    "specs": {
+      "Panel": "OLED",
+      "Size": "30.1-inch",
+      "Resolution": "2560 × 1440",
+      "Refresh rate": "150 Hz",
+      "Inputs": "HDMI · DisplayPort",
+      "Stand": "Tilt adjustable"
+    },
+    "strengths": [
+      "High-refresh productivity"
+    ],
+    "limitation": "Illustrative specification profile; check host output and cable requirements.",
+    "compatibleWith": [
+      "lp1",
+      "lp2",
+      "lp3",
+      "n5"
+    ]
+  },
+  {
+    "id": "mn8",
+    "name": "Solstice Monitor 08",
+    "brand": "SOLSTICE",
+    "category": "Computing & Workspace",
+    "kind": "Monitors",
+    "priceCents": 11900,
+    "costCents": 7378,
+    "stock": 1,
+    "imageUrl": "/products/fallback/computing-workspace.svg",
+    "specs": {
+      "Panel": "IPS",
+      "Size": "23.8-inch",
+      "Resolution": "3840 × 2160",
+      "Refresh rate": "60 Hz",
+      "Inputs": "HDMI · DisplayPort",
+      "Stand": "Tilt adjustable"
+    },
+    "strengths": [
+      "Expanded desktop workspace"
+    ],
+    "limitation": "Illustrative specification profile; check host output and cable requirements.",
+    "compatibleWith": [
+      "lp1",
+      "lp2",
+      "lp3",
+      "n5"
+    ]
+  },
+  {
+    "id": "ac1",
+    "name": "Solstice Docking Station",
+    "brand": "SOLSTICE",
+    "category": "Computing & Workspace",
+    "kind": "Docking Station",
+    "priceCents": 12900,
+    "costCents": 7998,
+    "stock": 5,
+    "imageUrl": "/products/fallback/computing-workspace.svg",
+    "specs": {
+      "Ports": "2 USB-C · 2 USB-A · HDMI",
+      "Power delivery": "100 W pass-through",
+      "Video": "Up to dual display",
+      "Host": "USB-C with DP Alt Mode"
+    },
+    "strengths": [
+      "Designed to complement compatible personal technology."
+    ],
+    "limitation": "Check connector, size and host-device compatibility before ordering.",
+    "compatibleWith": [
+      "lp1",
+      "lp2",
+      "lp3"
+    ]
+  },
+  {
+    "id": "ac2",
+    "name": "Novaq Mechanical Keyboard",
+    "brand": "NOVAQ",
+    "category": "Computing & Workspace",
+    "kind": "Mechanical Keyboard",
+    "priceCents": 7900,
+    "costCents": 4898,
+    "stock": 10,
+    "imageUrl": "/products/fallback/computing-workspace.svg",
+    "specs": {
+      "Layout": "75% compact",
+      "Switches": "Tactile mechanical",
+      "Connection": "USB-C · Bluetooth",
+      "Keycaps": "PBT profile"
+    },
+    "strengths": [
+      "Designed to complement compatible personal technology."
+    ],
+    "limitation": "Check connector, size and host-device compatibility before ordering.",
+    "compatibleWith": [
+      "lp1",
+      "lp2",
+      "lp3",
+      "tb1",
+      "tb2"
+    ]
+  },
+  {
+    "id": "ac3",
+    "name": "Vanta Wireless Mouse",
+    "brand": "VANTA",
+    "category": "Computing & Workspace",
+    "kind": "Wireless Mouse",
+    "priceCents": 3900,
+    "costCents": 2418,
+    "stock": 17,
+    "imageUrl": "/products/fallback/computing-workspace.svg",
+    "specs": {
+      "Sensor": "Adjustable optical",
+      "DPI": "800–3200",
+      "Connection": "2.4 GHz · Bluetooth",
+      "Battery": "Rechargeable USB-C"
+    },
+    "strengths": [
+      "Designed to complement compatible personal technology."
+    ],
+    "limitation": "Check connector, size and host-device compatibility before ordering.",
+    "compatibleWith": [
+      "lp1",
+      "lp2",
+      "lp3"
+    ]
+  },
+  {
+    "id": "ac4",
+    "name": "Orbital USB-C Monitor Cable",
+    "brand": "ORBITAL",
+    "category": "Computing & Workspace",
+    "kind": "USB-C Monitor Cable",
+    "priceCents": 1800,
+    "costCents": 1116,
+    "stock": 28,
+    "imageUrl": "/products/fallback/computing-workspace.svg",
+    "specs": {
+      "Length": "1.8 m",
+      "Video": "DisplayPort Alt Mode",
+      "Power": "100 W rated",
+      "Data": "USB 3.2"
+    },
+    "strengths": [
+      "Designed to complement compatible personal technology."
+    ],
+    "limitation": "Check connector, size and host-device compatibility before ordering.",
+    "compatibleWith": [
+      "lp1",
+      "lp2",
+      "lp3",
+      "ph1",
+      "ph2",
+      "tb1",
+      "tb2"
+    ]
+  },
+  {
+    "id": "ac5",
+    "name": "Kite Laptop Stand",
+    "brand": "KITE",
+    "category": "Computing & Workspace",
+    "kind": "Laptop Stand",
+    "priceCents": 3200,
+    "costCents": 1984,
+    "stock": 0,
+    "imageUrl": "/products/fallback/computing-workspace.svg",
+    "specs": {
+      "Material": "Aluminum alloy",
+      "Height": "6-position adjustable",
+      "Fit": "13–16-inch laptops",
+      "Cooling": "Open-frame airflow"
+    },
+    "strengths": [
+      "Designed to complement compatible personal technology."
+    ],
+    "limitation": "Check connector, size and host-device compatibility before ordering.",
+    "compatibleWith": [
+      "lp1",
+      "lp2",
+      "lp3"
+    ]
+  },
+  {
+    "id": "ac6",
+    "name": "Mira Webcam 4K",
+    "brand": "MIRA",
+    "category": "Computing & Workspace",
+    "kind": "Webcam 4K",
+    "priceCents": 6900,
+    "costCents": 4278,
+    "stock": 5,
+    "imageUrl": "/products/fallback/computing-workspace.svg",
+    "specs": {
+      "Resolution": "4K 30 fps · 1080p 60 fps",
+      "Connection": "USB-C",
+      "Field of view": "90°",
+      "Privacy": "Physical shutter"
+    },
+    "strengths": [
+      "Designed to complement compatible personal technology."
+    ],
+    "limitation": "Check connector, size and host-device compatibility before ordering.",
+    "compatibleWith": [
+      "lp1",
+      "lp2",
+      "lp3"
+    ]
+  },
+  {
+    "id": "ac7",
+    "name": "Solstice USB-C Hub",
+    "brand": "SOLSTICE",
+    "category": "Computing & Workspace",
+    "kind": "USB-C Hub",
+    "priceCents": 2900,
+    "costCents": 1798,
+    "stock": 10,
+    "imageUrl": "/products/fallback/computing-workspace.svg",
+    "specs": {
+      "Ports": "HDMI · USB-A × 3 · USB-C",
+      "Video": "4K 60 Hz",
+      "Power": "100 W pass-through",
+      "Host": "USB-C"
+    },
+    "strengths": [
+      "Designed to complement compatible personal technology."
+    ],
+    "limitation": "Check connector, size and host-device compatibility before ordering.",
+    "compatibleWith": [
+      "lp1",
+      "lp2",
+      "lp3",
+      "tb1",
+      "tb2"
+    ]
+  },
+  {
+    "id": "ac8",
+    "name": "Novaq Monitor Arm",
+    "brand": "NOVAQ",
+    "category": "Computing & Workspace",
+    "kind": "Monitor Arm",
+    "priceCents": 5900,
+    "costCents": 3658,
+    "stock": 17,
+    "imageUrl": "/products/fallback/computing-workspace.svg",
+    "specs": {
+      "Fit": "17–32-inch displays",
+      "Mount": "VESA 75/100",
+      "Adjustment": "Tilt · swivel · height",
+      "Desk clamp": "Up to 70 mm"
+    },
+    "strengths": [
+      "Designed to complement compatible personal technology."
+    ],
+    "limitation": "Check connector, size and host-device compatibility before ordering.",
+    "compatibleWith": [
+      "mn1",
+      "mn2",
+      "mn3",
+      "mn4",
+      "mn5",
+      "mn6",
+      "mn7",
+      "mn8"
+    ]
+  },
+  {
+    "id": "ac9",
+    "name": "Vanta Laptop Sleeve",
+    "brand": "VANTA",
+    "category": "Computing & Workspace",
+    "kind": "Laptop Sleeve",
+    "priceCents": 2500,
+    "costCents": 1550,
+    "stock": 28,
+    "imageUrl": "/products/fallback/computing-workspace.svg",
+    "specs": {
+      "Fit": "13–14-inch laptop",
+      "Material": "Recycled woven fabric",
+      "Closure": "Water-resistant zip",
+      "Padding": "Impact foam"
+    },
+    "strengths": [
+      "Designed to complement compatible personal technology."
+    ],
+    "limitation": "Check connector, size and host-device compatibility before ordering.",
+    "compatibleWith": [
+      "lp1",
+      "lp2",
+      "lp3"
+    ]
+  },
+  {
+    "id": "ac10",
+    "name": "Orbital Wireless Presenter",
+    "brand": "ORBITAL",
+    "category": "Computing & Workspace",
+    "kind": "Wireless Presenter",
+    "priceCents": 2200,
+    "costCents": 1364,
+    "stock": 0,
+    "imageUrl": "/products/fallback/computing-workspace.svg",
+    "specs": {
+      "Connection": "2.4 GHz USB receiver",
+      "Range": "Up to 15 m",
+      "Controls": "Next · back · blank",
+      "Power": "AAA battery"
+    },
+    "strengths": [
+      "Designed to complement compatible personal technology."
+    ],
+    "limitation": "Check connector, size and host-device compatibility before ordering.",
+    "compatibleWith": [
+      "lp1",
+      "lp2",
+      "lp3"
+    ]
+  },
+  {
+    "id": "ac11",
+    "name": "Kite Ethernet Dock",
+    "brand": "KITE",
+    "category": "Computing & Workspace",
+    "kind": "Ethernet Dock",
+    "priceCents": 4900,
+    "costCents": 3038,
+    "stock": 5,
+    "imageUrl": "/products/fallback/computing-workspace.svg",
+    "specs": {
+      "Network": "2.5 GbE",
+      "Host": "USB-C",
+      "Ports": "USB-A × 2 · HDMI",
+      "Power": "USB bus powered"
+    },
+    "strengths": [
+      "Designed to complement compatible personal technology."
+    ],
+    "limitation": "Check connector, size and host-device compatibility before ordering.",
+    "compatibleWith": [
+      "lp1",
+      "lp2",
+      "lp3"
+    ]
+  },
+  {
+    "id": "ac12",
+    "name": "Mira Portable SSD",
+    "brand": "MIRA",
+    "category": "Computing & Workspace",
+    "kind": "Portable SSD",
+    "priceCents": 7900,
+    "costCents": 4898,
+    "stock": 10,
+    "imageUrl": "/products/fallback/computing-workspace.svg",
+    "specs": {
+      "Capacity": "1 TB",
+      "Interface": "USB-C 10 Gbps",
+      "Read": "Up to 1000 MB/s",
+      "Protection": "Rubberized shell"
+    },
+    "strengths": [
+      "Designed to complement compatible personal technology."
+    ],
+    "limitation": "Check connector, size and host-device compatibility before ordering.",
+    "compatibleWith": [
+      "lp1",
+      "lp2",
+      "lp3",
+      "tb1",
+      "tb2"
+    ]
+  },
+  {
+    "id": "ac13",
+    "name": "Solstice Laptop Charger 100W",
+    "brand": "SOLSTICE",
+    "category": "Computing & Workspace",
+    "kind": "Laptop Charger 100W",
+    "priceCents": 4500,
+    "costCents": 2790,
+    "stock": 17,
+    "imageUrl": "/products/fallback/computing-workspace.svg",
+    "specs": {
+      "Output": "100 W USB-C PD",
+      "Ports": "1 USB-C",
+      "Input": "100–240 V",
+      "Cable": "2 m included"
+    },
+    "strengths": [
+      "Designed to complement compatible personal technology."
+    ],
+    "limitation": "Check connector, size and host-device compatibility before ordering.",
+    "compatibleWith": [
+      "lp1",
+      "lp2",
+      "lp3",
+      "lp4",
+      "lp5"
+    ]
+  },
+  {
+    "id": "ac14",
+    "name": "Novaq Tablet Keyboard Case",
+    "brand": "NOVAQ",
+    "category": "Computing & Workspace",
+    "kind": "Tablet Keyboard Case",
+    "priceCents": 6500,
+    "costCents": 4030,
+    "stock": 28,
+    "imageUrl": "/products/fallback/computing-workspace.svg",
+    "specs": {
+      "Fit": "11-inch tablet family",
+      "Connection": "Bluetooth",
+      "Layout": "Compact keyboard",
+      "Stand": "Multi-angle folio"
+    },
+    "strengths": [
+      "Designed to complement compatible personal technology."
+    ],
+    "limitation": "Check connector, size and host-device compatibility before ordering.",
+    "compatibleWith": [
+      "tb1",
+      "tb2",
+      "tb3",
+      "tb4",
+      "tb5",
+      "tb6",
+      "tb7",
+      "tb8",
+      "tb9",
+      "tb10"
+    ]
   }
 ];

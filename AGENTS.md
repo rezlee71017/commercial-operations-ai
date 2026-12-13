@@ -7,7 +7,7 @@ Status of features lives in README.md. Do not claim a feature works unless it is
 - Tests: `cd app && npm test` (Vitest). Run them before saying a task is done.
 - Core logic: `app/src/core/`. Database and execution: `app/src/db/`. Demo data: `app/src/data/`.
 - Python AI service: `ai-service/` (FastAPI, Pydantic, LangGraph). Tests: `cd ai-service && python -m pytest`.
-- UI: the Rezalee UI in `app/src/design/rezalee/` (see `docs/figma-integration.md`, decision 0007). Our own adapters and API clients live outside that folder.
+- UI: `app/src/design/rezalee/` is the canonical source of truth for the Rezalee interface. Direct visual redesign and implementation in code are authorized; Figma is a visual reference only. Keep API clients, database logic, AI providers and business rules in their existing non-design layers.
 
 ## Non-negotiable rules
 1. Prices, stock levels, margins and totals come from the catalog or deterministic code, never from the LLM.
@@ -19,7 +19,7 @@ Status of features lives in README.md. Do not claim a feature works unless it is
 7. Money is stored and calculated as integer cents. Floats are only for display.
 8. Stock and orders change ONLY through `decideRun` (`app/src/db/execute.ts`): one transaction that re-checks the rules first.
 9. Customer-facing data never contains purchase cost or margin. Use `toPublicProduct` (`core/public.ts`). Cost and margin are operator-only.
-10. Figma owns the look. Do not hand-restyle files in `app/src/design/`; only the mechanical fixes listed in `docs/figma-integration.md` are allowed. To change the look, change it in Figma Make and re-export.
+10. The code in `app/src/design/rezalee/` is the canonical source of truth for the UI. Figma is a visual reference only; direct UI implementation and redesign in code are authorized. Preserve existing behavior and design-system consistency.
 11. Database schema changes go through Drizzle migrations (`npm run db:generate`), never by editing tables by hand in the Supabase dashboard.
 12. `POST /api/runs/[id]/decision` must require a signed-in merchant before any public deployment.
 

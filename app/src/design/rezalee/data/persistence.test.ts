@@ -32,4 +32,11 @@ describe("assistant persisted state", () => {
     const invalidTrace = { ...conversationState, conversations: [{ ...conversationState.conversations[0], messages: [{ id: "a", role: "assistant", toolTrace: [{ tool: "x", resultSummary: "ok", ok: "yes" }] }] }] }
     expect(isAssistantState(invalidTrace)).toBe(false)
   })
+  it("accepts legacy assistant project ids and optional conversation-scoped projects", () => {
+    const legacy = { activeId: "c1", conversations: [{ id: "c1", title: "One", updatedAt: 1, messages: [] }], projectIds: ["p1"] }
+    expect(isAssistantState(legacy)).toBe(true)
+    expect(isAssistantState({ ...legacy, projectIdsByConversationId: { c1: ["p2"], c2: [] }, viewedIdsByConversationId: { c1: ["p3"], c2: [] }, rejectedProductIdsByConversationId: { c1: ["p4"] } })).toBe(true)
+    expect(isAssistantState({ ...legacy, projectIdsByConversationId: { c1: [1] } })).toBe(false)
+  })
+
 })

@@ -57,3 +57,9 @@ export class CartOperationGate {
 export function cartUpdateState<T>(nextCart: T[]): { cart: T[]; checkoutMessage: "" } {
   return { cart: nextCart, checkoutMessage: "" }
 }
+
+export type CheckoutFeedbackReset = { idempotencyKey: null; message: ""; error: "" }
+
+export function clearCheckoutFeedback(): CheckoutFeedbackReset {
+  return { idempotencyKey: null, message: "", error: "" }
+}

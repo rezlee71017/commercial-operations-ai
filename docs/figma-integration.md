@@ -1,16 +1,14 @@
 # Figma site integration
 
-**Rule: Figma owns the look.** The site design is the Figma Make line of work in `app/src/design/rezalee/` (the Rezalee UI, see decision 0007).
-Larger look changes are designed in Figma / Figma Make and brought back as code; small fixes may be made in code and are listed below.
-Our code (API, database, AI, adapters) lives outside `src/design/`.
+**Rule: code owns the canonical look.** The implementation in `app/src/design/rezalee/` is the source of truth for the Rezalee UI. Figma is a visual reference and collaboration surface only. Direct visual redesign and implementation in code are authorized. Keep API, database, provider, and business logic boundaries intact.
 
 ## Layout of the app
 - `app/src/app/(figma)/` : root layout and `/` page that mount the Rezalee site (own `<html>` and CSS).
 - `app/src/app/(legacy)/` : the old template dashboard (`/workflow`, `/inventory`, `/orders`). Temporary: delete each page when a Figma screen replaces it.
-- `app/src/design/rezalee/` : the UI. `RezaleeApp.tsx` (from `App.tsx`), `components/{shared,store,bundle,ops,owner}`, `data/` (`demo.ts` synthetic 100-product catalog, `api.ts` async data access, `chatAdapter.ts` deterministic matcher, `events.ts`), `types.ts`, `rezalee.css` (from `index.css`).
+- `app/src/design/rezalee/` : the UI. `RezaleeApp.tsx` (from `App.tsx`), `components/{shared,store,owner}`, `data/` (`demo.ts` synthetic 160-product catalog, `api.ts` async data access, `chatAdapter.ts` deterministic matcher, `events.ts`), `types.ts`, `rezalee.css` (from `index.css`).
 - `app/src/app/api/` : backend routes (unchanged by the design).
 
-## Re-exporting from Figma Make (checklist)
+## Figma Make import (optional reference workflow)
 1. Copy `src/App.tsx` to `RezaleeApp.tsx` (rename the component) and put `"use client"` plus a blank line at the top.
 2. Copy `src/components`, `src/data`, `src/types.ts`, and `src/index.css` (as `rezalee.css`) over the same paths.
    Do NOT copy `supabase/`, `utils/`, `.figma/`, `index.html`, `main.tsx`, the Vite config or `.gitattributes` (it sends images, zips and fonts to Git LFS).
