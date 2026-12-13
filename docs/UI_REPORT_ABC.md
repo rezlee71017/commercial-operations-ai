@@ -1,4 +1,4 @@
-# REZLEE UI Implementation Report — Cumulative Batches A + B + C
+# Rezalee UI Implementation Report — Cumulative Batches A + B + C
 
 ## Source and scope
 

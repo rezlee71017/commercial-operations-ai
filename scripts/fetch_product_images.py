@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-REZLEE product image fetcher (Pexels, free).
+Rezalee product image fetcher (Pexels or Pixabay).
 
-Gives every catalog product its OWN photo (no photo is ever used twice),
-saves it as app/public/products/<id>.webp (4:3, 800x600), records the
-photographer in _credits.json, regenerates data/productImages.ts and writes
-a review page you can open in the browser.
+Searches each catalog item with a product-specific query, never reuses a selected photo,
+saves approved downloads as app/public/products/<id>.webp (4:3, 800x600), records
+source and licence in _credits.json, regenerates data/productImages.ts and writes
+an HTML review sheet with reject controls. Missing images keep their category illustration.
 
 Setup (once):  pip install requests pillow
 Key: just run the script - it asks you to paste your Pixabay key (right-click to paste in
@@ -36,53 +36,6 @@ PEXELS_API = "https://api.pexels.com/v1/search"
 PIXABAY_API = "https://pixabay.com/api/"
 PROVIDER = "pexels"
 
-QUERIES = {
-    "Headphones": ["over-ear headphones", "wireless headphones"],
-    "Earbuds": ["wireless earbuds case", "earbuds"],
-    "Speakers": ["bluetooth speaker", "desktop speakers"],
-    "Chargers": ["usb charger adapter", "phone charger plug"],
-    "Power banks": ["power bank", "portable battery charger"],
-    "Cables": ["usb cable", "charging cable"],
-    "Keyboards": ["mechanical keyboard", "computer keyboard desk"],
-    "Mice": ["computer mouse", "wireless mouse desk"],
-    "Docks and hubs": ["usb hub", "laptop docking station"],
-    "Laptops": ["laptop on desk", "laptop computer open"],
-    "Laptop sleeves": ["laptop sleeve case", "laptop bag"],
-    "Stands": ["laptop stand desk", "monitor arm desk"],
-    "Webcams": ["webcam", "computer webcam desk"],
-    "Smart cameras": ["security camera", "home surveillance camera"],
-    "Smart sensors": ["smart home sensor", "door sensor"],
-    "Smart plugs": ["smart plug", "wall outlet plug"],
-    "Smart lighting": ["smart light bulb", "led light bulb"],
-    "Dash cams": ["dash cam", "car camera windshield"],
-    "Phone mounts": ["phone car mount", "smartphone holder car"],
-    "OBD tools": ["car diagnostic tool", "obd scanner"],
-    "Car care": ["car vacuum cleaner", "tire inflator"],
-    "Car organizers": ["car seat organizer", "car interior organizer"],
-    "Travel adapters": ["travel power adapter", "universal plug adapter"],
-    "Portable routers": ["portable wifi router", "mobile hotspot device"],
-    "Travel organizers": ["packing cubes", "travel organizer bag"],
-    "Travel comfort": ["travel neck pillow", "earplugs"],
-    "Storage": ["portable ssd", "sd memory card"],
-    "Travel tools": ["luggage scale", "sim card"],
-    "Monitors": ["portable monitor", "computer monitor"],
-    "Microphones": ["usb microphone", "lavalier microphone"],
-    "Lighting": ["ring light", "led video light"],
-    "Tripods": ["camera tripod", "mini tripod"],
-    "Mounts": ["action camera mount", "camera accessories"],
-    "Stabilizers": ["camera gimbal", "smartphone gimbal"],
-    "Studio gear": ["photography backdrop stand", "photo studio equipment"],
-    "Fitness bands": ["fitness tracker band", "fitness tracker wrist"],
-    "Smartwatches": ["smartwatch", "smart watch wrist"],
-    "Rings": ["smart ring", "ring jewelry"],
-    "Trackers": ["gps tracker", "tracker device"],
-    "Routers": ["wifi router", "mesh wifi"],
-    "NAS": ["network storage server", "nas hard drive"],
-    "Hubs": ["usb hub ports", "usb hub"],
-    "Adapters": ["ethernet adapter", "network cable"],
-    "Extenders": ["wifi extender", "wireless network device"],
-}
-
 # Photos whose description mentions people or real brands are skipped
 # (keeps the catalog free of visible logos and of faces).
 BAD_ALT = re.compile(r"\b(man|men|woman|women|person|people|girl|boy|child|kid|kids|couple|lady|guy|model|selfie|portrait)\b", re.I)
@@ -91,7 +44,7 @@ BRANDS = re.compile(r"\b(apple|iphone|ipad|macbook|airpods|samsung|galaxy|sony|b
 
 def parse_products():
     s = DEMO.read_text(encoding="utf-8")
-    rows = re.findall(r'\{ id: "([a-z]\d+)", name: "([^"]+)", brand: "([^"]+)", category: categories\[\d+\], kind: "([^"]+)"', s)
+    rows = re.findall(r'\{ id: "([a-z][a-z0-9]*)", name: "([^"]+)", brand: "([^"]+)", category: categories\[\d+\], kind: "([^"]+)"', s)
     return [dict(id=i, name=n, brand=b, kind=k) for i, n, b, k in rows]
 
 
@@ -99,7 +52,8 @@ def _get(url, **kw):
     for attempt in range(3):
         r = requests.get(url, timeout=30, **kw)
         if r.status_code == 429:
-            time.sleep(10 * (attempt + 1)); continue
+            retry = r.headers.get("Retry-After")
+            time.sleep(max(float(retry), 2.0) if retry and retry.replace(".", "", 1).isdigit() else 10 * (attempt + 1)); continue
         r.raise_for_status()
         return r.json()
     raise RuntimeError("Rate limit reached; try again in a few minutes")
@@ -110,11 +64,11 @@ def search(key, query):
         data = _get(PIXABAY_API, params={"key": key, "q": query, "image_type": "photo", "orientation": "horizontal",
                                          "per_page": 50, "safesearch": "true"})
         return [dict(id=p["id"], alt=p.get("tags", ""), photographer=p.get("user", ""),
-                     url=p.get("pageURL", ""), src=p["largeImageURL"]) for p in data.get("hits", [])]
+                     url=p.get("pageURL", ""), src=p["largeImageURL"], provider="pixabay") for p in data.get("hits", [])]
     data = _get(PEXELS_API, headers={"Authorization": key},
                 params={"query": query, "per_page": 40, "orientation": "landscape"})
     return [dict(id=p["id"], alt=p.get("alt") or "", photographer=p.get("photographer", ""),
-                 url=p.get("url", ""), src=p["src"]["large"]) for p in data.get("photos", [])]
+                 url=p.get("url", ""), src=p["src"]["large"], provider="pexels") for p in data.get("photos", [])]
 
 
 def download(url):
@@ -130,10 +84,17 @@ def to_webp(data, path):
     im.save(path, "WEBP", quality=82, method=6)
 
 
-def pool_for(kind, cache, key):
-    if kind in cache: return cache[kind]
+def product_queries(product):
+    name = product["name"]
+    kind = product["kind"]
+    return [f"{name} {kind} isolated product photo neutral background", f"{kind} studio product photography"]
+
+
+def pool_for(product, cache, key):
+    cache_key = product["id"]
+    if cache_key in cache: return cache[cache_key]
     seen, out = set(), []
-    qs = QUERIES.get(kind, [kind.lower()])
+    qs = product_queries(product)
     for q in qs:
         for c in search(key, q):
             if c["id"] in seen or BAD_ALT.search(c["alt"]) or BRANDS.search(c["alt"]): continue
@@ -144,7 +105,7 @@ def pool_for(kind, cache, key):
             out.append(c)
         time.sleep(0.4)
     out.sort(key=lambda c: -c["score"])
-    cache[kind] = out
+    cache[cache_key] = out
     return out
 
 
@@ -153,7 +114,7 @@ def write_ts(ids):
     TS_OUT.write_text(
         "// Generated by scripts/fetch_product_images.py - do not edit by hand.\n"
         "// Products listed here have their own photo in app/public/products/<id>.webp;\n"
-        "// all other products keep their previous image URL.\n"
+        "// all other products use the designed category illustration fallback.\n"
         f"const available = new Set<string>([\n  {body},\n])\n\n"
         "export function productImage(productId: string): string | undefined {\n"
         "  return available.has(productId) ? `/products/${productId}.webp` : undefined\n"
@@ -165,36 +126,26 @@ def write_review(products, credits):
     for p in products:
         c = credits["photos"].get(p["id"])
         img = f'<img src="../app/public/products/{p["id"]}.webp" width="260">' if c else '<div class="miss">NO PHOTO YET</div>'
-        who = f'{html.escape(c["photographer"])} · {c["provider"]} #{c["photo_id"]}' if c else ""
-        cards.append(f'<div class="c">{img}<b>{p["id"]}</b> {html.escape(p["name"])}<br><small>{html.escape(p["kind"])} · {who}</small></div>')
+        who = f'{html.escape(c["photographer"])} · {c["provider"]} #{c["photo_id"]} · {html.escape(c.get("license", "License not recorded"))}' if c else ""
+        cards.append(f'<div class="c">{img}<b>{p["id"]}</b> {html.escape(p["name"])}<br><small>{html.escape(p["kind"])} · {who}</small><label><input type="checkbox" class="reject" value="{p['id']}"> Reject this image</label></div>')
     REVIEW.write_text('<meta charset="utf-8"><style>body{font:14px sans-serif;display:flex;flex-wrap:wrap;gap:12px;padding:16px}'
-                      '.c{width:260px}.miss{height:195px;background:#eee;display:grid;place-items:center;color:#b00}</style>'
+                      '.c{width:260px}.miss{height:195px;background:#eee;display:grid;place-items:center;color:#b00}label{display:block;margin-top:8px}button{position:sticky;top:8px;padding:10px}</style>'
+                      + '<button onclick="const ids=[...document.querySelectorAll(\'.reject:checked\')].map(x=>x.value);const cmd=ids.length?\'python scripts/fetch_product_images.py --replace \' + ids.join(\',\') : \'No images selected\';navigator.clipboard?.writeText(cmd);alert(cmd)">Copy reject command</button>'
                       + "".join(cards), encoding="utf-8")
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int); ap.add_argument("--only"); ap.add_argument("--replace")
-    ap.add_argument("--force", action="store_true"); ap.add_argument("--new-key", action="store_true"); ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--force", action="store_true"); ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args(argv)
     global PROVIDER
     pix, pex = os.environ.get("PIXABAY_API_KEY", ""), os.environ.get("PEXELS_API_KEY", "")
     PROVIDER, key = ("pixabay", pix) if pix else ("pexels", pex)
     if not key and not a.dry_run:
-        keyfile = Path.home() / ".rezlee_pixabay_key"
-        if a.new_key and keyfile.exists(): keyfile.unlink()
-        if keyfile.exists():
-            key = keyfile.read_text(encoding="utf-8").strip()
-        else:
-            key = input("Paste your Pixabay API key here, then press Enter: ").strip().strip('"').strip("'")
-            if not key: sys.exit("No key entered.")
-            keyfile.write_text(key, encoding="utf-8")
-            print("Key saved to", keyfile, "(outside the repo) - you will not be asked again.")
-        PROVIDER = "pixabay"
+        sys.exit('Set PIXABAY_API_KEY or PEXELS_API_KEY in your environment; keys are never written to disk.')
     products = parse_products()
     if not products: sys.exit("No products found in demo.ts - run from the repo root.")
-    unknown = {p["kind"] for p in products} - set(QUERIES)
-    if unknown: print("Note: no custom query for kinds:", ", ".join(sorted(unknown)))
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     credits = json.loads(CREDITS.read_text(encoding="utf-8")) if CREDITS.exists() else {"photos": {}, "banned": []}
     replace = set(filter(None, (a.replace or "").split(",")))
@@ -206,18 +157,18 @@ def main(argv=None):
                and (a.force or p["id"] in replace or p["id"] not in credits["photos"])]
     if a.limit: targets = targets[:a.limit]
     if a.dry_run:
-        for p in targets: print(p["id"], p["name"], "->", QUERIES.get(p["kind"]))
+        for p in targets: print(p["id"], p["name"], "->", product_queries(p))
         return
-    if not key: sys.exit('Set a key first, e.g.  $env:PIXABAY_API_KEY="your-key"  (or PEXELS_API_KEY)')
+    if not key: sys.exit("Set PIXABAY_API_KEY or PEXELS_API_KEY in your environment.")
     used = {f'{v["provider"]}:{v["photo_id"]}' for v in credits["photos"].values()} | set(credits["banned"])
     cache, missing = {}, []
     for p in targets:
-        pick = next((c for c in pool_for(p["kind"], cache, key) if f'{PROVIDER}:{c["id"]}' not in used), None)
+        pick = next((c for c in pool_for(p, cache, key) if f'{PROVIDER}:{c["id"]}' not in used), None)
         if not pick: missing.append(p["id"]); print("  no unused photo for", p["id"], p["name"]); continue
         to_webp(download(pick["src"]), OUT_DIR / f'{p["id"]}.webp')
         used.add(f'{PROVIDER}:{pick["id"]}')
         credits["photos"][p["id"]] = dict(provider=PROVIDER, photo_id=pick["id"], photographer=pick["photographer"],
-                                          url=pick["url"], alt=pick["alt"], query=pick["query"])
+                                          url=pick["url"], alt=pick["alt"], query=pick["query"], license=("Pixabay Content License" if PROVIDER == "pixabay" else "Pexels License"))
         print("ok", p["id"], p["name"], "<-", pick["alt"][:60])
     CREDITS.write_text(json.dumps(credits, indent=1, ensure_ascii=False), encoding="utf-8")
     have = {p["id"] for p in products if (OUT_DIR / f'{p["id"]}.webp').exists() and p["id"] in credits["photos"]}

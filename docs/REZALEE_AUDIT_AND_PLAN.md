@@ -3,7 +3,7 @@
 Base: branch `feat/ai-integration`, commit `dbf3c4d`.
 
 ## 0. Rules for any engineer or AI working on this repo
-- The product name is **Rezalee** everywhere (UI, docs, prompts, code strings). Today the code mixes `REZLEE` and `ReZalee!`. Keep existing storage keys and DB identifiers unless a migration is provided.
+- The product name is **Rezalee** everywhere (UI, docs, prompts, code strings). Today the code mixes `Rezalee` and `ReZalee!`. Keep existing storage keys and DB identifiers unless a migration is provided.
 - AI proposes, deterministic rules validate, a human approves. The customer never sets a discount.
 - No invented prices, stock, ratings or metrics. Synthetic data is labeled. Money is integer cents.
 - No Groq. No real payment. Keys stay server-side and out of git.

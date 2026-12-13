@@ -30,6 +30,28 @@ describe("deterministicMatch parsing", () => {
     deterministicMatch({ sessionId: "t", message: "reset context headphones" }, products)
   })
 
+
+  it("keeps deterministic follow-up context isolated per conversation", () => {
+    const sessionA = "conversation-a-isolation"
+    const sessionB = "conversation-b-isolation"
+    deterministicMatch({ sessionId: sessionA, message: "headphones for commuting" }, products)
+    deterministicMatch({ sessionId: sessionB, message: "wireless mouse for laptop" }, products)
+    const followUpA = deterministicMatch({ sessionId: sessionA, message: "better specs" }, products)
+    const followUpB = deterministicMatch({ sessionId: sessionB, message: "better specs" }, products)
+    const kindsA = followUpA.usedProductIds.map(id => products.find(product => product.id === id)?.kind)
+    const kindsB = followUpB.usedProductIds.map(id => products.find(product => product.id === id)?.kind)
+    expect(kindsA.every(kind => kind === "Headphones")).toBe(true)
+    expect(kindsB.every(kind => kind === "Mice")).toBe(true)
+    _test.clearSession(sessionA); _test.clearSession(sessionB)
+  })
+
+
+  it("does not return products explicitly rejected in this conversation history", () => {
+    const response = deterministicMatch({ sessionId: "reject-test", message: "headphones for commuting", history: [{ role: "user", content: "Please do not recommend product a1 (QuietForm H1) in this conversation." }] }, products)
+    expect(response.usedProductIds).not.toContain("a1")
+    _test.clearSession("reject-test")
+  })
+
   it("parses budget", async () => {
     const res = await sendMessage({ sessionId: "t", message: "headphones under $100" })
     expect(res.usedProductIds.length).toBeGreaterThan(0)

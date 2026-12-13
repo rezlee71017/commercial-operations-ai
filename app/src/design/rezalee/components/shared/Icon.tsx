@@ -1,4 +1,4 @@
-export type IconName = "aperture" | "arrow" | "bag" | "check" | "chevron" | "close" | "compare" | "grid" | "inventory" | "menu" | "minus" | "plus" | "search" | "shield" | "spark" | "timeline" | "user"
+export type IconName = "aperture" | "arrow" | "bag" | "check" | "chevron" | "close" | "compare" | "grid" | "inventory" | "menu" | "minus" | "plus" | "search" | "settings" | "shield" | "spark" | "timeline" | "user"
 
 export default function Icon({
   name,
@@ -65,6 +65,12 @@ export default function Icon({
       <>
         <path d="M12 5v14" />
         <path d="M5 12h14" />
+      </>
+    ),
+    settings: (
+      <>
+        <circle cx="12" cy="12" r="3" />
+        <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.8 3.1-.2-.1a1.7 1.7 0 0 0-1.9.3l-.1.1h-3.6l-.1-.2a1.7 1.7 0 0 0-1.6-1.1 1.7 1.7 0 0 0-.9.3l-.2.1-3.1-1.8.1-.2a1.7 1.7 0 0 0-.3-1.9l-.1-.1v-3.6l.2-.1a1.7 1.7 0 0 0 1.1-1.6 1.7 1.7 0 0 0-.3-.9l-.1-.2 1.8-3.1.2.1a1.7 1.7 0 0 0 1.9-.3l.1-.1h3.6l.1.2a1.7 1.7 0 0 0 1.6 1.1 1.7 1.7 0 0 0 .9-.3l.2-.1 3.1 1.8-.1.2a1.7 1.7 0 0 0 .3 1.9l.1.1v3.6l-.2.1a1.7 1.7 0 0 0-1.1 1.6" />
       </>
     ),
     search: (

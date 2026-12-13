@@ -7,3 +7,8 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+
+## Rezalee UI source of truth
+
+The code in `app/src/design/rezalee/` is the canonical source of truth for the product UI. Direct visual redesign and implementation in code are explicitly authorized. Figma is a visual reference and collaboration surface only. Preserve the existing application architecture and keep database, auth, provider and business-rule changes in their existing layers.

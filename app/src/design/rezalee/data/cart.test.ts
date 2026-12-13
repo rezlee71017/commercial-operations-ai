@@ -34,4 +34,8 @@ describe("cart quote reducer", () => {
     gate.finish("p1:1")
     expect(gate.begin("p1:1")).toBe(true)
   })
+  it("invalidates stale checkout messages and idempotency keys after cart mutations", () => {
+    expect(clearCheckoutFeedback()).toEqual({ idempotencyKey: null, message: "", error: "" })
+  })
+
 })

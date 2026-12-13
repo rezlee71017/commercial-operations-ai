@@ -13,10 +13,10 @@ describe("REZLEE catalog seed", () => {
     expect(await seedRezleeIfEmpty(db)).toBe(false);
 
     const catalog = await loadCatalog(db);
-    expect(catalog).toHaveLength(100);
+    expect(catalog).toHaveLength(160);
     expect(catalog).toHaveLength(rezleeProducts.length);
-    expect(await loadCategories(db)).toHaveLength(9);
-    expect(catalog.every((p) => p.imageUrl?.startsWith("https://"))).toBe(true);
+    expect(await loadCategories(db)).toHaveLength(12);
+    expect(catalog.every((p) => p.imageUrl?.startsWith("https://") || p.imageUrl?.startsWith("/products/"))).toBe(true);
     expect(catalog.every((p) => p.isSynthetic)).toBe(true);
     expect(catalog.some((p) => (p.compatibleWith ?? []).length > 0)).toBe(true);
     expect("costCents" in toPublicProduct(catalog[0])).toBe(false);

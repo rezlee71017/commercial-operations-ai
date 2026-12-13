@@ -21,6 +21,7 @@ async def test_search_uses_catalog_numbers_and_filters(catalog):
     assert {p["id"] for p in both["products"]} == {"p-laptop", "p-laptop2"}
 
 
+
 async def test_budget_is_enforced_by_the_tool_not_the_model(catalog):
     r = await run_tool("search_products", {"query": "laptop", "max_price_dollars": 5000}, catalog, budget_dollars=500)
     assert r["products"] == [] and r["budget_dollars_enforced"] == 500

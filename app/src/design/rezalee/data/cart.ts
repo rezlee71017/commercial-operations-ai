@@ -51,3 +51,10 @@ export class CartOperationGate {
     this.pending.delete(key)
   }
 }
+
+
+export type CheckoutFeedbackReset = { idempotencyKey: null; message: ""; error: "" }
+
+export function clearCheckoutFeedback(): CheckoutFeedbackReset {
+  return { idempotencyKey: null, message: "", error: "" }
+}

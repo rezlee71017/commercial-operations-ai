@@ -10,7 +10,8 @@ import type { ChatRequest, ChatResponse, MerchantProduct } from "../types"
 import { products as demoProducts } from "./demo"
 import { trackEvent } from "./events"
 
-let previousRequest = ""
+const previousRequestBySession = new Map<string, string>()
+const MAX_REMEMBERED_SESSIONS = 200
 const money = (n: number) => `$${(n / 100).toFixed(n % 100 ? 2 : 0)}`
 
 const AI_ENDPOINT = "/api/assistant"
@@ -122,8 +123,14 @@ async function callRealAI(request: ChatRequest, catalog: MerchantProduct[], opti
 function deterministicMatch(request: ChatRequest, catalog: MerchantProduct[]): ChatResponse {
   trackEvent({ type: "ask", query: request.message })
   const isFollowUp = /cheaper|with |under \$|compare|more battery|better specs|another|else/i.test(request.message)
+  const previousRequest = previousRequestBySession.get(request.sessionId) ?? ""
   const effectiveMessage = isFollowUp && previousRequest ? `${previousRequest} ${request.message}` : request.message
-  previousRequest = effectiveMessage
+  previousRequestBySession.delete(request.sessionId)
+  previousRequestBySession.set(request.sessionId, effectiveMessage)
+  if (previousRequestBySession.size > MAX_REMEMBERED_SESSIONS) {
+    const oldestSessionId = previousRequestBySession.keys().next().value
+    if (oldestSessionId) previousRequestBySession.delete(oldestSessionId)
+  }
   const q = effectiveMessage.toLowerCase()
 
   const budgetMatch = q.match(/(?:under|below|max(?:imum)?|budget(?: of)?|less than|to)\s*\$?\s*(\d+(?:\.\d+)?)/)
@@ -161,7 +168,15 @@ function deterministicMatch(request: ChatRequest, catalog: MerchantProduct[]): C
   const wantsPortableWork = /portable work|work setup|remote.?work|desk setup|workspace/i.test(q)
   const wantsCompare = hasWord(q, "compare")
 
-  let candidates = [...catalog]
+  const rejectedIds = new Set<string>()
+  for (const turn of request.history ?? []) {
+    if (turn.role !== "user") continue
+    const rejectMatches = turn.content.matchAll(/(?:do not recommend|avoid) product ([a-z0-9._:-]+)/gi)
+    for (const match of rejectMatches) rejectedIds.add(match[1])
+    const allowMatches = turn.content.matchAll(/recommend product ([a-z0-9._:-]+) again/gi)
+    for (const match of allowMatches) rejectedIds.delete(match[1])
+  }
+  let candidates = catalog.filter(product => !rejectedIds.has(product.id))
   if (budget !== undefined) candidates = candidates.filter(p => p.priceCents <= budget)
   if (brand) candidates = candidates.filter(p => p.brand.toLowerCase() === brand)
   if (kind) candidates = candidates.filter(p => p.kind.toLowerCase().includes(kind) || kind.includes(p.kind.toLowerCase()))
@@ -213,7 +228,7 @@ function deterministicMatch(request: ChatRequest, catalog: MerchantProduct[]): C
         budget !== undefined && p.priceCents <= budget ? `Within your ${money(budget)} budget` : null,
         brand && p.brand.toLowerCase() === brand ? `Brand: ${p.brand}` : null,
         kind && (p.kind.toLowerCase().includes(kind) || kind.includes(p.kind.toLowerCase())) ? `Product type: ${p.kind}` : null,
-        p.stock <= 5 ? `Only ${p.stock} left in demo stock` : null,
+        p.stock <= 5 ? `Only ${p.stock} units are listed in the catalog` : null,
         ...specs.filter(t => hasWord(Object.values(p.specs).join(" ").toLowerCase(), t)).map(t => `Includes ${t.toUpperCase()}`),
       ]
         .filter(Boolean)
@@ -274,4 +289,4 @@ export async function sendMessage(
 }
 
 /** Exported pure helpers for unit tests. */
-export const _test = { hasWord, deterministicMatch }
+export const _test = { hasWord, deterministicMatch, clearSession: (sessionId: string) => previousRequestBySession.delete(sessionId) }

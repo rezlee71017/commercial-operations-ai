@@ -1,6 +1,7 @@
 """Shopping-agent tools. They read the PUBLIC catalog only (no cost or margin) and every number the
 model sees comes from here, never from the model itself. Arguments are validated with Pydantic."""
 import json
+import re
 from typing import Any, Protocol
 
 import httpx
@@ -65,7 +66,12 @@ def _view(p: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": p["id"],
         "name": p["name"],
+        "brand": str(p.get("brand") or ""),
+        "kind": str(p.get("kind") or p.get("category") or ""),
         "category": p["category"],
+        "specs": dict(p.get("specs") or {}) if isinstance(p.get("specs") or {}, dict) else {},
+        "strengths": list(p.get("strengths") or []),
+        "limitation": str(p.get("limitation") or ""),
         "price_dollars": round(cents / 100, 2),  # display only; money is integer cents in the backend
         "price_cents": cents,
         "stock": int(p["stock"]),
@@ -90,11 +96,15 @@ async def run_tool(name: str, raw_args: dict[str, Any], catalog: CatalogClient, 
         ceiling = args.max_price_dollars
         if budget_dollars is not None:  # the customer's budget is enforced here, not by the model
             ceiling = min(ceiling, budget_dollars) if ceiling is not None else budget_dollars
-        words = [w for w in args.query.lower().split() if w]
+        words = re.findall(r"[a-z0-9]+(?:-[a-z0-9]+)*", args.query.casefold())
+        aliases = {"headphone": "headphones", "earbud": "earbuds", "mouse": "mice", "laptop": "laptops", "phone": "phones", "tablet": "tablets", "keyboard": "keyboards", "charger": "chargers", "monitor": "monitors"}
+        expanded_words = list(dict.fromkeys(words + [aliases[word] for word in words if word in aliases]))
         scored = []
         for p in items:
-            hay = f"{p['name']} {p['category']}".lower()
-            score = sum(1 for w in words if w in hay)
+            specs = p.get("specs") if isinstance(p.get("specs"), dict) else {}
+            searchable = [p.get("name", ""), p.get("brand", ""), p.get("kind", ""), p.get("category", ""), *[f"{key} {value}" for key, value in specs.items()], *(p.get("strengths") or [])]
+            hay = " ".join(str(value) for value in searchable).casefold()
+            score = sum(1 for word in expanded_words if word in hay)
             if score == 0:
                 continue
             if args.category and p["category"].lower() != args.category.lower():

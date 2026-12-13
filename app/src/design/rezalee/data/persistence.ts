@@ -1,5 +1,5 @@
 /**
- * Small, versioned browser persistence helpers for REZLEE UI preferences.
+ * Small, versioned browser persistence helpers for Rezalee UI preferences.
  * Safe during SSR: every browser API is guarded and failures are non-fatal.
  * Do not persist credentials, tokens, private customer data, or operator secrets.
  */
@@ -13,7 +13,8 @@ export type PersistedKey =
   | "storefront"
   | "workspace"
   | "assistant"
-  | "aiMode";
+  | "aiMode"
+  | "sellerLowStockThreshold";
 
 type Envelope<T> = {
   version: 1;
@@ -84,8 +85,8 @@ export function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string");
 }
 
-export function isTheme(value: unknown): value is "light" | "dark" {
-  return value === "light" || value === "dark";
+export function isTheme(value: unknown): value is "light" | "dark" | "system" {
+  return value === "light" || value === "dark" || value === "system";
 }
 
 
@@ -96,6 +97,7 @@ export type StorefrontState = {
   brand: string;
   maxPrice: number;
   stockOnly: boolean;
+  sortBy?: "featured" | "price-asc" | "price-desc" | "name";
 };
 
 export type AssistantMessage = {
@@ -132,8 +134,11 @@ export type AssistantState = {
   activeId: string;
   conversations: AssistantConversation[];
   projectIds: string[];
+  projectIdsByConversationId?: Record<string, string[]>;
   memoryByConversationId?: Record<string, AssistantMemory>;
   viewedIds?: string[];
+  viewedIdsByConversationId?: Record<string, string[]>;
+  rejectedProductIdsByConversationId?: Record<string, string[]>;
 };
 
 export function isStorefrontState(value: unknown): value is StorefrontState {
@@ -143,8 +148,8 @@ export function isStorefrontState(value: unknown): value is StorefrontState {
     typeof state.category === "string" && state.category.length <= 100 &&
     typeof state.query === "string" && state.query.length <= 300 &&
     typeof state.brand === "string" && state.brand.length <= 100 &&
-    typeof state.maxPrice === "number" && Number.isInteger(state.maxPrice) && state.maxPrice >= 15 && state.maxPrice <= 250 &&
-    typeof state.stockOnly === "boolean";
+    typeof state.maxPrice === "number" && Number.isInteger(state.maxPrice) && state.maxPrice >= 15 && state.maxPrice <= 2500 &&
+    typeof state.stockOnly === "boolean" && (state.sortBy === undefined || state.sortBy === "featured" || state.sortBy === "price-asc" || state.sortBy === "price-desc" || state.sortBy === "name");
 }
 
 function isAssistantMessage(value: unknown): value is AssistantMessage {
@@ -170,7 +175,10 @@ export function isAssistantState(value: unknown): value is AssistantState {
   if (!value || typeof value !== "object") return false;
   const state = value as Partial<AssistantState>;
   const memoryValid = state.memoryByConversationId === undefined || (typeof state.memoryByConversationId === "object" && state.memoryByConversationId !== null && !Array.isArray(state.memoryByConversationId) && Object.values(state.memoryByConversationId).every(memory => typeof memory === "object" && memory !== null && (memory.budgetCents === undefined || (Number.isSafeInteger(memory.budgetCents) && memory.budgetCents > 0)) && isStringArray(memory.preferredCategories) && isStringArray(memory.preferredBrands)))
-  return typeof state.activeId === "string" && isStringArray(state.projectIds) && (state.viewedIds === undefined || isStringArray(state.viewedIds)) && memoryValid &&
+  const projectsValid = state.projectIdsByConversationId === undefined || (typeof state.projectIdsByConversationId === "object" && state.projectIdsByConversationId !== null && !Array.isArray(state.projectIdsByConversationId) && Object.values(state.projectIdsByConversationId).every(isStringArray))
+  const viewedValid = state.viewedIdsByConversationId === undefined || (typeof state.viewedIdsByConversationId === "object" && state.viewedIdsByConversationId !== null && !Array.isArray(state.viewedIdsByConversationId) && Object.values(state.viewedIdsByConversationId).every(isStringArray))
+  const rejectedValid = state.rejectedProductIdsByConversationId === undefined || (typeof state.rejectedProductIdsByConversationId === "object" && state.rejectedProductIdsByConversationId !== null && !Array.isArray(state.rejectedProductIdsByConversationId) && Object.values(state.rejectedProductIdsByConversationId).every(isStringArray))
+  return typeof state.activeId === "string" && isStringArray(state.projectIds) && projectsValid && viewedValid && rejectedValid && (state.viewedIds === undefined || isStringArray(state.viewedIds)) && memoryValid &&
     Array.isArray(state.conversations) && state.conversations.every((item) => {
       if (!item || typeof item !== "object") return false;
       const conversation = item as Partial<AssistantConversation>;

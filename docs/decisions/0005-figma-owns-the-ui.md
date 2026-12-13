@@ -1,3 +1,5 @@
+> Superseded by the current Rezalee UI authorization: code in `app/src/design/rezalee/` is the canonical UI source of truth and Figma is reference only. This record is retained as historical context.
+
 # 0005: The Figma design is the website
 
 Status: accepted (2026-10-22). Supersedes 0002. UI path updated by 0007.
