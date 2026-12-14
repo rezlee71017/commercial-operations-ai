@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 
 from app.agent import ShoppingAgent
 from app.errors import ProviderError
+from app.nlu.responder import answer_locally
 from app.providers.gemini import GeminiProvider
 from app.providers.openrouter import OpenRouterProvider
 from app.providers.router import ProviderRouter
@@ -82,7 +83,7 @@ def create_app(settings: Settings | None = None, router: ProviderRouter | None =
 
     @app.get("/health")
     async def health():
-        return {"status": "ok", "providers": app.state.router.names, "environment": settings.environment}
+        return {"status": "ok", "providers": [*app.state.router.names, *(["local-nlu"] if settings.local_nlu else [])], "environment": settings.environment}
 
     @app.post("/v1/chat", response_model=ChatResponse, dependencies=[Depends(require_token)])
     async def chat(req: ChatRequest):
@@ -131,6 +132,13 @@ def create_app(settings: Settings | None = None, router: ProviderRouter | None =
             preferred_categories=context.preferred_categories,
             preferred_brands=context.preferred_brands,
         )
+        if settings.local_nlu:
+            budget = context.budget_cents / 100 if context.budget_cents is not None else req.max_budget_dollars
+            local = await answer_locally(req.message, app.state.catalog, budget, session_id, bool(app.state.router.names))
+            if local is not None:
+                return local
+            if not app.state.router.names:  # nothing else can answer: let the web app use its own fallback
+                raise HTTPException(503, "no language model is configured")
         agent = ShoppingAgent(app.state.router, app.state.catalog, settings.agent_max_steps, settings.tool_timeout_s)
         return await agent.run(req.message, clean, req.max_budget_dollars, context, session_id)
 

@@ -8,7 +8,7 @@ from tests.conftest import FakeCatalog, ScriptedProvider, reply
 
 
 def make(script, token="", environment="development"):
-    settings = Settings(AI_SERVICE_TOKEN=token, ENVIRONMENT=environment, _env_file=None)
+    settings = Settings(AI_SERVICE_TOKEN=token, ENVIRONMENT=environment, LOCAL_NLU=False, _env_file=None)
     prov = ScriptedProvider(script, name="gemini")
     return create_app(settings, ProviderRouter([prov], max_retries=0), FakeCatalog()), prov
 

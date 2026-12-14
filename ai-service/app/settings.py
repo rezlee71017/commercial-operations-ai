@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     next_api_url: str = Field(default="http://localhost:3000", alias="NEXT_API_URL")
     cors_origins: str = Field(default="http://localhost:3000,http://127.0.0.1:3000", alias="AI_SERVICE_CORS_ORIGINS")
 
+    # Answer simple product searches with our own model before calling an LLM.
+    local_nlu: bool = Field(default=True, alias="LOCAL_NLU")
+
     request_timeout_s: float = 30.0
     max_retry_wait_s: float = 20.0
     agent_max_steps: int = 6
