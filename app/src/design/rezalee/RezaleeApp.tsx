@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
+import { usePathname, useRouter } from "next/navigation"
 import { usePersistedState } from "./hooks/usePersistedState"
 import { isTheme, isStringArray } from "./data/persistence"
 import Storefront from "./components/store/Storefront"
@@ -8,15 +9,16 @@ import Workspace from "./components/owner/Workspace"
 import { Modal, Drawer, Button, EmptyState, Photo, Wordmark } from "./components/shared/UI"
 import AIChat from "./components/store/AIChat"
 import { applyCartQuote, CartOperationGate, cartUpdateState, clearCheckoutFeedback } from "./data/cart"
+import { trackEvent } from "./data/events"
+import { productFallback } from "./data/productImages"
 import { submitWorkflowRequest } from "@/core/run-client"
 import { withOperatorToken } from "@/core/operator-auth-client"
 import { buildCompareShareUrl } from "./data/compare-share"
 import { toggleCompareIds } from "./data/compare"
-import { defaultRules, bundle, money } from "./data/api"
+import { defaultRules, money } from "./data/api"
 import { getProducts, getBundleQuote, getCartTotal, getCatalogSource, saveProduct, fetchRules, saveRulesRemote, deriveDynamicProductClaims } from "./data/api"
 import type { CartLine, MerchantProduct, Proposal, Rules, Run } from "./types"
-
-function isBoolean(value: unknown): value is boolean { return typeof value === "boolean" }
+import { createCustomerPreviewOrder, customerOrdersRepository, returnRequestsRepository, type CustomerPreviewOrder, type LocalReturnRequest } from "./data/local-commerce"
 
 function isCartLines(value: unknown): value is CartLine[] {
   return Array.isArray(value) && value.every(line =>
@@ -27,11 +29,17 @@ function isCartLines(value: unknown): value is CartLine[] {
 }
 
 export default function RezaleeApp() {
-  const [merchant, setMerchant] = useState(false)
-  const [aiMode, setAiMode] = usePersistedState<boolean>("aiMode", false, isBoolean)
+  const pathname = usePathname()
+  const router = useRouter()
+  const [merchant, setMerchant] = useState(() => pathname.startsWith("/studio"))
+  const [aiMode, setAiMode] = useState(() => pathname === "/ai")
+  useEffect(() => {
+    setMerchant(pathname.startsWith("/studio"))
+    setAiMode(pathname === "/ai")
+  }, [pathname])
   const [initialAiMessage, setInitialAiMessage] = useState("")
   const [initialAiProductId, setInitialAiProductId] = useState("")
-  const [theme, setTheme] = usePersistedState<"light" | "dark" | "system">("theme", "system", isTheme)
+  const [theme, setTheme] = usePersistedState<"light" | "dark" | "system">("theme", "light", isTheme)
   const [systemDark, setSystemDark] = useState(false)
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)")
@@ -45,6 +53,19 @@ export default function RezaleeApp() {
   const [cartOpen, setCartOpen] = useState(false)
   const [cart, setCart] = usePersistedState<CartLine[]>("cart", [], isCartLines)
   const [checkoutMessage, setCheckoutMessage] = useState("")
+  const [checkoutStep, setCheckoutStep] = useState(0)
+  const [checkoutName, setCheckoutName] = useState("")
+  const [checkoutEmail, setCheckoutEmail] = useState("")
+  const [deliveryAddress, setDeliveryAddress] = useState("")
+  const [deliveryMethod, setDeliveryMethod] = useState("Standard delivery · preview only")
+  const [giftOption, setGiftOption] = useState(false)
+  const [giftNote, setGiftNote] = useState("")
+  const [cartBudget, setCartBudget] = useState("")
+  const [couponCode, setCouponCode] = useState("")
+  const [couponNotice, setCouponNotice] = useState("")
+  const [customerOrders, setCustomerOrders] = useState<CustomerPreviewOrder[]>([])
+  const [removedLine, setRemovedLine] = useState<{ line: CartLine; index: number } | null>(null)
+  useEffect(() => { setCustomerOrders(customerOrdersRepository.list()) }, [])
   const cartRef = useRef(cart)
   const updateCart = (next: CartLine[]) => {
     invalidateCheckoutFeedback()
@@ -60,7 +81,7 @@ export default function RezaleeApp() {
   const [checkoutPending, setCheckoutPending] = useState(false)
   const [checkoutError, setCheckoutError] = useState("")
   const checkoutKeyRef = useRef<string | null>(null)
-  const invalidateCheckoutFeedback = () => { const reset = clearCheckoutFeedback(); checkoutKeyRef.current = reset.idempotencyKey; setCheckoutMessage(reset.message); setCheckoutError(reset.error) }
+  const invalidateCheckoutFeedback = () => { const reset = clearCheckoutFeedback(); checkoutKeyRef.current = reset.idempotencyKey; setCheckoutMessage(reset.message); setCheckoutError(reset.error); setCheckoutStep(0) }
   const [compareIds, setCompareIds] = usePersistedState<string[]>("compare", [], isStringArray)
   const [cartTotal, setCartTotal] = useState(0)
   useEffect(() => { let active = true; getCartTotal(cart).then(total => { if (active) setCartTotal(total) }); return () => { active = false } }, [cart])
@@ -115,7 +136,8 @@ export default function RezaleeApp() {
       .catch(() => {})
   }, [])
   useEffect(() => { loadPublished() }, [loadPublished])
-  const bundles = [bundle, ...published]
+  const bundles = published
+  const cartSuggestions = [...new Set(cart.flatMap(line => products.find(product => product.id === line.productId)?.complementaryWith ?? []))].filter(id => !cart.some(line => line.productId === id)).map(id => products.find(product => product.id === id)).filter((product): product is MerchantProduct => Boolean(product && product.stock > 0)).slice(0, 3)
   const [notice, setNotice] = useState("")
   const [operatorToken, setOperatorToken] = useState("")
   const [runs, setRuns] = useState<Run[]>([])
@@ -144,6 +166,7 @@ export default function RezaleeApp() {
       const applied = applyCartQuote(cartRef.current, quote)
       setNotice(applied.ok ? "" : applied.reason === "policy_blocked" ? "Seller rules could not validate this quote. Your bag was not changed." : "Some requested quantities exceed current catalog stock. Your bag was not changed.")
       if (applied.ok) {
+        trackEvent(proposal.items.length > 1 ? { type: "bundle" } : { type: "add_to_cart", productId: proposal.items[0]?.productId })
         checkoutKeyRef.current = null
         setCheckoutError("")
         updateCart(applied.lines)
@@ -179,10 +202,31 @@ export default function RezaleeApp() {
         throw new Error(message)
       }
       const result = payload as { orderId: string; totalCents: number; discountPct: number; replay?: boolean }
+      const orderItems = cartRef.current.map(line => {
+        const product = products.find(item => item.id === line.productId)
+        return { productId: line.productId, name: product?.name ?? line.productId, qty: line.qty, unitPriceCents: line.unitPriceCents }
+      })
+      const previewOrder = createCustomerPreviewOrder({
+        id: result.orderId,
+        createdAt: new Date().toISOString(),
+        totalCents: result.totalCents,
+        discountPct: result.discountPct,
+        items: orderItems,
+        customerName: checkoutName,
+        deliveryAddress,
+        deliveryMethod,
+        giftOption,
+        giftNote: giftOption ? giftNote : "",
+      })
+      const nextOrders = [previewOrder, ...customerOrdersRepository.list().filter(item => item.id !== previewOrder.id)].slice(0, 30)
+      customerOrdersRepository.save(nextOrders)
+      setCustomerOrders(nextOrders)
       cartRef.current = []
       setCart([])
       checkoutKeyRef.current = null
-      setCheckoutMessage(`Simulated order ${result.orderId} recorded · ${money(result.totalCents)} · seller discount ${result.discountPct}% · no payment collected.`)
+      setCheckoutMessage(`Order ${result.orderId} recorded · ${money(result.totalCents)} · seller discount ${result.discountPct}%.`)
+      trackEvent({ type: "checkout" })
+      setCheckoutStep(4)
     } catch (error) {
       setCheckoutError(error instanceof Error ? error.message : "The simulated order failed. Your cart has been kept for retry.")
     } finally {
@@ -265,23 +309,78 @@ export default function RezaleeApp() {
     setProducts(ps => ps.map(p => p.id === id ? deriveDynamicProductClaims({ ...p, priceCents, stock }) : p))
     return null
   }
+  const reorder = async (order: CustomerPreviewOrder) => {
+    const proposal: Proposal = { items: order.items.map(item => ({ productId: item.productId, qty: item.qty })), discountPct: 0, explanation: `Reorder from preview order ${order.id}` }
+    return addBundle(proposal)
+  }
+  const requestReturn = (order: CustomerPreviewOrder, productIds: string[], reason: string) => {
+    const record: LocalReturnRequest = { id: `return-${Date.now()}`, orderId: order.id, productIds, reason, status: "requested", createdAt: new Date().toISOString(), isSynthetic: false }
+    returnRequestsRepository.save([...returnRequestsRepository.list(), record])
+    setNotice("Return request saved locally. No refund, carrier booking or seller notification was triggered.")
+  }
+  const shareCart = async () => {
+    if (!cart.length) return false
+    const encoded = cart.map(line => `${encodeURIComponent(line.productId)}:${line.qty}`).join(",")
+    const url = `${window.location.origin}/shop?cart=${encoded}`
+    try { await navigator.clipboard.writeText(url); setNotice("Shareable cart link copied. Anyone opening it will need a fresh server quote."); return true }
+    catch { setNotice("Could not copy the cart link. Check clipboard permissions."); return false }
+  }
+  const importSharedCart = useRef(false)
+  useEffect(() => {
+    if (!products.length || importSharedCart.current || typeof window === "undefined") return
+    const raw = new URLSearchParams(window.location.search).get("cart")
+    if (!raw) return
+    importSharedCart.current = true
+    if (cartRef.current.length) { setNotice("A shared cart link was detected. Empty your current bag before importing it."); return }
+    const items = raw.split(",").flatMap(part => {
+      const [encodedId, qtyRaw] = part.split(":")
+      let id = ""
+      try { id = decodeURIComponent(encodedId) } catch { return [] }
+      const qty = Number(qtyRaw)
+      return id && Number.isInteger(qty) && qty > 0 && qty <= 99 && products.some(product => product.id === id) ? [{ productId: id, qty }] : []
+    })
+    if (!items.length) { setNotice("The shared cart link does not contain valid catalog products."); return }
+    const proposal: Proposal = { items, discountPct: 0, explanation: "Shared cart import" }
+    getBundleQuote(proposal, products, undefined, items.length > 1 ? "bundle" : "cart").then(quote => {
+      if (quote.policy.status !== "validated") { setNotice("The shared cart could not be imported because a current server quote was unavailable."); return }
+      const applied = applyCartQuote([], quote)
+      if (applied.ok) { updateCart(applied.lines); setCartOpen(true); setNotice("Shared cart imported after a fresh server quote.") }
+      else setNotice("The shared cart could not be imported. Check stock and try again.")
+    }).finally(() => { const url = new URL(window.location.href); url.searchParams.delete("cart"); window.history.replaceState(window.history.state, "", url.toString()) })
+  }, [products])
   if (catalogState !== "ready") return <div data-theme={darkTheme ? "dark" : "light"} className="min-h-screen bg-[var(--rz-bg)] px-5 py-10 text-[var(--rz-text)]"><div className="mx-auto max-w-[1180px]"><div className="mb-10 flex items-center justify-between"><Wordmark />{catalogState === "loading" ? <span className="text-xs text-[var(--rz-muted)]">Loading catalog…</span> : <button onClick={loadCatalog} className="min-h-11 rounded-lg border border-[var(--rz-border)] px-4 text-sm">Retry catalog load</button>}</div>{catalogState === "loading" ? <><div className="rz-sunset-hero mb-8 h-52 animate-pulse rounded-3xl"/><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }, (_, index) => <div key={index} className="rounded-2xl border border-[var(--rz-border)] bg-[var(--rz-surface)] p-4"><div className="mb-4 aspect-[4/3] animate-pulse rounded-xl bg-[var(--rz-soft)]"/><div className="h-4 w-3/4 animate-pulse rounded bg-[var(--rz-soft)]"/><div className="mt-3 h-3 w-1/2 animate-pulse rounded bg-[var(--rz-soft)]"/><div className="mt-6 h-10 animate-pulse rounded-lg bg-[var(--rz-soft)]"/></div>)}</div></> : <div role="alert" className="mx-auto max-w-md rounded-2xl border border-[var(--rz-danger)] bg-[var(--rz-danger-soft)] p-6 text-center"><h1 className="text-xl font-semibold">The catalog could not be loaded.</h1><p className="mt-2 text-sm text-[var(--rz-muted)]">Check the catalog API connection and retry.</p></div>}</div></div>
-  if (!merchant && aiMode) return <div data-theme={darkTheme ? "dark" : "light"}><AIChat themeMode={theme} onSetTheme={setThemeMode} products={products} cartCount={cart.reduce((s,l)=>s+l.qty,0)} cartPending={cartPending} cartLines={cart.map(line => ({ productId: line.productId, qty: line.qty, unitPriceCents: line.unitPriceCents }))} initialProductId={initialAiProductId} onAddToCart={add} onAddBundle={addBundle} onCompare={toggleCompare} onOpenCompare={() => { setAiMode(false); window.setTimeout(() => window.dispatchEvent(new CustomEvent("rezalee:open-compare")), 50) }} onShareCompare={shareCompare} selectedCompareIds={compareIds} darkTheme={darkTheme} onView={id => { setAiMode(false); window.setTimeout(() => window.dispatchEvent(new CustomEvent("rezalee:open-product", { detail: id })), 50) }} onShop={() => { setInitialAiMessage(""); setInitialAiProductId(""); setAiMode(false) }} initialMessage={initialAiMessage} onInitialMessageHandled={() => { setInitialAiMessage(""); setInitialAiProductId("") }} /></div>
+  if (!merchant && aiMode) return <div data-theme={darkTheme ? "dark" : "light"}><AIChat themeMode={theme} onSetTheme={setThemeMode} products={products} cartCount={cart.reduce((s,l)=>s+l.qty,0)} cartPending={cartPending} cartLines={cart.map(line => ({ productId: line.productId, qty: line.qty, unitPriceCents: line.unitPriceCents }))} initialProductId={initialAiProductId} onAddToCart={add} onAddBundle={addBundle} onCompare={toggleCompare} onShareCompare={shareCompare} onOpenCart={() => { setAiMode(false); router.push("/"); setCartOpen(true) }} selectedCompareIds={compareIds} darkTheme={darkTheme} onShop={() => { setInitialAiMessage(""); setInitialAiProductId(""); setAiMode(false); router.push("/") }} initialMessage={initialAiMessage} onInitialMessageHandled={() => { setInitialAiMessage(""); setInitialAiProductId("") }} /></div>
   return <div data-theme={darkTheme ? "dark" : "light"} className="min-h-screen overflow-x-hidden bg-[var(--rz-bg)] font-sans text-[var(--rz-text)] selection:bg-[var(--rz-orange-soft)] [&_button]:cursor-pointer [&_button:disabled]:cursor-not-allowed [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-orange-500 [&_input:focus-visible]:outline-2 [&_input:focus-visible]:outline-orange-500 [&_select:focus-visible]:outline-2 [&_select:focus-visible]:outline-orange-500 [&_textarea:focus-visible]:outline-2 [&_textarea:focus-visible]:outline-orange-500">
-    {merchant ? <Workspace runs={runs} bundles={bundles} notice={notice} operatorToken={operatorToken} onOperatorTokenChange={setOperatorToken} onRefreshRuns={refreshRuns} onEditProposal={updateRun} onApprove={(id, note) => decide(id, "approve", note)} onReject={(id, note) => decide(id, "reject", note)} onRetry={id => decide(id, "retry")} themeMode={theme} onSetTheme={setThemeMode} darkTheme={darkTheme} products={products} rules={rules} onEditProduct={editProduct} persisted={catalogSource === "api"} onSaveRules={async r => { if (getCatalogSource() === "api") { const saved = await saveRulesRemote(r); if (!saved) return false; } setRules(r); return true }} onSubmitRequest={submit} onExit={() => setMerchant(false)} /> :
-      <Storefront bundles={bundles} rules={rules} onAddBundle={addBundle} themeMode={theme} onSetTheme={setThemeMode} products={products} cartPending={cartPending} cartCount={cart.reduce((s, l) => s + l.qty, 0)} onAddToCart={add} onOpenCart={() => { setNotice(""); setCartOpen(true) }} onSignIn={() => setGate(true)} onOpenAI={(message, productId) => { setInitialAiMessage(message?.trim() || ""); setInitialAiProductId(productId || ""); setAiMode(true) }} selectedCompareIds={compareIds} onToggleCompare={toggleCompare} />}
-    {gate && <Modal title="Commerce, from the other side." onClose={() => setGate(false)}><Wordmark /><p className="my-6 leading-7 text-[var(--rz-muted)]">One catalog. One intelligence layer. Enter the Rezalee merchant workspace to review opportunities, edit products, and publish bundles back to this store.</p><p className="mb-6 rounded-xl bg-[var(--rz-orange-soft)] p-4 text-sm text-[var(--rz-orange)]">Preview access only; this is not authentication. Price, stock and rule edits are saved to the database when it is connected; everything else stays in memory.</p><Button onClick={() => { setGate(false); setMerchant(true); window.scrollTo({ top: 0 }) }}>Enter merchant workspace →</Button></Modal>}
+    {merchant ? <Workspace runs={runs} bundles={bundles} notice={notice} operatorToken={operatorToken} onOperatorTokenChange={setOperatorToken} onRefreshRuns={refreshRuns} onEditProposal={updateRun} onApprove={(id, note) => decide(id, "approve", note)} onReject={(id, note) => decide(id, "reject", note)} onRetry={id => decide(id, "retry")} themeMode={theme} onSetTheme={setThemeMode} darkTheme={darkTheme} products={products} rules={rules} onEditProduct={editProduct} persisted={catalogSource === "api"} onSaveRules={async r => { if (getCatalogSource() === "api") { const saved = await saveRulesRemote(r); if (!saved) return false; } setRules(r); return true }} onSubmitRequest={submit} onExit={() => { setMerchant(false); router.push("/") }} /> :
+      <Storefront bundles={bundles} rules={rules} onAddBundle={addBundle} themeMode={theme} onSetTheme={setThemeMode} products={products} cartPending={cartPending} cartCount={cart.reduce((s, l) => s + l.qty, 0)} onAddToCart={add} onOpenCart={() => { setNotice(""); setCartOpen(true) }} onSignIn={() => setGate(true)} onOpenAI={(message, productId) => { setInitialAiMessage(message?.trim() || ""); setInitialAiProductId(productId || ""); setAiMode(true); router.push("/ai") }} selectedCompareIds={compareIds} onToggleCompare={toggleCompare} customerOrders={customerOrders} onReorder={reorder} onRequestReturn={requestReturn} />}
+    {gate && <Modal title="Commerce, from the other side." onClose={() => setGate(false)}><Wordmark /><p className="my-6 leading-7 text-[var(--rz-muted)]">One catalog. One intelligence layer. Enter the Rezalee merchant workspace to review opportunities, edit products, and publish bundles back to this store.</p><p className="mb-6 rounded-xl bg-[var(--rz-orange-soft)] p-4 text-sm text-[var(--rz-orange)]">Preview access only; this is not authentication. Price, stock and rule edits are saved to the database when it is connected; everything else stays in memory.</p><Button onClick={() => { setGate(false); setMerchant(true); router.push("/studio"); window.scrollTo({ top: 0 }) }}>Enter merchant workspace →</Button></Modal>}
     {notice && <div role="status" aria-live="polite" className="fixed bottom-5 right-5 z-[70] flex max-w-[min(92vw,420px)] items-center gap-4 rounded-xl border border-[var(--rz-border)] bg-[var(--rz-surface)] px-4 py-3 text-sm text-[var(--rz-text)] shadow-xl"><span>{notice}</span><button aria-label="Dismiss notification" onClick={() => setNotice("")} className="grid min-h-9 min-w-9 place-items-center rounded-lg border border-[var(--rz-border)]">×</button></div>}
-    {cartOpen && <Drawer title="Your shopping bag" onClose={() => setCartOpen(false)}>
-      <p className="mb-2 text-sm text-[var(--rz-muted)]">Simulated checkout records a test transaction and reserves sample stock. No real payment or fulfilment order is created.</p><p className="mb-5 text-xs text-[var(--rz-muted)]">Cart subtotal is pre-discount. Any eligible bundle discount is recalculated by the server and shown in the final order result.</p>
-      {!cart.length && <EmptyState title="Your bag is empty" description="Start with a need, and find your fit."/>}
-      {cart.map((l, idx) => {
-        const p = products.find(p => p.id === l.productId)
-        if (!p) return <div key={idx} className="border-b border-[var(--rz-border)] py-4 text-sm text-[var(--rz-danger)]">A product in this bag is no longer in the catalog. Remove this line.</div>
-        return <div key={idx} className="flex items-center justify-between gap-3 border-b border-[var(--rz-border)] py-4"><Photo src={p.imageUrl} alt={p.name} className="h-16 w-16 shrink-0 rounded-lg" /><div className="min-w-0 flex-1"><p className="text-sm font-medium">{p.name}</p><p className="mt-1 text-sm text-[var(--rz-muted)]">{l.qty} × {money(l.unitPriceCents)}</p>{p.stock < cart.filter(i => i.productId === p.id).reduce((s, i) => s + i.qty, 0) && <p className="text-sm text-[var(--rz-danger)]">Stock changed. Remove and re-add this item.</p>}</div><button className="min-h-11 text-sm underline" disabled={checkoutPending} onClick={() => { checkoutKeyRef.current = null; updateCart(cart.filter((_, i) => i !== idx)) }}>Remove</button></div>
-      })}
-      <div className="my-6 flex justify-between text-xl"><span>Total</span><strong>{money(cartTotal)}</strong></div>
-      <Button disabled={!cart.length || cartPending || checkoutPending} onClick={() => void checkout()}>{checkoutPending ? "Recording simulated order…" : "Complete simulated checkout →"}</Button>{checkoutError && <p role="alert" className="mt-4 rounded-xl border border-red-300 bg-[var(--rz-danger-soft)] p-4 text-sm text-[var(--rz-danger)]">{checkoutError} Your cart remains unchanged. You can retry.</p>}{checkoutMessage && <p role="status" className="mt-4 rounded-xl bg-[var(--rz-orange-soft)] p-4 text-sm">{checkoutMessage}</p>}
+    {cartOpen && <Drawer title={checkoutStep === 4 ? "Order confirmation" : "Your shopping bag"} onClose={() => setCartOpen(false)}>
+      <p className="mb-3 text-xs text-[var(--rz-muted)]">Checkout is simulated. No payment, delivery booking or fulfilment order is created.</p>
+      {checkoutStep > 0 && checkoutStep < 4 && <div className="mb-5 grid grid-cols-3 gap-2">{["Details", "Delivery", "Review"].map((label, index) => <div key={label} className={`rounded-lg px-2 py-2 text-center text-xs ${checkoutStep === index + 1 ? "bg-[var(--rz-orange-soft)] font-semibold text-[var(--rz-orange)]" : checkoutStep > index + 1 ? "bg-[var(--rz-green-soft)] text-[var(--rz-green)]" : "bg-[var(--rz-soft)] text-[var(--rz-muted)]"}`}>{index + 1}. {label}</div>)}</div>}
+      {checkoutStep === 4 ? <section className="space-y-5"><div className="rounded-2xl bg-[var(--rz-green-soft)] p-5"><p className="text-xs font-semibold uppercase tracking-wider text-[var(--rz-green)]">Recorded in preview</p><p className="mt-2 text-lg font-semibold">Your simulated order is recorded.</p><p className="mt-2 text-sm text-[var(--rz-muted)]">{checkoutMessage}</p></div><ol className="space-y-4 border-l-2 border-[var(--rz-border)] pl-5 text-sm"><li><strong>Request recorded</strong><p className="mt-1 text-xs text-[var(--rz-muted)]">A local test order ID was returned.</p></li><li><strong>Seller processing</strong><p className="mt-1 text-xs text-[var(--rz-muted)]">Not connected in this preview.</p></li><li><strong>Delivery</strong><p className="mt-1 text-xs text-[var(--rz-muted)]">No carrier or delivery booking has been created.</p></li></ol><Button block onClick={() => { setCartOpen(false); setCheckoutStep(0) }}>Continue shopping</Button></section> : <>
+        {checkoutStep === 0 && <>
+          <p className="mb-5 text-xs text-[var(--rz-muted)]">Cart prices are current catalog prices. The final total and any seller discount are recalculated by the server.</p>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><button onClick={() => void shareCart()} disabled={!cart.length} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs disabled:opacity-40">Share cart link</button><label className="flex items-center gap-2 text-xs text-[var(--rz-muted)]">My budget · USD<input aria-label="Shopping budget" type="number" min="1" value={cartBudget} onChange={event => setCartBudget(event.target.value)} placeholder="Optional" className="min-h-10 w-28 rounded-lg border border-[var(--rz-border)] bg-[var(--rz-bg)] px-2"/></label></div>
+          {cartBudget && Number(cartBudget) > 0 && <div className="mb-4 rounded-xl bg-[var(--rz-soft)] p-3"><div className="flex justify-between gap-2 text-xs"><span>Budget used</span><strong>{Math.min(100, Math.round(cartTotal / (Number(cartBudget) * 100) * 100))}%</strong></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--rz-border)]"><div className="h-full rounded-full bg-[var(--rz-green)]" style={{ width: `${Math.min(100, cartTotal / (Number(cartBudget) * 100) * 100)}%` }}/></div><p className="mt-2 text-xs text-[var(--rz-muted)]">{cartTotal <= Number(cartBudget) * 100 ? `${money(Number(cartBudget) * 100 - cartTotal)} remaining in your personal budget.` : `${money(cartTotal - Number(cartBudget) * 100)} above your personal budget. This does not change checkout pricing.`}</p></div>}
+          <div className="mb-4 rounded-xl border border-[var(--rz-border)] p-3"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={giftOption} onChange={event => setGiftOption(event.target.checked)}/> Gift option (preview only)</label>{giftOption && <textarea value={giftNote} onChange={event => setGiftNote(event.target.value.slice(0,240))} maxLength={240} placeholder="Gift note · 240 characters max" className="mt-3 min-h-20 w-full rounded-lg border border-[var(--rz-border)] bg-[var(--rz-bg)] p-3 text-sm"/>}</div>
+          <div className="mb-4 rounded-xl border border-[var(--rz-border)] p-3"><label className="block text-xs font-semibold">Promotion code<input value={couponCode} onChange={event => { setCouponCode(event.target.value); setCouponNotice("") }} placeholder="Enter a code" className="mt-2 min-h-10 w-full rounded-lg border border-[var(--rz-border)] bg-[var(--rz-bg)] px-3 text-sm font-normal"/></label><button disabled={!couponCode.trim()} onClick={() => setCouponNotice("Promotion-code validation is not supported by the checkout API yet. No discount has been applied.")} className="mt-2 min-h-9 rounded-lg border border-[var(--rz-border)] px-3 text-xs disabled:opacity-40">Check code</button>{couponNotice&&<p role="status" className="mt-2 text-xs text-[var(--rz-muted)]">{couponNotice}</p>}</div>
+          <p className="mb-4 text-xs text-[var(--rz-muted)]">Delivery pricing and free-delivery thresholds are not connected, so no shipping progress or fee estimate is shown.</p>
+          {!cart.length && <EmptyState title="Your bag is empty" description="Start with a need, and find your fit."/>}
+          {cart.map((l, idx) => {
+            const p = products.find(p => p.id === l.productId)
+            if (!p) return <div key={idx} className="border-b border-[var(--rz-border)] py-4 text-sm text-[var(--rz-danger)]">A product in this bag is no longer in the catalog. Remove this line.</div>
+            return <div key={`${l.productId}-${idx}`} className="flex items-center justify-between gap-3 border-b border-[var(--rz-border)] py-4"><Photo src={p.imageUrl} alt={p.name} fallbackSrc={productFallback(p.category)} className="h-16 w-16 shrink-0 rounded-lg"/><div className="min-w-0 flex-1"><p className="text-sm font-medium">{p.name}</p><p className="mt-1 text-sm text-[var(--rz-muted)]">{l.qty} × {money(l.unitPriceCents)}</p>{p.stock < cart.filter(i => i.productId === p.id).reduce((sum, i) => sum + i.qty, 0) && <p className="text-xs text-[var(--rz-danger)]">Catalog stock changed. Remove and re-add this item.</p>}</div><button className="min-h-11 text-sm underline" disabled={checkoutPending} onClick={() => { checkoutKeyRef.current = null; setRemovedLine({ line: l, index: idx }); updateCart(cart.filter((_, i) => i !== idx)) }}>Remove</button></div>
+          })}
+          {removedLine && <div role="status" className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-[var(--rz-soft)] p-3 text-xs"><span>Item removed from your bag.</span><button className="font-semibold text-[var(--rz-orange)] underline" onClick={() => { const next = [...cartRef.current]; next.splice(Math.min(removedLine.index, next.length), 0, removedLine.line); updateCart(next); setRemovedLine(null) }}>Undo</button></div>}
+          {cartSuggestions.length > 0 && <section className="mt-5 rounded-xl border border-[var(--rz-border)] p-3"><h3 className="text-sm font-semibold">Complete your setup</h3><p className="mt-1 text-[10px] text-[var(--rz-muted)]">Catalog-listed complementary products; not based on co-purchase claims.</p><div className="mt-3 space-y-2">{cartSuggestions.map(product => <div key={product.id} className="flex items-center gap-2"><Photo src={product.imageUrl} alt={product.name} fallbackSrc={productFallback(product.category)} className="h-10 w-10 rounded-md"/><span className="min-w-0 flex-1 text-xs">{product.name}<span className="block text-[var(--rz-muted)]">{money(product.priceCents)}</span></span><button onClick={() => add(product.id)} disabled={cartPending || checkoutPending} className="min-h-9 rounded-lg border border-[var(--rz-border)] px-3 text-xs">Add</button></div>)}</div></section>}
+          <div className="my-6 flex justify-between text-xl"><span>Subtotal</span><strong>{money(cartTotal)}</strong></div>
+          <Button block disabled={!cart.length || cartPending || checkoutPending} onClick={() => setCheckoutStep(1)}>Continue to details →</Button>
+        </>}
+        {checkoutStep === 1 && <form onSubmit={event => { event.preventDefault(); setCheckoutStep(2) }} className="space-y-4"><h3 className="text-lg font-semibold">Contact details</h3><label className="block text-sm">Name<input required value={checkoutName} onChange={event => setCheckoutName(event.target.value)} className="mt-2 min-h-11 w-full rounded-lg border border-[var(--rz-border)] bg-[var(--rz-bg)] px-3 text-sm" placeholder="Your name"/></label><label className="block text-sm">Email<input required type="email" value={checkoutEmail} onChange={event => setCheckoutEmail(event.target.value)} className="mt-2 min-h-11 w-full rounded-lg border border-[var(--rz-border)] bg-[var(--rz-bg)] px-3 text-sm" placeholder="you@example.com"/></label><div className="flex gap-2"><button type="button" onClick={() => setCheckoutStep(0)} className="min-h-11 flex-1 rounded-lg border border-[var(--rz-border)]">Back</button><Button type="submit" block>Continue to delivery →</Button></div></form>}
+        {checkoutStep === 2 && <form onSubmit={event => { event.preventDefault(); setCheckoutStep(3) }} className="space-y-4"><h3 className="text-lg font-semibold">Delivery preferences</h3><label className="block text-sm">Delivery address<input required value={deliveryAddress} onChange={event => setDeliveryAddress(event.target.value)} className="mt-2 min-h-11 w-full rounded-lg border border-[var(--rz-border)] bg-[var(--rz-bg)] px-3 text-sm" placeholder="Address for this preview"/></label><label className="block text-sm">Delivery option<select value={deliveryMethod} onChange={event => setDeliveryMethod(event.target.value)} className="mt-2 min-h-11 w-full rounded-lg border border-[var(--rz-border)] bg-[var(--rz-bg)] px-3 text-sm"><option>Standard delivery · preview only</option><option>Express delivery · preview only</option><option>Store pickup · preview only</option></select></label><div className="flex gap-2"><button type="button" onClick={() => setCheckoutStep(1)} className="min-h-11 flex-1 rounded-lg border border-[var(--rz-border)]">Back</button><Button type="submit" block>Review order →</Button></div></form>}
+        {checkoutStep === 3 && <section className="space-y-4"><h3 className="text-lg font-semibold">Review your simulated order</h3><div className="rounded-xl bg-[var(--rz-bg)] p-4 text-sm"><p><strong>{checkoutName}</strong> · {checkoutEmail}</p><p className="mt-2 text-xs text-[var(--rz-muted)]">{deliveryAddress}</p><p className="mt-1 text-xs text-[var(--rz-muted)]">{deliveryMethod}</p></div><div className="space-y-2">{cart.map(line => { const product = products.find(item => item.id === line.productId); return product ? <div key={line.productId} className="flex justify-between gap-3 text-sm"><span>{product.name} × {line.qty}</span><strong>{money(line.unitPriceCents * line.qty)}</strong></div> : null })}</div><div className="flex justify-between border-t border-[var(--rz-border)] pt-4 text-lg"><span>Current subtotal</span><strong>{money(cartTotal)}</strong></div><div className="flex gap-2"><button onClick={() => setCheckoutStep(2)} className="min-h-11 flex-1 rounded-lg border border-[var(--rz-border)]">Back</button><Button block disabled={!cart.length || cartPending || checkoutPending} onClick={() => void checkout()}>{checkoutPending ? "Recording…" : "Place simulated order →"}</Button></div>{checkoutError && <p role="alert" className="rounded-xl bg-[var(--rz-danger-soft)] p-3 text-sm text-[var(--rz-danger)]">{checkoutError} Your cart remains unchanged; retry is safe.</p>}</section>}
+      </>}
     </Drawer>}
   </div>
 }

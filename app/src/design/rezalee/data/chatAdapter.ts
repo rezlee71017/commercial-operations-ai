@@ -38,7 +38,8 @@ function productReasons(product: MerchantProduct, request: ChatRequest): string 
   if (budget !== undefined) reasons.push(product.priceCents <= budget ? `Within your ${money(budget)} budget` : `${money(product.priceCents - budget)} over your stated budget`)
   if (request.context?.preferredBrands?.some(brand => brand.toLowerCase() === product.brand.toLowerCase())) reasons.push(`Your stated brand preference: ${product.brand}`)
   if (request.context?.preferredCategories?.some(category => category.toLowerCase() === product.category.toLowerCase())) reasons.push(`Your stated category: ${product.category}`)
-  if (product.stock > 0) reasons.push(`Catalog stock: ${product.stock} available`)
+  if (product.isSynthetic) reasons.push("Availability is not verified; the server checks it when quoting.")
+  else if (product.stock > 0) reasons.push(`Catalog stock: ${product.stock} available`)
   const spec = Object.entries(product.specs).slice(0, 2).map(([key, value]) => `${key}: ${value}`)
   reasons.push(...spec)
   return reasons.slice(0, 3).join(" · ") || "Relevant catalog match; review recorded specifications and limitations."
@@ -120,7 +121,6 @@ async function callRealAI(request: ChatRequest, catalog: MerchantProduct[], opti
 }
 
 function deterministicMatch(request: ChatRequest, catalog: MerchantProduct[]): ChatResponse {
-  trackEvent({ type: "ask", query: request.message })
   const sessionId = request.sessionId?.trim()
   const previousRequest = sessionId ? previousRequestBySession.get(sessionId) ?? "" : ""
   const isFollowUp = /^(?:show a cheaper option|cheaper option|lower price|less expensive|better spec(?:ification)?s?|compare (?:these options|the options|alternatives)|what goes well with (?:this|these)|show accessories|show related products|raise my budget|change my requirements|more battery|another option|anything else|under \$\s*\d+(?:\.\d+)?|with (?:this|these|my current))/i.test(request.message.trim())
@@ -177,6 +177,20 @@ function deterministicMatch(request: ChatRequest, catalog: MerchantProduct[]): C
   }
   let candidates = catalog.filter(product => !rejectedIds.has(product.id))
   if (budget !== undefined) candidates = candidates.filter(p => p.priceCents <= budget)
+  const shownIds = new Set<string>()
+  for (const turn of request.history ?? []) {
+    if (turn.role !== "user") continue
+    for (const match of turn.content.matchAll(/previously shown product IDs:\s*([a-z0-9._:, -]+)/gi)) {
+      for (const id of match[1].split(",").map(value => value.trim()).filter(Boolean)) shownIds.add(id)
+    }
+  }
+  const anchorId = [...shownIds].at(-1)
+  const anchor = catalog.find(product => product.id === anchorId)
+  const refinement = /\b(cheaper|lower price|less expensive|better|another|different|alternative|other option)\b/.test(q)
+  if (refinement && anchor) {
+    candidates = candidates.filter(product => product.kind === anchor.kind && !shownIds.has(product.id))
+    if (/\b(cheaper|lower price|less expensive)\b/.test(q)) candidates = candidates.filter(product => product.priceCents < anchor.priceCents)
+  }
   if (brand) candidates = candidates.filter(p => p.brand.toLowerCase() === brand)
   if (kind) candidates = candidates.filter(p => p.kind.toLowerCase().includes(kind) || kind.includes(p.kind.toLowerCase()))
   if (categoryHint && !kind) candidates = candidates.filter(p => p.category === categoryHint)
@@ -194,11 +208,13 @@ function deterministicMatch(request: ChatRequest, catalog: MerchantProduct[]): C
 
   if (/cheaper|lower price|less expensive/.test(q)) {
     candidates.sort((a, b) => a.priceCents - b.priceCents)
+  } else if (/\b(better|higher tier|premium)\b/.test(q)) {
+    candidates.sort((a, b) => b.priceCents - a.priceCents || a.id.localeCompare(b.id))
   } else {
-    candidates.sort((a, b) => (b.stock > 0 ? 1 : 0) - (a.stock > 0 ? 1 : 0) || a.priceCents - b.priceCents)
+    candidates.sort((a, b) => (a.isSynthetic || b.isSynthetic ? 0 : (b.stock > 0 ? 1 : 0) - (a.stock > 0 ? 1 : 0)) || a.priceCents - b.priceCents)
   }
 
-  const available = candidates.filter(p => p.stock > 0).slice(0, 4)
+  const available = candidates.filter(p => p.isSynthetic || p.stock > 0).slice(0, 3)
   const messageId = `msg-${Date.now()}`
 
   if (!available.length) {
@@ -209,7 +225,9 @@ function deterministicMatch(request: ChatRequest, catalog: MerchantProduct[]): C
       blocks: [
         {
           type: "no_match",
-          text: "I couldn't find an in-stock product that satisfies every recorded constraint. Here are nearby catalog alternatives; their compatibility is not assumed.",
+          text: refinement && anchor
+        ? `I couldn't find a different ${anchor.kind.toLowerCase()} in the catalog that meets the same constraints${/cheaper|lower price|less expensive/.test(q) ? " at a lower listed price" : ""}. I won't repeat the products already shown or invent an alternative.`
+        : "I couldn't find a catalog product that satisfies every recorded constraint. Here are nearby catalog alternatives; their compatibility and current availability are not assumed.",
           alternativeIds: alts,
         },
       ],
@@ -227,7 +245,7 @@ function deterministicMatch(request: ChatRequest, catalog: MerchantProduct[]): C
         budget !== undefined && p.priceCents <= budget ? `Within your ${money(budget)} budget` : null,
         brand && p.brand.toLowerCase() === brand ? `Brand: ${p.brand}` : null,
         kind && (p.kind.toLowerCase().includes(kind) || kind.includes(p.kind.toLowerCase())) ? `Product type: ${p.kind}` : null,
-        p.stock <= 5 ? `Only ${p.stock} units are listed in the catalog` : null,
+        p.isSynthetic ? "Availability is not verified; the server checks it when quoting." : p.stock > 0 ? "Currently listed as available" : "Currently listed as unavailable",
         ...specs.filter(t => hasWord(Object.values(p.specs).join(" ").toLowerCase(), t)).map(t => `Includes ${t.toUpperCase()}`),
       ]
         .filter(Boolean)
@@ -253,8 +271,10 @@ function deterministicMatch(request: ChatRequest, catalog: MerchantProduct[]): C
 
   const intro =
     wantsPortableWork
-      ? `I found ${available.length} in-stock catalog options that fit a portable work setup${budget !== undefined ? ` and the stated budget` : ""}. These are catalog-grounded suggestions, not live AI research. I'll only mark compatibility as confirmed when the catalog explicitly records it.`
-      : `I found ${available.length} in-stock option(s)${budget !== undefined ? ` within ${money(budget)}` : ""} using the catalog data. Compatibility is only confirmed where the catalog explicitly records it.`
+      ? `I found ${available.length} catalog options for a portable work setup${budget !== undefined ? ` within the stated budget` : ""}. Current availability is checked by the server when quoting; compatibility is only confirmed where the catalog explicitly records it.`
+      : refinement && anchor
+        ? `Here are different ${anchor.kind.toLowerCase()} options not shown earlier${/cheaper|lower price|less expensive/.test(q) ? ", with a lower listed price" : /better|higher tier|premium/.test(q) ? ". Sorted toward higher listed-price tiers; that does not prove better performance" : ""}.`
+        : `I found ${available.length} catalog option(s)${budget !== undefined ? ` within ${money(budget)}` : ""}. Current availability is checked by the server when quoting; compatibility is only confirmed where the catalog explicitly records it.`
 
   return {
     messageId,

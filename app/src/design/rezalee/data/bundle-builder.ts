@@ -23,6 +23,8 @@ const NAMED_KINDS: Array<[RegExp, string]> = [
 
 // Used when the shopper describes an activity, and to pick optional accessories.
 const SCENARIOS: Array<{ terms: RegExp; name: string; core: string[]; extras: string[] }> = [
+  // Video-call workspaces are more specific than the generic "video" creator intent.
+  { terms: /home office.*video calls?|video calls?.*(home office|work|office)|remote meetings?/i, name: "Video-call office setup", core: ["Webcams", "Headphones"], extras: ["Lighting", "Stands", "Microphones"] },
   { terms: /security|surveillance|home safety/i, name: "Home security setup", core: ["Smart cameras"], extras: ["Smart sensors", "Smart plugs"] },
   { terms: /creator|stream|podcast|video|record|photo/i, name: "Creator setup", core: ["Microphones"], extras: ["Lighting", "Tripods"] },
   { terms: /work|office|desk|study/i, name: "Work setup", core: ["Keyboards", "Mice"], extras: ["Docks and hubs", "Stands"] },
@@ -43,16 +45,21 @@ const EXTRAS_FOR: Record<string, string[]> = {
 
 const MAX_ITEMS = 4
 
-export function buildGoalBundle(goal: string, budgetCents: number, products: MerchantProduct[], fallback: Proposal): Proposal | null {
+export function buildGoalBundle(goal: string, budgetCents: number, products: MerchantProduct[], fallback: Proposal, priority: "balanced" | "lowest" | "performance" = "balanced"): Proposal | null {
   const scenario = SCENARIOS.find(item => item.terms.test(goal))
   const named = NAMED_KINDS.filter(([terms]) => terms.test(goal)).map(([, kind]) => kind)
   const required = named.length ? [...new Set(named)] : scenario?.core ?? []
   if (!required.length || required.length > MAX_ITEMS) return null
 
   const byId = new Map(products.map(product => [product.id, product]))
-  const available = products
-    .filter(product => product.stock > 0 && product.priceCents > 0)
-    .sort((a, b) => a.priceCents - b.priceCents || a.id.localeCompare(b.id))
+  const available = products.filter(product => (product.isSynthetic || product.stock > 0) && product.priceCents > 0)
+  const rankCandidates = (items: MerchantProduct[]) => [...items].sort((a, b) => {
+    if (priority === "lowest") return a.priceCents - b.priceCents || a.id.localeCompare(b.id)
+    if (priority === "performance") return Object.keys(b.specs).length - Object.keys(a.specs).length || b.priceCents - a.priceCents || a.id.localeCompare(b.id)
+    // Balanced favours the middle of the valid price range instead of defaulting to the cheapest SKU.
+    const middle = (Math.min(...items.map(item => item.priceCents)) + Math.max(...items.map(item => item.priceCents))) / 2
+    return Math.abs(a.priceCents - middle) - Math.abs(b.priceCents - middle) || a.id.localeCompare(b.id)
+  })
   const totalOf = (items: MerchantProduct[]) => items.reduce((sum, item) => sum + item.priceCents, 0)
 
   // Seller rules: an item that lists compatible products needs at least one of them in the bundle.
@@ -61,9 +68,10 @@ export function buildGoalBundle(goal: string, budgetCents: number, products: Mer
     for (let index = 0; index < result.length; index++) {
       const item = result[index]
       if (!item.compatibleWith.length || item.compatibleWith.some(id => result.some(other => other.id === id))) continue
-      const partners = item.compatibleWith.flatMap(id => byId.get(id) ?? []).filter(partner => partner.stock > 0 && partner.priceCents > 0)
+      const partners = item.compatibleWith.flatMap(id => byId.get(id) ?? []).filter(partner => (partner.isSynthetic || partner.stock > 0) && partner.priceCents > 0 && !result.some(other => other.id === partner.id))
       const allowed = [...required, ...(EXTRAS_FOR[item.kind] ?? []), ...(scenario?.extras ?? [])]
-      const partner = partners.filter(candidate => allowed.includes(candidate.kind)).sort((a, b) => allowed.indexOf(a.kind) - allowed.indexOf(b.kind) || a.priceCents - b.priceCents)[0]
+      const partner = rankCandidates(partners.filter(candidate => allowed.includes(candidate.kind)))
+        .find(candidate => totalOf(result) + candidate.priceCents <= budgetCents && result.length < MAX_ITEMS)
       if (!partner) return null
       result.push(partner)
     }
@@ -73,8 +81,11 @@ export function buildGoalBundle(goal: string, budgetCents: number, products: Mer
   // Depth-first over required types, cheapest first, until a valid combination is found.
   const pick = (index: number, chosen: MerchantProduct[]): MerchantProduct[] | null => {
     if (index === required.length) return complete(chosen)
-    for (const candidate of available.filter(product => product.kind === required[index])) {
-      if (totalOf(chosen) + candidate.priceCents > budgetCents) break
+    for (const candidate of rankCandidates(available.filter(product => product.kind === required[index]))) {
+      if (totalOf(chosen) + candidate.priceCents > budgetCents) {
+        if (priority === "lowest") break
+        continue
+      }
       const found = pick(index + 1, [...chosen, candidate])
       if (found) return found
     }
@@ -84,7 +95,7 @@ export function buildGoalBundle(goal: string, budgetCents: number, products: Mer
   let selected = pick(0, [])
   // A single named item without partners cannot form a bundle; try items that can.
   if (required.length === 1) {
-    const mains = available.filter(product => product.kind === required[0])
+    const mains = rankCandidates(available.filter(product => product.kind === required[0]))
     const withPartner = mains.map(main => complete([main])).find(items => items && items.length >= 2)
     if (withPartner) selected = withPartner
   }
@@ -94,7 +105,7 @@ export function buildGoalBundle(goal: string, budgetCents: number, products: Mer
   for (const kind of extras) {
     if (selected.length >= 3) break
     if (selected.some(item => item.kind === kind)) continue
-    for (const candidate of available.filter(product => product.kind === kind)) {
+    for (const candidate of rankCandidates(available.filter(product => product.kind === kind))) {
       const next = complete([...selected, candidate])
       if (next) { selected = next; break }
     }
@@ -104,7 +115,7 @@ export function buildGoalBundle(goal: string, budgetCents: number, products: Mer
   return {
     ...fallback,
     name: scenario?.name ?? "Goal-matched setup",
-    explanation: `In-stock catalog products for: ${goal.trim()}. Lowest-priced valid combination; the server quote checks it again.`,
+    explanation: `Catalog products selected for: ${goal.trim()}. Availability is checked by the server when quoting.  ${priority === "lowest" ? "Saver priority: lowest listed cost." : priority === "performance" ? "Pro priority: more recorded specification fields, then higher listed-price tiers; this is not a performance guarantee." : "Balanced priority: a middle-ground selection rather than price alone."} The server quote rechecks price, stock and policy.`,
     items: selected.map(product => ({ productId: product.id, qty: 1 })),
     discountPct: 0,
   }

@@ -153,6 +153,13 @@ describe("remote assistant adapter", () => {
     expect(reasons[product.id]).toContain("Within your")
     expect(reasons[product.id]).toContain(product.brand)
   })
+
+  it("does not expose seeded stock quantities in offline product recommendations", async () => {
+    const sampleProducts=products.map(product=>({...product,isSynthetic:true}))
+    const result=await sendMessage({sessionId:"sample-stock",message:"headphones"},sampleProducts,{fetchFn:vi.fn().mockRejectedValue(new Error("offline")) as unknown as typeof fetch})
+    const cards=result.blocks.find(block=>block.type==="product_cards")
+    if(cards?.type==="product_cards") for(const id of cards.productIds) expect(cards.reasons?.[id]??"").not.toMatch(/\b\d+\s+(?:units|in stock|available)\b/i)
+  })
 })
 
 

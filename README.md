@@ -8,7 +8,7 @@ An AI-assisted commerce platform with two connected experiences on one catalog a
 > **Principle: the AI proposes and explains; deterministic code validates and executes.**
 > Prices, stock, margins, discount limits, approvals and execution results never come from a language model.
 
-Built as a university project (AI course and software analysis and design course). Catalog and seeded analytics records are synthetic and are disclosed in the customer-facing footer, About panel and analytics workspace.
+Built as a university project (AI course and software analysis and design course). Seeded catalog, customer profiles, sample reviews and historical examples are synthetic; their provenance is disclosed in the About panel. Live commercial KPIs exclude synthetic and simulated checkout records.
 
 ## Status
 
@@ -27,7 +27,7 @@ A feature is marked done only when it is implemented **and** tested. The reposit
 | Python AI service: providers, router, read-only LangGraph shopping agent, FastAPI | Done, tested with mocks |
 | `POST /api/assistant`: web app to Python service to catalog tools (rate limited, token protected) | Done. Tested with mocks and once end to end locally with a scripted model. **Not yet run with a live model through the Python service** |
 | Agent evaluation harness (`npm run eval:agent`) | Done. Recorded runs: best 9 pass and 4 inconclusive, latest 3 pass and 9 inconclusive (free-tier limits). Inconclusive is never counted as a pass; reliability is **not** proven yet |
-| Website mounted at `/` (Rezalee storefront, AI Mode, compare, simulated cart, merchant workspace) | Storefront reads `/api/products` with a local catalog fallback; AI Mode calls `/api/assistant` with deterministic fallback; seller copilot streams `/api/run`; analytics and approval queue use operator APIs. Full visual and runtime verification is still required after applying this delivery |
+| Website mounted at `/` (Rezalee storefront, AI Mode, compare, simulated cart, merchant workspace) | Storefront reads `/api/products` with a local catalog fallback; AI Mode calls `/api/assistant` with deterministic fallback; seller copilot streams `/api/run`; seller order list and AI Hub use operator APIs; local quote/return previews and browser-local demand analytics are available. Full visual and runtime verification is still required after applying this delivery |
 | Supabase hosted database | Code path exists (`DATABASE_URL`); not connected to a real project |
 | Merchant/customer authentication | Not implemented; the current merchant entry is a preview gate, not authentication |
 | Cart and checkout | Simulated cart and checkout flow; no real payment or fulfilment order |

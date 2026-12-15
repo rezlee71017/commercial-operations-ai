@@ -66,7 +66,7 @@ describe("catalog API mapping", () => {
 
 describe("dynamic product claims", () => {
   it("derives legacy budget and stock/price claims from current catalog values", () => {
-    const original = products.find(product => product.id === "a1")!
+    const original = { ...products.find(product => product.id === "a1")!, isSynthetic: false }
     const underBudget = deriveDynamicProductClaims({ ...original, priceCents: 9000, strengths: ["Within a $150 budget"] })
     expect(underBudget.strengths).toContain("At or below the $150 reference price")
     expect(deriveDynamicProductClaims({ ...underBudget, priceCents: 16000 }).strengths).toContain("Above the $150 reference price")
@@ -77,5 +77,15 @@ describe("dynamic product claims", () => {
     expect(deriveDynamicProductClaims({ ...unavailable, stock: 3 }).limitation).toBe("Above the $150 reference price")
     expect(deriveDynamicProductClaims({ ...unavailable, stock: 3, priceCents: 12000 }).limitation).toBe("No recorded limitation")
     expect(deriveDynamicProductClaims({ ...deriveDynamicProductClaims(unavailable), stock: 3, priceCents: 12000 }).limitation).toBe("No recorded limitation")
+  })
+})
+
+
+describe("synthetic catalog availability claims", () => {
+  it("never turns seeded stock values into availability claims", () => {
+    const product = { ...products.find(item => item.id === "a1")!, stock: 0, strengths: ["Limited stock: 0"], limitation: "Out of stock" }
+    const result = deriveDynamicProductClaims(product)
+    expect(result.limitation).not.toMatch(/out of stock/i)
+    expect(result.strengths.join(" ")).not.toMatch(/stock/i)
   })
 })

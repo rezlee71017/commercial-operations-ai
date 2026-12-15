@@ -1,3 +1,5 @@
+import type { Proposal } from "../types"
+
 /**
  * Small, versioned browser persistence helpers for Rezalee UI preferences.
  * Safe during SSR: every browser API is guarded and failures are non-fatal.
@@ -14,7 +16,36 @@ export type PersistedKey =
   | "workspace"
   | "assistant"
   | "aiMode"
-  | "sellerLowStockThreshold";
+  | "sellerLowStockThreshold"
+  | "wishlist"
+  | "recentlyViewed"
+  | "assistantEnabled"
+  | "notificationsEnabled"
+  | "reducedMotion"
+  | "density"
+  | "productAlerts"
+  | "sellerBundleDrafts"
+  | "recentSearches"
+  | "assistantMemoryEnabled"
+  | "sellerReviews"
+  | "sellerPromotions"
+  | "customerAddresses"
+  | "customerProfileName"
+  | "customerProfileContact"
+  | "customerBudget"
+  | "customerPreferredBrands"
+  | "customerPreferredCategories"
+  | "sellerStoreName"
+  | "sellerStoreLogoUrl"
+  | "sellerStoreContact"
+  | "sellerReorderThreshold"
+  | "sellerDeliveryOptions"
+  | "sellerNotifications"
+  | "sellerAITone"
+  | "sellerApprovalPreferences"
+  | "sellerDashboardWidgets"
+  | "sellerSavedViews"
+  | "sellerPinnedCommands";
 
 type Envelope<T> = {
   version: 1;
@@ -98,7 +129,8 @@ export type StorefrontState = {
   maxPrice: number;
   stockOnly: boolean;
   sortBy?: "featured" | "price-asc" | "price-desc" | "name";
-};
+}
+export type StorefrontFilters = Omit<StorefrontState, "view">;
 
 export type AssistantMessage = {
   id: string;
@@ -115,6 +147,7 @@ export type AssistantMessage = {
   offlineFallback?: boolean;
   toolTrace?: Array<{ tool: string; resultSummary: string; ok: boolean }>;
   suggestions?: string[];
+  bundleProposal?: Proposal;
 };
 
 export type AssistantConversation = {
@@ -141,15 +174,20 @@ export type AssistantState = {
   rejectedProductIdsByConversationId?: Record<string, string[]>;
 };
 
+export function isStorefrontFilters(value: unknown): value is StorefrontFilters {
+  if (!value || typeof value !== "object") return false;
+  const state = value as Partial<StorefrontFilters>;
+  return typeof state.category === "string" && state.category.length <= 100 &&
+    typeof state.query === "string" && state.query.length <= 300 &&
+    typeof state.brand === "string" && state.brand.length <= 100 &&
+    typeof state.maxPrice === "number" && Number.isFinite(state.maxPrice) && state.maxPrice >= 1 && state.maxPrice <= 2500 &&
+    typeof state.stockOnly === "boolean" && (state.sortBy === undefined || state.sortBy === "featured" || state.sortBy === "price-asc" || state.sortBy === "price-desc" || state.sortBy === "name");
+}
+
 export function isStorefrontState(value: unknown): value is StorefrontState {
   if (!value || typeof value !== "object") return false;
   const state = value as Partial<StorefrontState>;
-  return (state.view === "Discover" || state.view === "Explore" || state.view === "Build a bundle") &&
-    typeof state.category === "string" && state.category.length <= 100 &&
-    typeof state.query === "string" && state.query.length <= 300 &&
-    typeof state.brand === "string" && state.brand.length <= 100 &&
-    typeof state.maxPrice === "number" && Number.isInteger(state.maxPrice) && state.maxPrice >= 15 && state.maxPrice <= 2500 &&
-    typeof state.stockOnly === "boolean" && (state.sortBy === undefined || state.sortBy === "featured" || state.sortBy === "price-asc" || state.sortBy === "price-desc" || state.sortBy === "name");
+  return (state.view === "Discover" || state.view === "Explore" || state.view === "Build a bundle") && isStorefrontFilters(state);
 }
 
 function isAssistantMessage(value: unknown): value is AssistantMessage {
@@ -168,7 +206,8 @@ function isAssistantMessage(value: unknown): value is AssistantMessage {
     (message.errorBlock === undefined || typeof message.errorBlock === "boolean") &&
     (message.offlineFallback === undefined || typeof message.offlineFallback === "boolean") &&
     (message.toolTrace === undefined || (Array.isArray(message.toolTrace) && message.toolTrace.every(trace => typeof trace === "object" && trace !== null && typeof trace.tool === "string" && typeof trace.resultSummary === "string" && typeof trace.ok === "boolean"))) &&
-    (message.suggestions === undefined || isStringArray(message.suggestions));
+    (message.suggestions === undefined || isStringArray(message.suggestions)) &&
+    (message.bundleProposal === undefined || (typeof message.bundleProposal === "object" && message.bundleProposal !== null && Array.isArray(message.bundleProposal.items) && message.bundleProposal.items.every(item => typeof item.productId === "string" && Number.isInteger(item.qty) && item.qty > 0) && typeof message.bundleProposal.discountPct === "number" && typeof message.bundleProposal.explanation === "string"));
 }
 
 export function isAssistantState(value: unknown): value is AssistantState {

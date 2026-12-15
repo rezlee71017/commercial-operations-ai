@@ -2,13 +2,13 @@ import { useEffect, useRef, useState, type ReactNode, type ButtonHTMLAttributes,
 import Icon from "./Icon"
 
 export function Button({ children, className = "", block = false, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { block?: boolean }) {
-  return <button {...props} className={`inline-flex min-h-11 items-center justify-center gap-3 rounded-xl bg-[var(--rz-orange)] px-5 py-3 text-sm font-semibold text-white transition hover:brightness-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rz-orange-action)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-[var(--rz-muted)] motion-reduce:transition-none ${block ? "w-full" : ""} ${className}`}>{children}</button>
+  return <button {...props} className={`inline-flex min-h-11 items-center justify-center gap-3 rounded-xl bg-[var(--rz-orange)] px-5 py-3 text-sm font-semibold text-[var(--rz-bg)] transition hover:brightness-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rz-orange-action)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-[var(--rz-muted)] motion-reduce:transition-none ${block ? "w-full" : ""} ${className}`}>{children}</button>
 }
-export function Photo({ src, alt, className = "", illustrative = false }: { src: string; alt: string; className?: string; illustrative?: boolean }) {
+export function Photo({ src, alt, className = "", illustrative = false, fallbackSrc }: { src: string; alt: string; className?: string; illustrative?: boolean; fallbackSrc?: string }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
-  const failed = failedSrc === src
-  // Always reserve the aspect box (className usually includes aspect-*) so failed and success states share the same layout footprint — no CLS.
-  if (failed) {
+  const primaryFailed = failedSrc === src
+  const fallbackFailed = Boolean(fallbackSrc && failedSrc === fallbackSrc)
+  if ((primaryFailed && (!fallbackSrc || fallbackSrc === src)) || fallbackFailed) {
     return (
       <div className={`grid place-items-center bg-[var(--rz-soft)] text-[var(--rz-text)] ${className}`} role="img" aria-label={`${alt} · Photo unavailable`}>
         <div className="p-5 text-center">
@@ -18,10 +18,11 @@ export function Photo({ src, alt, className = "", illustrative = false }: { src:
       </div>
     )
   }
+  const showFallback = primaryFailed && fallbackSrc && fallbackSrc !== src
   const showIllustrativeLabel = illustrative && (className.includes("aspect-") || className.includes("w-full") || className.includes("h-full"))
   const wrapperClass = className.includes("absolute") ? `overflow-hidden ${className}` : `relative overflow-hidden ${className}`
   return <div className={wrapperClass}>
-    <img src={src} alt={alt} onError={() => setFailedSrc(src)} decoding="async" className="h-full w-full object-cover" />
+    <img src={showFallback ? fallbackSrc : src} alt={alt} onError={() => setFailedSrc(showFallback ? fallbackSrc! : src)} decoding="async" className="h-full w-full object-cover" />
     {showIllustrativeLabel && <span className="absolute bottom-2 right-2 rounded-full bg-[var(--rz-green)]/90 px-2 py-1 text-xs font-medium text-[var(--rz-bg)] shadow-sm">Illustrative image</span>}
   </div>
 }
@@ -46,8 +47,8 @@ export function Modal({ title, children, onClose }: { title: string; children: R
     document.body.style.overflow = "hidden"
     return () => { document.removeEventListener("keydown", key); document.body.style.overflow = overflow; before?.focus() }
   }, [])
-  return <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-sm" onMouseDown={onClose}>
-    <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="dialog-title" onMouseDown={e => e.stopPropagation()} className="max-h-[90dvh] w-full max-w-4xl overflow-auto rounded-2xl bg-[var(--rz-surface)] p-6 text-[var(--rz-text)] shadow-2xl md:p-9">
+  return <div className="rz-modal-backdrop fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-sm" onMouseDown={onClose}>
+    <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="dialog-title" onMouseDown={e => e.stopPropagation()} className="rz-modal-panel max-h-[90dvh] w-full max-w-4xl overflow-auto rounded-2xl bg-[var(--rz-surface)] p-6 text-[var(--rz-text)] shadow-2xl md:p-9">
       <div className="mb-5 flex items-start justify-between gap-5"><h2 id="dialog-title" className="text-3xl font-medium tracking-tight">{title}</h2><button aria-label="Close dialog" className="grid min-h-11 min-w-11 place-items-center rounded-full border border-black/20 focus-visible:ring-2" onClick={onClose}><Icon name="close" /></button></div>{children}
     </div>
   </div>
@@ -75,11 +76,11 @@ export function Drawer({ title, children, onClose }: { title: string; children: 
     document.body.style.overflow = "hidden"
     return () => { document.removeEventListener("keydown", key); document.body.style.overflow = overflow; before?.focus() }
   }, [])
-  return <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm" onMouseDown={onClose}><aside ref={ref} role="dialog" aria-modal="true" aria-labelledby="drawer-title" onMouseDown={event => event.stopPropagation()} className="absolute inset-y-0 right-0 flex h-dvh w-full max-w-xl flex-col overflow-y-auto border-l border-[var(--rz-border)] bg-[var(--rz-surface)] p-5 text-[var(--rz-text)] shadow-2xl sm:p-7"><div className="mb-5 flex items-start justify-between gap-5"><h2 id="drawer-title" className="text-2xl font-semibold tracking-tight">{title}</h2><button aria-label="Close drawer" className="grid min-h-11 min-w-11 place-items-center rounded-full border border-[var(--rz-border)]" onClick={onClose}><Icon name="close" /></button></div>{children}</aside></div>
+  return <div className="rz-drawer-backdrop fixed inset-0 z-50 bg-black/55 backdrop-blur-sm" onMouseDown={onClose}><aside ref={ref} role="dialog" aria-modal="true" aria-labelledby="drawer-title" onMouseDown={event => event.stopPropagation()} className="rz-drawer-panel absolute inset-y-0 right-0 flex h-dvh w-full max-w-xl flex-col overflow-y-auto border-l border-[var(--rz-border)] bg-[var(--rz-surface)] p-5 text-[var(--rz-text)] shadow-2xl sm:p-7"><div className="mb-5 flex items-start justify-between gap-5"><h2 id="drawer-title" className="text-2xl font-semibold tracking-tight">{title}</h2><button aria-label="Close drawer" className="grid min-h-11 min-w-11 place-items-center rounded-full border border-[var(--rz-border)]" onClick={onClose}><Icon name="close" /></button></div>{children}</aside></div>
 }
 
 export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "brand" | "ai" | "warning" }) {
-  const tones = { neutral: "bg-[var(--rz-soft)] text-[var(--rz-muted)]", brand: "bg-[var(--rz-green-soft)] text-[var(--rz-green)]", ai: "bg-[var(--rz-purple-soft)] text-[var(--rz-purple)]", warning: "bg-[var(--rz-warning-soft)] text-[var(--rz-warning)]" }
+  const tones = { neutral: "bg-[var(--rz-soft)] text-[var(--rz-muted)]", brand: "bg-[var(--rz-green-soft)] text-[var(--rz-green)]", ai: "bg-[var(--rz-orange-soft)] text-[var(--rz-orange)]", warning: "bg-[var(--rz-warning-soft)] text-[var(--rz-warning)]" }
   return <span className={`inline-flex items-center rounded-full px-3 py-1.5 text-xs font-medium ${tones[tone]}`}>{children}</span>
 }
 export function Wordmark() {
@@ -98,7 +99,7 @@ export function Input({ className = "", ...props }: InputHTMLAttributes<HTMLInpu
 }
 
 export function EmptyState({ title, description, action, children }: { title?: string; description?: string; action?: ReactNode; children?: ReactNode }) {
-  return <div className="grid min-h-44 place-items-center rounded-2xl border border-dashed border-[var(--rz-border)] bg-[var(--rz-soft)] p-6 text-center"><div><span className="mx-auto grid h-11 w-11 place-items-center rounded-xl bg-[var(--rz-purple-soft)] text-[var(--rz-purple)]"><Icon name="spark" /></span>{title && <h3 className="mt-3 font-semibold">{title}</h3>}{children && <p className="mx-auto mt-3 max-w-md text-sm text-[var(--rz-muted)]">{children}</p>}{description && <p className="mx-auto mt-1 max-w-md text-sm text-[var(--rz-muted)]">{description}</p>}{action && <div className="mt-4">{action}</div>}</div></div>
+  return <div className="grid min-h-44 place-items-center rounded-2xl border border-dashed border-[var(--rz-border)] bg-[var(--rz-soft)] p-6 text-center"><div><span className="mx-auto grid h-11 w-11 place-items-center rounded-xl bg-[var(--rz-orange-soft)] text-[var(--rz-orange)]"><Icon name="spark" /></span>{title && <h3 className="mt-3 font-semibold">{title}</h3>}{children && <p className="mx-auto mt-3 max-w-md text-sm text-[var(--rz-muted)]">{children}</p>}{description && <p className="mx-auto mt-1 max-w-md text-sm text-[var(--rz-muted)]">{description}</p>}{action && <div className="mt-4">{action}</div>}</div></div>
 }
 
 export function Tabs<T extends string>({ value, options, onChange }: { value: T; options: readonly T[]; onChange: (value: T) => void }) {

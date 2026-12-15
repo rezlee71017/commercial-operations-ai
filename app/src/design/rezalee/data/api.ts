@@ -1,6 +1,6 @@
 import { products, categories, heroImage, money, compatibility, defaultRules, bundle, creatorBundle, checkProposal, orders } from "./demo"
 import type { Compatibility, MerchantProduct, Proposal, PublicProduct } from "../types"
-import { productImage } from "./productImages"
+import { productFallback, productImage } from "./productImages"
 
 // All UI-facing catalog access is routed through this asynchronous boundary.
 export { categories, heroImage, money, compatibility, defaultRules, bundle, creatorBundle, checkProposal, orders }
@@ -18,17 +18,26 @@ const TIMEOUT_MS = 20_000 // the first request after a server start also prepare
 const copy = (p: MerchantProduct): MerchantProduct => ({ ...p, specs: { ...p.specs }, strengths: [...p.strengths] })
 
 export function deriveDynamicProductClaims(product: MerchantProduct): MerchantProduct {
-  const hasReferencePriceClaim = product.strengths.some(value => /(?:within a \$150 budget|(?:at or below|above) the \$150 reference price)/i.test(value))
-  const strengths = product.strengths.filter(value => !/(?:within a \$150 budget|(?:at or below|above) the \$150 reference price)/i.test(value))
+  const priceClaim = /(?:within a \$150 budget|(?:at or below|above the \$150 reference price))/i
+  const hasReferencePriceClaim = product.strengths.some(value => priceClaim.test(value))
+  const strengths = product.strengths.filter(value => !priceClaim.test(value) && !(product.isSynthetic && /(?:out of stock|limited stock|in stock|units? available)/i.test(value)))
   if (hasReferencePriceClaim) strengths.push(product.priceCents <= 15_000 ? "At or below the $150 reference price" : "Above the $150 reference price")
 
   const generatedLimitation = /^(?:out of stock(?:; above the \$150 reference price)?|above the \$150 reference price|no recorded limitation)$/i.test(product.limitation)
   const legacyLimitation = /out of stock; above \$150/i.test(product.limitation)
+  const hadPriceLimitation = /above the \$150 reference price|above \$150/i.test(product.limitation) || hasReferencePriceClaim
+  if (product.isSynthetic) {
+    const retained = product.limitation.split(/[;·]/).map(value => value.trim()).filter(value => value && !/(?:out of stock|limited stock|in stock|units? available|above the \$150 reference price|above \$150)/i.test(value))
+    if (product.priceCents > 15_000 && hadPriceLimitation) retained.push("Above the $150 reference price")
+    return { ...product, strengths, limitation: retained.join(" · ") || "No recorded limitation" }
+  }
   const limitation = generatedLimitation || legacyLimitation
     ? [product.stock <= 0 ? "Out of stock" : "", product.priceCents > 15_000 ? "Above the $150 reference price" : ""].filter(Boolean).join("; ") || "No recorded limitation"
     : product.stock <= 0 && !/out of stock/i.test(product.limitation)
       ? `Out of stock · ${product.limitation || "No additional limitation recorded"}`
-      : product.limitation
+      : product.stock > 0 && /^out of stock$/i.test(product.limitation)
+        ? "No recorded limitation"
+        : product.limitation
   return { ...product, strengths, limitation }
 }
 
@@ -56,7 +65,7 @@ export function mapApiProducts(payload: unknown, costById: Map<string, number>):
     const compat: Record<string, Compatibility> = {}
     for (const c of compatibleWith) compat[c] = "confirmed"
     out.push(deriveDynamicProductClaims({
-      id, name, brand, category, kind, priceCents, costCents, stock, imageUrl: productImage(id) ?? imageUrl,
+      id, name, brand, category, kind, priceCents, costCents, stock, imageUrl: productImage(id) ?? (imageUrl.startsWith("/products/") ? productFallback(category) : imageUrl),
       isSynthetic: raw.isSynthetic === true,
       specs: specs as Record<string, string>,
       strengths, limitation, compatibleWith,

@@ -8,10 +8,16 @@ source and licence in _credits.json, regenerates data/productImages.ts and write
 an HTML review sheet with reject controls. Missing images keep their category illustration.
 
 Setup (once):  pip install requests pillow
-Key: just run the script - it asks you to paste your Pixabay key (right-click to paste in
-the terminal, then Enter) and remembers it in your home folder, outside the repo, so you
-paste it only once. (Optional: $env:PIXABAY_API_KEY or $env:PEXELS_API_KEY also work.)
-Use  --new-key  to enter a different key.
+Set PIXABAY_API_KEY or PEXELS_API_KEY in your shell environment. Keys are never saved.
+The default run processes every catalog product that lacks a reviewed local photo source.
+Completed downloads are saved after each product, so interrupted runs resume safely.
+
+PowerShell (choose one free provider key):
+  $env:PEXELS_API_KEY = "YOUR_PEXELS_KEY"
+  python scripts/fetch_product_images.py
+or
+  $env:PIXABAY_API_KEY = "YOUR_PIXABAY_KEY"
+  python scripts/fetch_product_images.py
 
 Usage (run from the repo root):
   python scripts/fetch_product_images.py --limit 5        # try 5 products first
@@ -41,11 +47,73 @@ PROVIDER = "pexels"
 BAD_ALT = re.compile(r"\b(man|men|woman|women|person|people|girl|boy|child|kid|kids|couple|lady|guy|model|selfie|portrait)\b", re.I)
 BRANDS = re.compile(r"\b(apple|iphone|ipad|macbook|airpods|samsung|galaxy|sony|bose|beats|google|pixel|nintendo|playstation|xbox|gopro|canon|nikon|dell|hp|lenovo|asus|acer|logitech|razer|jbl|amazon|alexa|echo|nest|dyson|huawei|xiaomi|garmin|fitbit|tesla|bmw|mercedes|audi|toyota|ford|lego|nike|adidas|logo)\b", re.I)
 
+# Product-type vocabulary is used to reject obviously mismatched stock photos when
+# provider metadata is available. Ambiguous/empty alt text remains review-required.
+KIND_TERMS = {
+    "phones": ("phone", "smartphone", "mobile phone"),
+    "laptops": ("laptop", "notebook computer"),
+    "tablets": ("tablet", "tablet computer"),
+    "monitors": ("monitor", "computer display", "screen"),
+    "headphones": ("headphone", "headphones", "over-ear", "headset"),
+    "earbuds": ("earbud", "earbuds", "earphone", "wireless buds"),
+    "speakers": ("speaker", "speakers", "soundbar"),
+    "chargers": ("charger", "power adapter", "charging adapter"),
+    "power banks": ("power bank", "portable charger"),
+    "keyboards": ("keyboard", "keyboards"),
+    "mechanical keyboard": ("keyboard", "mechanical keyboard"),
+    "mice": ("computer mouse", "wireless mouse", "mouse"),
+    "wireless mouse": ("computer mouse", "wireless mouse", "mouse"),
+    "microphones": ("microphone", "microphones", "mic"),
+    "webcams": ("webcam", "web camera"),
+    "webcam 4k": ("webcam", "web camera"),
+    "tripods": ("tripod", "camera tripod"),
+    "smart cameras": ("security camera", "smart camera", "surveillance camera"),
+    "dash cams": ("dash camera", "dash cam", "car camera"),
+    "routers": ("router", "wifi router"),
+    "portable routers": ("portable router", "wifi router"),
+    "smartwatches": ("smartwatch", "smart watch", "watch"),
+    "fitness bands": ("fitness tracker", "fitness band", "smart band"),
+    "trackers": ("tracker", "tracking tag", "gps tracker"),
+    "ssd": ("ssd", "solid state drive", "portable drive"),
+    "portable ssd": ("ssd", "solid state drive", "portable drive"),
+    "nas": ("nas", "network attached storage", "storage server"),
+    "lighting": ("desk light", "studio light", "led light", "lighting"),
+    "smart lighting": ("smart light", "smart bulb", "led light"),
+    "stands": ("stand", "laptop stand", "desk stand"),
+    "laptop stand": ("laptop stand", "computer stand"),
+    "laptop sleeves": ("laptop sleeve", "laptop case"),
+    "laptop sleeve": ("laptop sleeve", "laptop case"),
+    "docks and hubs": ("usb hub", "docking station", "computer dock"),
+    "usb-c hub": ("usb hub", "usb-c hub", "docking station"),
+    "docking station": ("docking station", "computer dock"),
+    "ethernet dock": ("ethernet adapter", "network dock", "usb dock"),
+    "cables": ("cable", "usb cable", "charging cable"),
+    "usb-c monitor cable": ("usb-c cable", "display cable", "monitor cable"),
+    "adapters": ("adapter", "converter", "dongle"),
+    "hubs": ("usb hub", "hub"),
+    "extenders": ("wifi extender", "network extender"),
+    "smart plugs": ("smart plug", "wifi plug"),
+    "smart sensors": ("motion sensor", "door sensor", "smart sensor"),
+    "travel adapters": ("travel adapter", "plug adapter"),
+    "travel organizers": ("travel organizer", "packing organizer"),
+    "phone mounts": ("phone mount", "car phone holder"),
+    "mounts": ("mount", "phone mount", "monitor mount"),
+    "monitor arm": ("monitor arm", "monitor mount"),
+    "stabilizers": ("camera stabilizer", "gimbal", "phone gimbal"),
+    "studio gear": ("studio equipment", "audio equipment", "camera equipment"),
+    "rings": ("ring light", "smart ring"),
+}
+
 
 def parse_products():
     s = DEMO.read_text(encoding="utf-8")
-    rows = re.findall(r'\{ id: "([a-z][a-z0-9]*)", name: "([^"]+)", brand: "([^"]+)", category: categories\[\d+\], kind: "([^"]+)"', s)
-    return [dict(id=i, name=n, brand=b, kind=k) for i, n, b, k in rows]
+    rows = re.findall(r'\{ id: "([a-z][a-z0-9]*)", name: "([^"]+)", brand: "([^"]+)", category: categories\[(\d+)\], kind: "([^"]+)"', s)
+    categories = [
+        "Audio & Sound", "Mobile & Power", "Computing & Workspace", "Smart Home & Security",
+        "Automotive Gadgets", "Travel & Portable Tech", "Creator & Photography", "Wearables",
+        "Networking & Storage", "Phones", "Tablets", "Laptops",
+    ]
+    return [dict(id=i, name=n, brand=b, category=categories[int(c)], kind=k) for i, n, b, c, k in rows]
 
 
 def _get(url, **kw):
@@ -78,6 +146,8 @@ def download(url):
 def to_webp(data, path):
     im = Image.open(io.BytesIO(data)).convert("RGB")
     w, h = im.size
+    if w < 320 or h < 240:
+        raise ValueError(f"Image is too small to use as a product photo: {w}x{h}")
     tw, th = (w, int(w * 3 / 4)) if w * 3 <= h * 4 else (int(h * 4 / 3), h)
     left, top = (w - tw) // 2, (h - th) // 2
     im = im.crop((left, top, left + tw, top + th)).resize((800, 600), Image.LANCZOS)
@@ -87,7 +157,40 @@ def to_webp(data, path):
 def product_queries(product):
     name = product["name"]
     kind = product["kind"]
-    return [f"{name} {kind} isolated product photo neutral background", f"{kind} studio product photography"]
+    category = product.get("category", "technology")
+    # First query is unique per catalog row; the second broadens recall without using a generic icon.
+    return [
+        f"{name} {kind} {category} isolated product photography neutral background no logo",
+        f"{kind} {category} professional studio product photo single item",
+        f"{kind} isolated technology product photo clean neutral background",
+    ]
+
+
+def candidate_relevant(product, candidate):
+    description = (candidate.get("alt") or "").lower()
+    if not description:
+        return True  # Keep for manual contact-sheet review; metadata is insufficient to classify.
+    normalized_kind = product.get("kind", "").lower()
+    terms = KIND_TERMS.get(normalized_kind, tuple(re.findall(r"[a-z]+", normalized_kind)))
+    matches = lambda term: re.search(r"\b" + re.escape(term) + r"\b", description) is not None
+    if terms and not any(matches(term) for term in terms):
+        return False
+    category = product.get("category", "").lower()
+    category_terms = {
+        "audio & sound": ("audio", "headphone", "earbud", "speaker", "sound", "microphone"),
+        "mobile & power": ("phone", "smartphone", "mobile phone", "mobile", "charger", "power bank", "cable"),
+        "computing & workspace": ("computer", "laptop", "monitor", "keyboard", "mouse", "desk", "usb", "webcam", "camera", "adapter", "charger"),
+        "smart home & security": ("camera", "sensor", "smart home", "security", "plug", "light"),
+        "automotive gadgets": ("car", "automotive", "dash", "vehicle"),
+        "travel & portable tech": ("travel", "portable", "adapter", "organizer"),
+        "creator & photography": ("camera", "photo", "tripod", "studio", "microphone", "light", "webcam"),
+        "wearables": ("watch", "wearable", "tracker", "fitness", "ring"),
+        "networking & storage": ("router", "network", "storage", "ssd", "nas", "ethernet", "portable"),
+        "phones": ("phone", "smartphone", "mobile"),
+        "tablets": ("tablet", "ipad"),
+        "laptops": ("laptop", "notebook", "computer"),
+    }.get(category, ())
+    return not category_terms or any(matches(term) for term in category_terms)
 
 
 def pool_for(product, cache, key):
@@ -98,9 +201,12 @@ def pool_for(product, cache, key):
     for q in qs:
         for c in search(key, q):
             if c["id"] in seen or BAD_ALT.search(c["alt"]) or BRANDS.search(c["alt"]): continue
+            if not candidate_relevant(product, c): continue
             seen.add(c["id"])
+            kind_terms = KIND_TERMS.get(product["kind"].lower(), tuple(re.findall(r"[a-z]+", product["kind"].lower())))
             tokens = set(re.findall(r"[a-z]+", " ".join(qs).lower()))
-            c["score"] = sum(1 for t in tokens if t in c["alt"].lower())
+            c["score"] = sum(3 for term in kind_terms if re.search(r"\b" + re.escape(term) + r"\b", c["alt"].lower())) + sum(1 for t in tokens if re.search(r"\b" + re.escape(t) + r"\b", c["alt"].lower()))
+            c["needs_manual_review"] = not bool(c["alt"].strip())
             c["query"] = q
             out.append(c)
         time.sleep(0.4)
@@ -118,6 +224,21 @@ def write_ts(ids):
         f"const available = new Set<string>([\n  {body},\n])\n\n"
         "export function productImage(productId: string): string | undefined {\n"
         "  return available.has(productId) ? `/products/${productId}.webp` : undefined\n"
+        "}\n\n"
+        "const fallbackByCategory: Record<string, string> = {\n"
+        '  "Audio & Sound": "/products/fallback/audio-sound.svg",\n'
+        '  "Mobile & Power": "/products/fallback/mobile-power.svg",\n'
+        '  "Computing & Workspace": "/products/fallback/computing-workspace.svg",\n'
+        '  "Smart Home & Security": "/products/fallback/smart-home.svg",\n'
+        '  "Automotive Gadgets": "/products/fallback/automotive.svg",\n'
+        '  "Travel & Portable Tech": "/products/fallback/travel.svg",\n'
+        '  "Creator & Photography": "/products/fallback/creator.svg",\n'
+        '  "Wearables": "/products/fallback/wearables.svg",\n'
+        '  "Networking & Storage": "/products/fallback/networking.svg",\n'
+        '  Phones: "/products/fallback/phones.svg", Tablets: "/products/fallback/tablets.svg", Laptops: "/products/fallback/laptops.svg",\n'
+        "}\n\n"
+        "export function productFallback(category: string): string {\n"
+        '  return fallbackByCategory[category] ?? "/products/fallback/computing-workspace.svg"\n'
         "}\n", encoding="utf-8")
 
 
@@ -134,14 +255,26 @@ def write_review(products, credits):
                       + "".join(cards), encoding="utf-8")
 
 
+def persist_progress(credits, products):
+    temp = CREDITS.with_suffix(".json.tmp")
+    temp.write_text(json.dumps(credits, indent=1, ensure_ascii=False), encoding="utf-8")
+    temp.replace(CREDITS)
+    have = {p["id"] for p in products if (OUT_DIR / f'{p["id"]}.webp').exists()}
+    write_ts(have)
+    write_review(products, credits)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int); ap.add_argument("--only"); ap.add_argument("--replace")
     ap.add_argument("--force", action="store_true"); ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--provider", choices=["auto", "pexels", "pixabay"], default="auto")
     a = ap.parse_args(argv)
     global PROVIDER
     pix, pex = os.environ.get("PIXABAY_API_KEY", ""), os.environ.get("PEXELS_API_KEY", "")
-    PROVIDER, key = ("pixabay", pix) if pix else ("pexels", pex)
+    if a.provider == "pixabay": PROVIDER, key = "pixabay", pix
+    elif a.provider == "pexels": PROVIDER, key = "pexels", pex
+    else: PROVIDER, key = ("pixabay", pix) if pix else ("pexels", pex)
     if not key and not a.dry_run:
         sys.exit('Set PIXABAY_API_KEY or PEXELS_API_KEY in your environment; keys are never written to disk.')
     products = parse_products()
@@ -154,7 +287,7 @@ def main(argv=None):
         if old: credits["banned"].append(f'{old["provider"]}:{old["photo_id"]}')
     only = set(filter(None, (a.only or "").split(","))) | replace
     targets = [p for p in products if (not only or p["id"] in only)
-               and (a.force or p["id"] in replace or p["id"] not in credits["photos"])]
+               and (a.force or p["id"] in replace or p["id"] not in credits["photos"] or not (OUT_DIR / f'{p["id"]}.webp').exists())]
     if a.limit: targets = targets[:a.limit]
     if a.dry_run:
         for p in targets: print(p["id"], p["name"], "->", product_queries(p))
@@ -165,16 +298,20 @@ def main(argv=None):
     for p in targets:
         pick = next((c for c in pool_for(p, cache, key) if f'{PROVIDER}:{c["id"]}' not in used), None)
         if not pick: missing.append(p["id"]); print("  no unused photo for", p["id"], p["name"]); continue
-        to_webp(download(pick["src"]), OUT_DIR / f'{p["id"]}.webp')
+        target = OUT_DIR / f'{p["id"]}.webp'
+        to_webp(download(pick["src"]), target)
         used.add(f'{PROVIDER}:{pick["id"]}')
         credits["photos"][p["id"]] = dict(provider=PROVIDER, photo_id=pick["id"], photographer=pick["photographer"],
                                           url=pick["url"], alt=pick["alt"], query=pick["query"], license=("Pixabay Content License" if PROVIDER == "pixabay" else "Pexels License"))
+        persist_progress(credits, products)
         print("ok", p["id"], p["name"], "<-", pick["alt"][:60])
-    CREDITS.write_text(json.dumps(credits, indent=1, ensure_ascii=False), encoding="utf-8")
-    have = {p["id"] for p in products if (OUT_DIR / f'{p["id"]}.webp').exists() and p["id"] in credits["photos"]}
-    write_ts(have); write_review(products, credits)
-    print(f"\nDone: {len(have)}/{len(products)} products have their own photo. Missing now: {len(missing)}")
+    persist_progress(credits, products)
+    have = {p["id"] for p in products if (OUT_DIR / f'{p["id"]}.webp').exists()}
+    missing_files = [p["id"] for p in products if not (OUT_DIR / f'{p["id"]}.webp').exists()]
+    print(f"\nDone: {len(have)}/{len(products)} products have a local photo. Missing local files: {len(missing_files)}; no unique source found this run: {len(missing)}")
     print("Review page: scripts/_image_review.html (open in your browser)")
+    if missing:
+        print("Run the same command again later; completed photos are saved and skipped automatically.")
 
 
 if __name__ == "__main__":

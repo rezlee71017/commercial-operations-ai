@@ -3,11 +3,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { ChatResponse, MerchantProduct } from "../../types"
 import { extractStatedBudgetCents, sendMessage } from "../../data/chatAdapter"
+import { buildGoalBundle } from "../../data/bundle-builder"
 import { trackEvent } from "../../data/events"
-import { money } from "../../data/api"
+import { productFallback } from "../../data/productImages"
+import { bundle, money } from "../../data/api"
 import { usePersistedState } from "../../hooks/usePersistedState"
 import { isAssistantState, type AssistantMessage, type AssistantMemory, type AssistantState } from "../../data/persistence"
-import { Photo, Wordmark } from "../shared/UI"
+import { Modal, Photo, Wordmark } from "../shared/UI"
+import { CompareView, ProductDetail } from "./ShoppingTools"
 import Icon from "../shared/Icon"
 
 type Msg = AssistantMessage
@@ -72,10 +75,9 @@ export default function AIChat({
   onAddToCart,
   onAddBundle,
   onCompare,
-  onOpenCompare,
   onShareCompare,
+  onOpenCart,
   selectedCompareIds,
-  onView,
   onShop,
   initialMessage = "",
   onInitialMessageHandled,
@@ -91,10 +93,9 @@ export default function AIChat({
   onAddToCart: (id: string) => void
   onAddBundle: (proposal: { items: Array<{ productId: string; qty: number }>; discountPct: number; explanation: string }) => Promise<boolean> | boolean
   onCompare: (id: string) => void
-  onOpenCompare: () => void
   onShareCompare: () => Promise<boolean>
+  onOpenCart: () => void
   selectedCompareIds: string[]
-  onView: (id: string) => void
   onShop: () => void
   initialMessage?: string
   onInitialMessageHandled?: () => void
@@ -103,6 +104,7 @@ export default function AIChat({
   onSetTheme: (mode: "light" | "dark" | "system") => void
 }) {
   const [assistant, setAssistant, assistantHydrated] = usePersistedState<AssistantState>("assistant", INITIAL_ASSISTANT_STATE, isAssistantState)
+  const [memoryEnabled, setMemoryEnabled] = usePersistedState<boolean>("assistantMemoryEnabled", true, (value): value is boolean => typeof value === "boolean")
   const [aiServiceStatus, setAiServiceStatus] = useState<"checking" | "online" | "offline" | "not_configured">("checking")
   const [input, setInput] = useState("")
   const [busy, setBusy] = useState(false)
@@ -114,17 +116,28 @@ export default function AIChat({
   const [renamingId, setRenamingId] = useState("")
   const [renameDraft, setRenameDraft] = useState("")
   const [compareNotice, setCompareNotice] = useState("")
+  const [detailProductId, setDetailProductId] = useState("")
+  const [compareOpen, setCompareOpen] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const [paletteQuery, setPaletteQuery] = useState("")
+  const [hiddenNotice, setHiddenNotice] = useState("")
+  const usedSuggestionsRef = useRef(new Set<string>())
+  const mountedRef = useRef(true)
   const bottomRef = useRef<HTMLDivElement>(null)
   const requestController = useRef<AbortController | null>(null)
   const busyRef = useRef(false)
   const byId = useMemo(() => new Map(products.map(product => [product.id, product])), [products])
+  const palettePriceMatch = paletteQuery.match(/\bunder\s+\$?(\d+(?:\.\d{1,2})?)\b/i)
+  const paletteTerm = paletteQuery.replace(/\bunder\s+\$?\d+(?:\.\d{1,2})?\b/i, "").trim()
+  const paletteMatches = paletteQuery.trim() ? products.filter(product => (!paletteTerm || `${product.name} ${product.kind} ${product.brand} ${product.category}`.toLowerCase().includes(paletteTerm.toLowerCase())) && (!palettePriceMatch || product.priceCents <= Number(palettePriceMatch[1]) * 100)).slice(0, 5) : []
   const activeConversation = assistant.conversations.find(conversation => conversation.id === assistant.activeId)
     ?? assistant.conversations[0]
   const messages = activeConversation?.messages ?? [WELCOME]
   const activeProjectIds = assistant.projectIdsByConversationId?.[activeConversation?.id ?? ""] ?? (assistant.projectIdsByConversationId ? [] : assistant.projectIds)
   const projectItems = activeProjectIds.map(id => byId.get(id)).filter((product): product is MerchantProduct => Boolean(product))
   const projectTotal = projectItems.reduce((sum, product) => sum + product.priceCents, 0)
-  const activeMemory: AssistantMemory = assistant.memoryByConversationId?.[activeConversation?.id ?? ""] ?? EMPTY_MEMORY
+  const activeMemory: AssistantMemory = memoryEnabled ? assistant.memoryByConversationId?.[activeConversation?.id ?? ""] ?? EMPTY_MEMORY : EMPTY_MEMORY
+  useEffect(() => { usedSuggestionsRef.current.clear() }, [activeConversation?.id])
   const activeViewedIds = assistant.viewedIdsByConversationId?.[activeConversation?.id ?? ""] ?? (assistant.viewedIdsByConversationId ? [] : assistant.viewedIds ?? [])
   const activeRejectedIds = assistant.rejectedProductIdsByConversationId?.[activeConversation?.id ?? ""] ?? []
   const viewedItems = activeViewedIds.map(id => byId.get(id)).filter((product): product is MerchantProduct => Boolean(product))
@@ -136,19 +149,29 @@ export default function AIChat({
   }, [messages, busy])
 
   useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); setPaletteOpen(true) }
+      if (event.key === "Escape") setPaletteOpen(false)
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [])
+
+  useEffect(() => {
     const controller = new AbortController()
+    let active = true
     fetch("/api/assistant/status", { signal: controller.signal, cache: "no-store" })
       .then(async response => {
         if (!response.ok) throw new Error("status unavailable")
         const body: unknown = await response.json()
         const status = typeof body === "object" && body !== null && "status" in body ? body.status : null
-        setAiServiceStatus(status === "online" || status === "offline" || status === "not_configured" ? status : "offline")
+        if (active) setAiServiceStatus(status === "online" || status === "offline" || status === "not_configured" ? status : "offline")
       })
-      .catch(() => { if (!controller.signal.aborted) setAiServiceStatus("offline") })
-    return () => controller.abort()
+      .catch(() => { if (active && !controller.signal.aborted) setAiServiceStatus("offline") })
+    return () => { active = false; controller.abort() }
   }, [])
 
-  useEffect(() => () => requestController.current?.abort(), [])
+  useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; requestController.current?.abort() } }, [])
 
   const updateConversation = useCallback((conversationId: string, update: (conversation: AssistantState["conversations"][number]) => AssistantState["conversations"][number]) => {
     setAssistant(current => ({
@@ -168,6 +191,7 @@ export default function AIChat({
   const send = useCallback(async (value = input) => {
     const text = value.trim()
     if (!text || busyRef.current || !activeConversation) return
+    trackEvent({ type: "ai_query", query: text })
     const conversationId = activeConversation.id
     busyRef.current = true
     const controller = new AbortController()
@@ -185,6 +209,9 @@ export default function AIChat({
       history.push({ role: "user", content: `Please respect these exclusions: ${rejectedSummary}.` })
       if (history.length > 12) history.splice(0, history.length - 12)
     }
+    const shownIds = [...new Set(activeConversation.messages.flatMap(message => [...(message.productIds ?? []), ...(message.comparisonIds ?? [])]))].slice(-24)
+    if (shownIds.length) history.push({ role: "user", content: `Previously shown product IDs: ${shownIds.join(", ")}. For requests like cheaper, better or another, do not repeat these IDs.` })
+    if (history.length > 12) history.splice(0, history.length - 12)
     const statedBudgetCents = extractStatedBudgetCents(text)
     const effectiveBudgetCents = statedBudgetCents ?? activeMemory.budgetCents
     const context = {
@@ -211,30 +238,47 @@ export default function AIChat({
       const rawResponse = await sendMessage({ sessionId: `rezalee-${conversationId}`, message: text, history, context }, products, { signal: controller.signal })
       const response = excludeRejectedProducts(rawResponse, activeRejectedIds)
       const next: Msg[] = []
+      const priorClarifyingQuestions = activeConversation?.messages.filter(message => Boolean(message.answers?.length)).length ?? 0
+      const remainingClarifyingQuestions = Math.max(0, 2 - priorClarifyingQuestions)
+      let includedClarifyingQuestions = 0
       for (const block of response.blocks) {
+        if (block.type === "clarifying_question") {
+          if (includedClarifyingQuestions >= remainingClarifyingQuestions) continue
+          includedClarifyingQuestions++
+        }
         const id = `a-${Date.now()}-${next.length}`
         if (block.type === "text") next.push({ id, role: "assistant", text: block.text, offlineFallback: response.offlineFallback, toolTrace: response.toolTrace?.map(trace => ({ tool: trace.tool, resultSummary: trace.resultSummary, ok: trace.ok })) })
-        if (block.type === "product_cards") next.push({ id, role: "assistant", productIds: block.productIds, reasons: block.reasons })
+        if (block.type === "product_cards") next.push({ id, role: "assistant", productIds: block.productIds.slice(0, 3), reasons: block.reasons })
         if (block.type === "comparison_table") next.push({ id, role: "assistant", comparisonIds: block.productIds })
         if (block.type === "no_match") next.push({ id, role: "assistant", text: block.text, productIds: block.alternativeIds, noMatch: true, offlineFallback: response.offlineFallback })
         if (block.type === "clarifying_question") next.push({ id, role: "assistant", text: block.question, answers: block.answers })
         if (block.type === "shopping_project") next.push({ id, role: "assistant", projectTitle: block.title, productIds: block.productIds, budgetCents: block.budgetCents })
         if (block.type === "error") next.push({ id, role: "assistant", text: block.text, errorBlock: true })
       }
-      if (response.suggestions?.length) next.push({ id: `suggestions-${Date.now()}`, role: "assistant", suggestions: response.suggestions })
+      if (response.suggestions?.length && next.length) {
+        const latestReply = [...next].reverse().find(message => message.role === "assistant" && (message.text || message.answers?.length))
+        const unused = response.suggestions.filter(suggestion => !usedSuggestionsRef.current.has(suggestion.toLowerCase()))
+        if (latestReply && unused.length) latestReply.suggestions = unused.slice(0, 3)
+      }
+      if (/\b(set ?up|bundle|home office|video calls?|workspace|travel setup|gaming setup|creator setup)\b/i.test(text)) {
+        const priority = /\b(saver|cheapest|lowest price)\b/i.test(text) ? "lowest" : /\b(pro|performance|premium)\b/i.test(text) ? "performance" : "balanced"
+        const budgetCents = activeMemory.budgetCents ?? extractStatedBudgetCents(text) ?? Number.MAX_SAFE_INTEGER
+        const memoryFilteredProducts = products.filter(product => (!activeMemory.preferredCategories.length || activeMemory.preferredCategories.includes(product.category)) && (!activeMemory.preferredBrands.length || activeMemory.preferredBrands.some(brand => product.brand.toLowerCase().includes(brand.toLowerCase()))))
+        const goalProposal = buildGoalBundle(text, budgetCents, memoryFilteredProducts, bundle, priority)
+        const latestReply = [...next].reverse().find(message => message.role === "assistant" && !message.errorBlock)
+        if (goalProposal && latestReply) latestReply.bundleProposal = goalProposal
+      }
       if (next.length) appendMessages(conversationId, next)
     } catch {
-      if (controller.signal.aborted) {
-        setError("Request stopped. You can send another message when ready.")
-        setRetryPrompt(text)
-      } else {
+      // Navigating away or pressing Stop is an intentional cancellation, not a user-facing failure.
+      if (!controller.signal.aborted && mountedRef.current) {
         setError("The assistant request could not be completed. Retry in a moment.")
         setRetryPrompt(text)
       }
     } finally {
       if (requestController.current === controller) requestController.current = null
       busyRef.current = false
-      setBusy(false)
+      if (mountedRef.current) setBusy(false)
     }
   }, [byId, input, activeConversation, activeMemory, initialProductId, cartLines, activeViewedIds, activeRejectedIds, selectedCompareIds, setAssistant, products, appendMessages])
 
@@ -255,6 +299,7 @@ export default function AIChat({
   }, [initialMessage, assistantHydrated, send, onInitialMessageHandled])
 
   const newChat = () => {
+    usedSuggestionsRef.current.clear()
     const id = `conversation-${Date.now()}`
     setAssistant(current => ({ ...current, activeId: id, conversations: [makeConversation(id), ...current.conversations].slice(0, 30), projectIdsByConversationId: { ...(current.projectIdsByConversationId ?? { [current.activeId]: current.projectIds }), [id]: [] }, viewedIdsByConversationId: { ...(current.viewedIdsByConversationId ?? { [current.activeId]: current.viewedIds ?? [] }), [id]: [] }, rejectedProductIdsByConversationId: { ...(current.rejectedProductIdsByConversationId ?? {}), [id]: [] } }))
     setInput("")
@@ -296,7 +341,7 @@ export default function AIChat({
       const currentIds = current.viewedIdsByConversationId?.[activeConversation.id] ?? (current.viewedIdsByConversationId ? [] : current.viewedIds ?? [])
       return { ...current, viewedIdsByConversationId: { ...(current.viewedIdsByConversationId ?? { [activeConversation.id]: current.viewedIds ?? [] }), [activeConversation.id]: [id, ...currentIds.filter(item => item !== id)].slice(0, 20) } }
     })
-    onView(id)
+    setDetailProductId(id)
   }
 
   const updateMemory = (patch: Partial<AssistantMemory>) => {
@@ -379,9 +424,8 @@ export default function AIChat({
 
   const addAllToCart = () => {
     projectItems.forEach(product => {
-      if (product.stock > 0) {
+      if (product.isSynthetic || product.stock > 0) {
         onAddToCart(product.id)
-        trackEvent({ type: "add_to_cart", productId: product.id })
       }
     })
   }
@@ -400,20 +444,35 @@ export default function AIChat({
     return !query || conversation.title.toLowerCase().includes(query) || conversation.messages.some(message => message.text?.toLowerCase().includes(query))
   })
 
+  const runPaletteCommand = () => {
+    const command = paletteQuery.trim().toLowerCase()
+    if (!command) return
+    if (/^(show|open) (my )?(cart|bag)$/.test(command)) { setPaletteOpen(false); onOpenCart(); return }
+    if (/^(toggle|switch) (the )?theme$/.test(command)) { setPaletteOpen(false); onSetTheme(themeMode === "dark" ? "light" : "dark"); return }
+    if (/^(compare|compare these|compare selected)$/.test(command)) {
+      const candidates = paletteMatches.length >= 2 ? paletteMatches.slice(0, 4) : products.filter(product => selectedCompareIds.includes(product.id))
+      if (candidates.length < 2) { setError("Choose at least two catalog products before running a comparison."); return }
+      candidates.forEach(product => { if (!selectedCompareIds.includes(product.id)) onCompare(product.id) })
+      setPaletteOpen(false); setCompareOpen(true); return
+    }
+    setPaletteOpen(false)
+    void send(paletteQuery)
+  }
+
   return (
     <div data-theme={darkTheme ? "dark" : "light"} className="min-h-screen bg-[var(--rz-bg)] text-[var(--rz-text)]">
       <header className="sticky top-0 z-30 border-b border-[var(--rz-border)] bg-[var(--rz-surface)]/95 backdrop-blur">
         <div className="mx-auto flex max-w-[1500px] items-center justify-between gap-3 px-4 py-3 md:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <button onClick={onShop} aria-label="Return to Rezalee storefront" className="shrink-0"><Wordmark /></button>
-            <span className="hidden rounded-full bg-[var(--rz-purple-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--rz-purple)] sm:inline-flex">AI Mode</span>
+            <span className="hidden rounded-full bg-[var(--rz-orange-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--rz-orange)] sm:inline-flex">AI Mode</span>
             <span role="status" aria-live="polite" className="inline-flex rounded-full border border-[var(--rz-border)] px-2 py-1.5 text-[10px] sm:px-3 sm:text-xs">{aiServiceStatus === "checking" ? "AI checking" : aiServiceStatus === "online" ? "AI online" : aiServiceStatus === "not_configured" ? "AI setup needed" : "AI offline"}</span>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <button onClick={() => setHistoryOpen(value => !value)} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs lg:hidden" aria-expanded={historyOpen}>History</button>
-            <button onClick={() => setContextOpen(value => !value)} aria-expanded={contextOpen} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs">Memory & Context</button><label className="sr-only" htmlFor="ai-theme">Color theme</label><select id="ai-theme" aria-label="Color theme" value={themeMode} onChange={event => onSetTheme(event.target.value as "light" | "dark" | "system")} className="min-h-10 rounded-lg border border-[var(--rz-border)] bg-[var(--rz-surface)] px-2 text-xs"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
-            <button onClick={onOpenCompare} disabled={selectedCompareIds.length < 2} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs disabled:opacity-40">Compare {selectedCompareIds.length}</button>
-            <span className="relative grid h-10 w-10 place-items-center rounded-full border border-[var(--rz-border)] text-sm" aria-label={`${cartCount} items in cart`}>🛒{cartCount > 0 && <span className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-[var(--rz-orange)] text-xs text-white">{cartCount}</span>}</span>
+            <button onClick={() => setContextOpen(value => !value)} aria-expanded={contextOpen} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs">Memory & Context</button><button type="button" onClick={() => onSetTheme(themeMode === "dark" ? "light" : "dark")} aria-label={themeMode === "dark" ? "Switch to light theme" : "Switch to dark theme"} title={themeMode === "dark" ? "Light theme" : "Dark theme"} className="grid min-h-10 min-w-10 place-items-center rounded-lg border border-[var(--rz-border)] bg-[var(--rz-surface)] text-lg">{themeMode === "dark" ? "☀" : "☾"}</button>
+            <button onClick={() => setCompareOpen(true)} disabled={selectedCompareIds.length < 2} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs disabled:opacity-40">Compare {selectedCompareIds.length}</button>
+            <span className="relative grid h-10 w-10 place-items-center rounded-full border border-[var(--rz-border)] text-sm" aria-label={`${cartCount} items in cart`}>🛒{cartCount > 0 && <span className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-[var(--rz-orange)] text-xs text-[var(--rz-bg)]">{cartCount}</span>}</span>
           </div>
         </div>
       </header>
@@ -451,19 +510,20 @@ export default function AIChat({
                   <div className={`min-w-0 max-w-[min(100%,48rem)] rounded-2xl p-4 sm:p-5 ${message.role === "user" ? "bg-[var(--rz-green)] text-[var(--rz-bg)]" : "border border-[var(--rz-border)] bg-[var(--rz-surface)]"}`}>
                     {message.role === "user" && <><p className="mb-1 text-xs opacity-70">You</p>{activeConversation?.messages.at(-1)?.id === message.id && <button type="button" onClick={() => editLastUserMessage(message.id, message.text ?? "")} className="mb-2 min-h-8 rounded-md border border-white/30 px-2 text-[11px] underline">Edit message</button>}</>}
                     {message.text && <p className={`text-sm leading-6 ${message.errorBlock ? "text-[var(--rz-danger)]" : ""}`}>{message.text}</p>}
+                    {message.bundleProposal && <section className="mt-4 rounded-xl border border-[var(--rz-orange)]/40 rz-ai-soft p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--rz-orange)]">Goal-based setup</p><h3 className="mt-1 text-sm font-semibold">{message.bundleProposal.name}</h3></div><span className="rounded-full bg-[var(--rz-surface)] px-2 py-1 text-[10px]">{message.bundleProposal.items.length} products</span></div><div className="mt-3 space-y-2">{message.bundleProposal.items.map(line => { const product = byId.get(line.productId); return product ? <div key={line.productId} className="flex items-center gap-2 text-xs"><Photo src={product.imageUrl} alt={product.name} fallbackSrc={productFallback(product.category)} className="h-9 w-9 rounded-md"/><span className="min-w-0 flex-1">{product.name} × {line.qty}</span><strong>{money(product.priceCents * line.qty)}</strong></div> : null })}</div><p className="mt-3 text-[10px] leading-5 text-[var(--rz-muted)]">{message.bundleProposal.explanation} Listed catalog total only; the server must refresh the quote before adding.</p><button disabled={cartPending} onClick={() => void onAddBundle(message.bundleProposal!)} className="mt-3 min-h-10 rounded-lg bg-[var(--rz-orange-action)] px-4 text-xs font-semibold text-[var(--rz-bg)]">Quote and add setup →</button></section>}
                     {message.projectTitle && <div className="mb-2 rounded-xl border border-[var(--rz-border)] bg-[var(--rz-bg)] p-3"><p className="text-xs font-semibold uppercase tracking-wide text-[var(--rz-orange)]">Shopping project</p><p className="mt-1 font-semibold">{message.projectTitle}</p>{message.budgetCents !== undefined && <p className="mt-1 text-xs text-[var(--rz-muted)]">Target budget: {money(message.budgetCents)}</p>}</div>}
                     {message.productIds && message.productIds.length > 0 && <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{message.productIds.map(id => {
                       const product = byId.get(id)
                       if (!product) return null
                       return <div key={id} className="overflow-hidden rounded-xl border border-[var(--rz-border)] bg-[var(--rz-bg)]">
-                        <button onClick={() => handleView(id)} className="block w-full text-left"><Photo src={product.imageUrl} alt={product.name} className="aspect-[4/3] w-full" /><div className="p-3"><p className="text-xs text-[var(--rz-muted)]">{product.category} · {product.brand}</p><p className="mt-1 font-medium leading-snug">{product.name}</p><p className="mt-1 text-sm font-semibold">{money(product.priceCents)}</p><p className="mt-1 text-xs text-[var(--rz-muted)]">{product.stock > 0 ? `${product.stock} in stock` : "Currently out of stock"}</p>{activeMemory.budgetCents !== undefined && product.priceCents > activeMemory.budgetCents && <p className="mt-2 inline-flex rounded-full bg-[var(--rz-warning-soft)] px-2 py-1 text-[10px] font-semibold text-[var(--rz-warning)]">Over your stated budget</p>}{message.reasons?.[id] && <p className="mt-2 line-clamp-2 text-xs text-[var(--rz-muted)]">{message.reasons[id]}</p>}</div></button>
-                        <div className="flex flex-wrap gap-2 border-t border-[var(--rz-border)] p-2"><button onClick={() => { onAddToCart(id); trackEvent({ type: "add_to_cart", productId: id }) }} disabled={product.stock < 1 || cartPending} className="min-h-10 flex-1 rounded-lg bg-[var(--rz-green)] px-2 text-xs font-medium text-[var(--rz-bg)] disabled:opacity-40">Add to cart</button><button onClick={() => handleCompare(id)} aria-pressed={selectedCompareIds.includes(id)} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs">{selectedCompareIds.includes(id) ? "✓ Compared" : "Compare"}</button><button onClick={() => handleView(id)} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs">View details</button><button onClick={() => addProject(id)} aria-pressed={activeProjectIds.includes(id)} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs" aria-label="Save to shopping project">{activeProjectIds.includes(id) ? "✓ Saved" : "+ Save"}</button><button onClick={() => activeRejectedIds.includes(id) ? allowProductAgain(id) : rejectProduct(id)} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-2 text-[11px]" aria-label={activeRejectedIds.includes(id) ? "Allow this product again" : "Not interested in this product"}>{activeRejectedIds.includes(id) ? "Undo avoid" : "Not for me"}</button></div>
+                        <button onClick={() => handleView(id)} className="block w-full text-left"><Photo src={product.imageUrl} alt={product.name} fallbackSrc={productFallback(product.category)} className="aspect-[4/3] w-full" /><div className="p-3"><p className="text-xs text-[var(--rz-muted)]">{product.category} · {product.brand}</p><p className="mt-1 font-medium leading-snug">{product.name}</p><p className="mt-1 text-sm font-semibold">{money(product.priceCents)}</p><p className="mt-1 text-xs text-[var(--rz-muted)]">{product.isSynthetic ? "Availability not verified" : product.stock > 0 ? `${product.stock} in stock` : "Currently out of stock"}</p>{activeMemory.budgetCents !== undefined && product.priceCents > activeMemory.budgetCents && <p className="mt-2 inline-flex rounded-full bg-[var(--rz-warning-soft)] px-2 py-1 text-[10px] font-semibold text-[var(--rz-warning)]">Over your stated budget</p>}{message.reasons?.[id] && <p className="mt-2 line-clamp-2 text-xs text-[var(--rz-muted)]">{message.reasons[id]}</p>}</div></button>
+                        <div className="flex flex-wrap gap-2 border-t border-[var(--rz-border)] p-2"><button onClick={() => onAddToCart(id)} disabled={(!product.isSynthetic && product.stock < 1) || cartPending} className="min-h-10 flex-1 rounded-lg bg-[var(--rz-green)] px-2 text-xs font-medium text-[var(--rz-bg)] disabled:opacity-40">Add to cart</button><button onClick={() => handleCompare(id)} aria-pressed={selectedCompareIds.includes(id)} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs">{selectedCompareIds.includes(id) ? "✓ Compared" : "Compare"}</button><button onClick={() => handleView(id)} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs">Details</button><button onClick={() => addProject(id)} aria-pressed={activeProjectIds.includes(id)} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs" aria-label="Add to my setup">{activeProjectIds.includes(id) ? "✓ In my setup" : "+ Add to my setup"}</button><button onClick={() => { if (activeRejectedIds.includes(id)) { allowProductAgain(id); setHiddenNotice("") } else { rejectProduct(id); setHiddenNotice(id) } }} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-2 text-[11px]" aria-label={activeRejectedIds.includes(id) ? "Undo hide product" : "Hide product"}>{activeRejectedIds.includes(id) ? "Hidden · Undo" : "Hide"}</button></div>
                       </div>
                     })}</div>}
-                    {message.comparisonIds && message.comparisonIds.length > 1 && <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[28rem] text-left text-xs"><thead><tr className="border-b border-[var(--rz-border)] text-[var(--rz-muted)]"><th className="py-2 pr-3">Feature</th>{message.comparisonIds.map(id => <th key={id} className="py-2 pr-3">{byId.get(id)?.name ?? "Unavailable product"}</th>)}</tr></thead><tbody>{["price", "stock", "brand", "kind"].map(key => <tr key={key} className="border-b border-[var(--rz-border)]/60"><td className="py-2 pr-3 capitalize text-[var(--rz-muted)]">{key}</td>{message.comparisonIds!.map(id => { const product = byId.get(id); if (!product) return <td key={id}>—</td>; const value = key === "price" ? money(product.priceCents) : key === "stock" ? `${product.stock}` : key === "brand" ? product.brand : product.kind; return <td key={id} className="py-2 pr-3">{value}</td> })}</tr>)}</tbody></table></div>}
-                    {message.answers && message.answers.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{message.answers.map(answer => <button key={answer} onClick={() => send(answer)} className="min-h-9 rounded-full border border-[var(--rz-border)] px-3 py-1.5 text-xs hover:border-[var(--rz-orange)]">{answer}</button>)}</div>}{message.suggestions && message.suggestions.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{message.suggestions.map(answer => <button key={answer} onClick={() => send(answer)} disabled={busy} className="min-h-9 rounded-full border border-[var(--rz-orange)]/40 px-3 py-1.5 text-xs text-[var(--rz-orange)] disabled:opacity-50">{answer}</button>)}</div>}{message.offlineFallback && <p className="mt-3 inline-flex rounded-full bg-[var(--rz-bg)] px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--rz-muted)]">AI unavailable · offline suggestions</p>}{message.toolTrace && message.toolTrace.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{message.toolTrace.map((trace, index) => <span key={`${trace.tool}-${index}`} className="rounded-full border border-[var(--rz-border)] px-2 py-1 text-[10px] text-[var(--rz-muted)]">{trace.ok ? "✓" : "!"} {trace.tool.replaceAll("_", " ")}</span>)}</div>}
+                    {message.comparisonIds && message.comparisonIds.length > 1 && <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[28rem] text-left text-xs"><thead><tr className="border-b border-[var(--rz-border)] text-[var(--rz-muted)]"><th className="py-2 pr-3">Feature</th>{message.comparisonIds.map(id => <th key={id} className="py-2 pr-3">{byId.get(id)?.name ?? "Unavailable product"}</th>)}</tr></thead><tbody>{["price", "stock", "brand", "kind"].map(key => <tr key={key} className="border-b border-[var(--rz-border)]/60"><td className="py-2 pr-3 capitalize text-[var(--rz-muted)]">{key}</td>{message.comparisonIds!.map(id => { const product = byId.get(id); if (!product) return <td key={id}>—</td>; const value = key === "price" ? money(product.priceCents) : key === "stock" ? (product.isSynthetic ? "Not verified" : `${product.stock}`) : key === "brand" ? product.brand : product.kind; return <td key={id} className="py-2 pr-3">{value}</td> })}</tr>)}</tbody></table></div>}
+                    {(message.answers?.length || message.suggestions?.length) && message.id === messages.at(-1)?.id && messages.at(-1)?.role === "assistant" && <div className="mt-3 flex flex-wrap gap-2">{[...new Set([...(message.answers ?? []), ...(message.suggestions ?? [])])].filter(answer => !usedSuggestionsRef.current.has(answer.toLowerCase())).map(answer => <button key={answer} onClick={() => { usedSuggestionsRef.current.add(answer.toLowerCase()); void send(answer) }} disabled={busy} className="min-h-9 rounded-full border border-[var(--rz-orange)]/40 px-3 py-1.5 text-xs text-[var(--rz-orange)] disabled:opacity-50">{answer}</button>)}</div>}{message.offlineFallback && <p className="mt-3 inline-flex rounded-full bg-[var(--rz-bg)] px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--rz-muted)]">AI unavailable · offline suggestions</p>}{message.toolTrace && message.toolTrace.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{message.toolTrace.map((trace, index) => <span key={`${trace.tool}-${index}`} className="rounded-full border border-[var(--rz-border)] px-2 py-1 text-[10px] text-[var(--rz-muted)]">{trace.ok ? "✓" : "!"} {trace.tool.replaceAll("_", " ")}</span>)}</div>}
                   </div>
-                  {message.role === "user" && <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--rz-orange)] text-xs font-bold text-white">You</div>}
+                  {message.role === "user" && <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--rz-orange)] text-xs font-bold text-[var(--rz-bg)]">You</div>}
                 </article>
               ))}
               {busy && <div className="flex gap-3"><div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--rz-green)] text-sm font-bold text-[var(--rz-bg)]">R</div><div className="flex items-center gap-2 rounded-2xl border border-[var(--rz-border)] bg-[var(--rz-surface)] px-4 py-3"><span className="h-2 w-2 animate-pulse rounded-full bg-[var(--rz-orange)]"/><span className="text-xs text-[var(--rz-muted)]">Checking catalog and preparing an answer…</span><button onClick={stop} className="ml-2 min-h-8 rounded-md border border-[var(--rz-border)] px-2 text-xs">Stop</button></div></div>}
@@ -475,7 +535,7 @@ export default function AIChat({
             {messages.length <= 1 && <section className="mt-8"><p className="mb-3 text-center text-xs font-semibold uppercase tracking-[.16em] text-[var(--rz-muted)]">Try a starting point</p><div className="grid gap-2 sm:grid-cols-2">{PROMPTS.map(prompt => <button key={prompt} onClick={() => send(prompt)} disabled={busy} className="min-h-12 rounded-xl border border-[var(--rz-border)] bg-[var(--rz-surface)] px-4 py-3 text-left text-sm transition hover:border-[var(--rz-orange)] disabled:opacity-50">{prompt} <span className="float-right text-[var(--rz-orange)]">↗</span></button>)}</div></section>}
           </section>
 
-          {projectItems.length > 0 && <section className="mx-auto mt-10 max-w-4xl rounded-2xl border border-[var(--rz-border)] bg-[var(--rz-surface)] p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wider text-[var(--rz-muted)]">Saved shopping project</p><p className="mt-1 text-sm">{projectItems.length} products · {money(projectTotal)} · current catalog prices</p></div><button onClick={addAllToCart} disabled={cartPending} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs font-semibold">Add individually</button><button onClick={() => void onAddBundle({ items: projectItems.filter(product => product.stock > 0).map(product => ({ productId: product.id, qty: 1 })), discountPct: 0, explanation: "Customer-curated setup. Server quote and stock/policy checks are applied before adding to cart." })} disabled={cartPending || projectItems.filter(product => product.stock > 0).length < 2} className="min-h-10 rounded-lg bg-[var(--rz-orange-action)] px-3 text-xs font-semibold text-[var(--rz-bg)]">Quote setup</button></div><div className="mt-4 grid gap-3 sm:grid-cols-2">{projectItems.map(product => <div key={product.id} className="flex items-center gap-3 border-t border-[var(--rz-border)] pt-3"><Photo src={product.imageUrl} alt={product.name} className="h-14 w-14 rounded-lg"/><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{product.name}</p><p className="text-xs text-[var(--rz-muted)]">{money(product.priceCents)}</p></div><button onClick={() => addProject(product.id)} className="min-h-9 px-2 text-xs underline">Remove</button></div>)}</div></section>}
+          {projectItems.length > 0 && <section className="mx-auto mt-10 max-w-4xl rounded-2xl border border-[var(--rz-border)] bg-[var(--rz-surface)] p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wider text-[var(--rz-muted)]">Saved shopping project</p><p className="mt-1 text-sm">{projectItems.length} products · {money(projectTotal)} · current catalog prices</p></div><button onClick={addAllToCart} disabled={cartPending} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs font-semibold">Add individually</button><button onClick={() => void onAddBundle({ items: projectItems.filter(product => product.isSynthetic || product.stock > 0).map(product => ({ productId: product.id, qty: 1 })), discountPct: 0, explanation: "Customer-curated setup. Server quote and stock/policy checks are applied before adding to cart." })} disabled={cartPending || projectItems.filter(product => product.isSynthetic || product.stock > 0).length < 2} className="min-h-10 rounded-lg bg-[var(--rz-orange-action)] px-3 text-xs font-semibold text-[var(--rz-bg)]">Quote setup</button></div><div className="mt-4 grid gap-3 sm:grid-cols-2">{projectItems.map(product => <div key={product.id} className="flex items-center gap-3 border-t border-[var(--rz-border)] pt-3"><Photo src={product.imageUrl} alt={product.name} fallbackSrc={productFallback(product.category)} className="h-14 w-14 rounded-lg"/><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{product.name}</p><p className="text-xs text-[var(--rz-muted)]">{money(product.priceCents)}</p></div><button onClick={() => addProject(product.id)} className="min-h-9 px-2 text-xs underline">Remove</button></div>)}</div></section>}
         </main>
       </div>
 
@@ -484,12 +544,13 @@ export default function AIChat({
         <aside aria-label="Memory and context" className="fixed inset-y-0 right-0 z-40 w-[min(92vw,360px)] overflow-y-auto border-l border-[var(--rz-border)] bg-[var(--rz-surface)] p-5 pt-20 shadow-2xl">
           <div className="flex items-start justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wider text-[var(--rz-orange)]">This conversation</p><h2 className="mt-1 text-xl font-semibold">Memory & Context</h2></div><button onClick={() => setContextOpen(false)} aria-label="Close context panel" className="min-h-10 min-w-10 rounded-lg border border-[var(--rz-border)]">×</button></div>
           <p className="mt-2 text-xs leading-5 text-[var(--rz-muted)]">Only preferences you enter and actions you take are used. Product prices and stock are re-read from the catalog on the server.</p>
-          <div className="mt-6 space-y-4">
-            <label className="block text-xs font-semibold">Stated budget (USD)<input type="number" min="1" max="1000000" value={activeMemory.budgetCents === undefined ? "" : (activeMemory.budgetCents / 100).toString()} onChange={event => { const value = Number(event.target.value); updateMemory({ budgetCents: Number.isSafeInteger(Math.round(value * 100)) && value > 0 ? Math.round(value * 100) : undefined }) }} placeholder="Not set" className="mt-2 min-h-11 w-full rounded-lg border border-[var(--rz-border)] bg-[var(--rz-bg)] px-3 text-sm font-normal" /></label>
-            <label className="block text-xs font-semibold">Preferred categories<input value={activeMemory.preferredCategories.join(", ")} onChange={event => updateMemory({ preferredCategories: event.target.value.split(",").map(item => item.trim()).filter(Boolean).slice(0, 10) })} placeholder="Audio, Computing" className="mt-2 min-h-11 w-full rounded-lg border border-[var(--rz-border)] bg-[var(--rz-bg)] px-3 text-sm font-normal" /></label>
-            <label className="block text-xs font-semibold">Preferred brands<input value={activeMemory.preferredBrands.join(", ")} onChange={event => updateMemory({ preferredBrands: event.target.value.split(",").map(item => item.trim()).filter(Boolean).slice(0, 10) })} placeholder="Brand names you stated" className="mt-2 min-h-11 w-full rounded-lg border border-[var(--rz-border)] bg-[var(--rz-bg)] px-3 text-sm font-normal" /></label>
+          <div className="mt-6 space-y-4"><label className="flex items-center justify-between gap-3 text-xs font-semibold">Use memory in this assistant<input type="checkbox" checked={memoryEnabled} onChange={event => setMemoryEnabled(event.target.checked)} /></label>{!memoryEnabled && <p className="rounded-lg bg-[var(--rz-warning-soft)] p-3 text-xs text-[var(--rz-warning)]">Memory is off. Saved preferences are not included in recommendations until you turn it on again.</p>}
+            <label className="block text-xs font-semibold">Stated budget (USD)<input type="number" min="1" max="1000000" disabled={!memoryEnabled} value={activeMemory.budgetCents === undefined ? "" : (activeMemory.budgetCents / 100).toString()} onChange={event => { const value = Number(event.target.value); updateMemory({ budgetCents: Number.isSafeInteger(Math.round(value * 100)) && value > 0 ? Math.round(value * 100) : undefined }) }} placeholder="Not set" className="mt-2 min-h-11 w-full rounded-lg border border-[var(--rz-border)] bg-[var(--rz-bg)] px-3 text-sm font-normal" /></label>
+            <label className="block text-xs font-semibold">Preferred categories<input disabled={!memoryEnabled} value={activeMemory.preferredCategories.join(", ")} onChange={event => updateMemory({ preferredCategories: event.target.value.split(",").map(item => item.trim()).filter(Boolean).slice(0, 10) })} placeholder="Audio, Computing" className="mt-2 min-h-11 w-full rounded-lg border border-[var(--rz-border)] bg-[var(--rz-bg)] px-3 text-sm font-normal" /></label>
+            <label className="block text-xs font-semibold">Preferred brands<input disabled={!memoryEnabled} value={activeMemory.preferredBrands.join(", ")} onChange={event => updateMemory({ preferredBrands: event.target.value.split(",").map(item => item.trim()).filter(Boolean).slice(0, 10) })} placeholder="Brand names you stated" className="mt-2 min-h-11 w-full rounded-lg border border-[var(--rz-border)] bg-[var(--rz-bg)] px-3 text-sm font-normal" /></label>
             <button onClick={clearContext} className="min-h-10 w-full rounded-lg border border-red-300 px-3 text-xs font-semibold text-[var(--rz-danger)]">Clear saved preferences & viewed history</button>
           </div>
+          <section className="mt-7 border-t border-[var(--rz-border)] pt-5"><h3 className="text-sm font-semibold">Liked / saved products</h3>{projectItems.length ? projectItems.map(product=><div key={product.id} className="mt-2 flex items-center justify-between gap-2 text-xs"><span className="truncate">{product.name}</span><button onClick={()=>addProject(product.id)} className="min-h-8 px-2 underline">Remove</button></div>) : <p className="mt-2 text-xs text-[var(--rz-muted)]">Use “Add to my setup” on any recommendation to save it here.</p>}</section>
           <section className="mt-7 border-t border-[var(--rz-border)] pt-5"><h3 className="text-sm font-semibold">Cart context</h3>{cartItems.length ? cartItems.map(line => <p key={line.productId} className="mt-2 text-xs text-[var(--rz-muted)]">{line.product.name} × {line.qty}</p>) : <p className="mt-2 text-xs text-[var(--rz-muted)]">Your cart is empty.</p>}<p className="mt-3 text-xs text-[var(--rz-muted)]">Current cart value: {money(cartTotalCents)}. {activeMemory.budgetCents !== undefined ? (cartTotalCents <= activeMemory.budgetCents ? "Within your stated budget." : "Over your stated budget.") : "Set a budget above to compare this total."}</p></section>
           <section className="mt-6 border-t border-[var(--rz-border)] pt-5"><h3 className="text-sm font-semibold">Avoided products</h3>{activeRejectedIds.length ? activeRejectedIds.map(id => { const product = byId.get(id); return <div key={id} className="mt-2 flex items-center justify-between gap-2 text-xs"><span className="truncate">{product?.name ?? id}</span><button onClick={() => allowProductAgain(id)} className="min-h-8 px-2 underline">Allow again</button></div> }) : <p className="mt-2 text-xs text-[var(--rz-muted)]">No products excluded from this conversation.</p>}</section>
     <section className="mt-6 border-t border-[var(--rz-border)] pt-5"><h3 className="text-sm font-semibold">Recently viewed</h3>{viewedItems.length ? viewedItems.slice(0, 8).map(product => <div key={product.id} className="mt-2 flex items-center justify-between gap-2 text-xs"><span className="truncate">{product.name}</span><button onClick={() => setAssistant(current => ({ ...current, viewedIdsByConversationId: { ...(current.viewedIdsByConversationId ?? {}), [activeConversation.id]: (current.viewedIdsByConversationId?.[activeConversation.id] ?? activeViewedIds).filter(id => id !== product.id) } }))} className="min-h-8 px-2 underline">Remove</button></div>) : <p className="mt-2 text-xs text-[var(--rz-muted)]">No viewed products recorded yet.</p>}</section>
@@ -498,12 +559,17 @@ export default function AIChat({
         </aside>
       </>}
 
+      {paletteOpen && <Modal title="Quick actions" onClose={() => setPaletteOpen(false)}><p className="mb-3 text-xs text-[var(--rz-muted)]">Search the catalog or run an action. Shortcut: Ctrl/Cmd + K.</p><div className="flex gap-2"><input autoFocus value={paletteQuery} onChange={event => setPaletteQuery(event.target.value)} onKeyDown={event=>{if(event.key==="Enter"){event.preventDefault();runPaletteCommand()}}} placeholder="Search products or type an action…" className="min-h-12 min-w-0 flex-1 rounded-xl border border-[var(--rz-border)] bg-[var(--rz-bg)] px-3 text-sm"/><button onClick={runPaletteCommand} disabled={!paletteQuery.trim()} className="min-h-12 rounded-xl bg-[var(--rz-orange-action)] px-4 text-xs font-semibold text-[var(--rz-bg)] disabled:opacity-40">Run</button></div><p className="mt-2 text-[10px] text-[var(--rz-muted)]">Try: “headphones under 100”, “compare these”, “show my cart”, or “toggle theme”.</p><div className="mt-4 grid gap-2 sm:grid-cols-2"><button onClick={() => { setPaletteOpen(false); onOpenCart() }} className="min-h-11 rounded-lg border border-[var(--rz-border)] px-3 text-left text-sm">Show my cart</button><button onClick={() => { setPaletteOpen(false); setCompareOpen(true) }} disabled={selectedCompareIds.length < 2} className="min-h-11 rounded-lg border border-[var(--rz-border)] px-3 text-left text-sm disabled:opacity-40">Compare selected products</button><button onClick={() => { setPaletteOpen(false); onSetTheme(themeMode === "dark" ? "light" : "dark") }} className="min-h-11 rounded-lg border border-[var(--rz-border)] px-3 text-left text-sm">Toggle theme</button><button onClick={() => { setPaletteOpen(false); void send(paletteQuery || "Help me choose the right product for my needs.") }} className="min-h-11 rounded-lg border border-[var(--rz-border)] px-3 text-left text-sm">Ask AI</button></div><div className="mt-4 space-y-1">{paletteMatches.map(product => <button key={product.id} onClick={() => { setPaletteOpen(false); setDetailProductId(product.id) }} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-xs hover:bg-[var(--rz-soft)]"><Photo src={product.imageUrl} alt="" fallbackSrc={productFallback(product.category)} className="h-8 w-8 rounded-md"/>{product.name}<span className="ml-auto text-[var(--rz-muted)]">{money(product.priceCents)}</span></button>)}</div></Modal>}
+      {hiddenNotice && <div role="status" className="fixed bottom-24 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-xl border border-[var(--rz-border)] bg-[var(--rz-surface)] px-4 py-3 text-sm shadow-xl"><span>Product hidden from this conversation.</span><button className="font-semibold text-[var(--rz-orange)] underline" onClick={() => { allowProductAgain(hiddenNotice); setHiddenNotice("") }}>Undo</button><button aria-label="Dismiss" onClick={() => setHiddenNotice("")}>×</button></div>}
+      {detailProductId && byId.get(detailProductId) && <ProductDetail product={byId.get(detailProductId)!} products={products} onClose={() => setDetailProductId("")} onAddToCart={id => { onAddToCart(id); setDetailProductId("") }} onOpen={product => setDetailProductId(product.id)} cartPending={cartPending} onAskAI={(product, question) => { setDetailProductId(""); setInput(question || `Help me evaluate ${product.name} and explain its trade-offs.`) }} />}
+      {compareOpen && <CompareView products={selectedCompareIds.map(id => byId.get(id)).filter((product): product is MerchantProduct => Boolean(product))} onClose={() => setCompareOpen(false)} onAddToCart={id => { onAddToCart(id); setCompareOpen(false) }} onAskAI={() => { setCompareOpen(false); setInput("Compare my selected products and explain the key differences and trade-offs.") }} cartPending={cartPending} />}
+
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-[var(--rz-border)] bg-[var(--rz-surface)]/95 px-3 pb-2 pt-3 backdrop-blur sm:px-5">
         <form onSubmit={event => { event.preventDefault(); void send() }} className="mx-auto flex max-w-4xl items-center gap-2 rounded-2xl border border-[var(--rz-border)] rz-ai-soft p-2 shadow-lg shadow-black/5">
           <input value={input} onChange={event => setInput(event.target.value)} placeholder="Describe your goal, budget, or product…" className="min-h-11 min-w-0 flex-1 bg-transparent px-2 text-sm outline-none" disabled={busy}/>
-          <button type="submit" disabled={busy || !input.trim()} className="min-h-10 rounded-xl bg-[var(--rz-orange)] px-4 text-sm font-semibold text-white disabled:opacity-40">Send</button>{busy && <button type="button" onClick={stop} className="min-h-10 rounded-xl border border-[var(--rz-border)] px-3 text-xs">Stop</button>}
+          <button type="submit" disabled={busy || !input.trim()} className="min-h-10 rounded-xl bg-[var(--rz-orange)] px-4 text-sm font-semibold text-[var(--rz-bg)] disabled:opacity-40">Send</button>{busy && <button type="button" onClick={stop} className="min-h-10 rounded-xl border border-[var(--rz-border)] px-3 text-xs">Stop</button>}
         </form>
-        <p className="pt-2 text-center text-xs text-[var(--rz-muted)]">Catalog-grounded assistant · recommendations use current product records · no real payment is collected</p>
+        <p className="pt-2 text-center text-xs text-[var(--rz-muted)]">Product suggestions use the available catalog. Checkout does not collect payment.</p>
       </div>
     </div>
   )

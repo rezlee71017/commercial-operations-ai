@@ -1,4 +1,4 @@
-export type IconName = "aperture" | "arrow" | "bag" | "check" | "chevron" | "close" | "compare" | "grid" | "inventory" | "menu" | "minus" | "plus" | "search" | "settings" | "shield" | "spark" | "timeline" | "user"
+export type IconName = "aperture" | "arrow" | "bag" | "check" | "chevron" | "close" | "compare" | "command" | "grid" | "inventory" | "package" | "menu" | "minus" | "plus" | "search" | "settings" | "shield" | "spark" | "timeline" | "user"
 
 export default function Icon({
   name,
@@ -41,6 +41,8 @@ export default function Icon({
         <path d="m5 5-2 3 2 3m14 2 2 3-2 3" />
       </>
     ),
+    command: <><path d="M9 6a3 3 0 1 1-3-3v3h3Zm0 0h6m0 0V3a3 3 0 1 1 3 3h-3Zm0 0v12m0 0h3a3 3 0 1 1-3 3v-3Zm0 0H9v3a3 3 0 1 1-3-3h3Z" /></>,
+    package: <><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4.5 7.8 7.5 4.4 7.5-4.4M12 12.2V21M8 5.2l8 4.5"/></>,
     grid: (
       <>
         <rect x="4" y="4" width="6" height="6" />
