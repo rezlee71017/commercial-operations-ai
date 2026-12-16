@@ -119,7 +119,8 @@ class ShoppingAgent:
     async def _context_prompt(self, context: AssistantContext) -> str:
         """Resolve every browser-supplied ID against the current server catalog."""
         has_catalog_refs = any((context.product_id, context.cart, context.viewed_ids, context.compared_ids))
-        if not any((context.budget_cents, context.preferred_categories, context.preferred_brands, has_catalog_refs)):
+        has_state = any((context.rejected_product_ids, context.shown_product_ids, context.scenario))
+        if not has_state and not any((context.budget_cents, context.preferred_categories, context.preferred_brands, has_catalog_refs)):
             return ""
         catalog = await self.catalog.products() if has_catalog_refs else []
         by_id = {item.get("id"): item for item in catalog if isinstance(item.get("id"), str)}
@@ -146,6 +147,9 @@ class ShoppingAgent:
             "cart_quantities": cart_quantities,
             "viewed_ids": context.viewed_ids,
             "compared_ids": context.compared_ids,
+            "do_not_recommend_ids": context.rejected_product_ids,
+            "already_shown_ids": context.shown_product_ids,
+            "scenario": context.scenario,
             "product_facts": resolved,
         })
 
@@ -170,4 +174,4 @@ class ShoppingAgent:
             "recommended_product_ids": [],
         })
         final = await self.graph.ainvoke(init, {"recursion_limit": 4 * self.max_steps + 10})
-        return AgentRunResponse(status=final["status"] or "failed", answer=final["answer"] or "", steps=final["steps"], provider=final["provider"], session_id=session_id, tool_trace=final["tool_trace"], recommended_product_ids=final["recommended_product_ids"])
+        return AgentRunResponse(status=final["status"] or "failed", answer=final["answer"] or "", steps=final["steps"], provider=final["provider"], session_id=session_id, tool_trace=final["tool_trace"], recommended_product_ids=[pid for pid in final["recommended_product_ids"] if pid not in context.rejected_product_ids])

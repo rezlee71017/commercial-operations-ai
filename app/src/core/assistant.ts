@@ -10,6 +10,9 @@ export type AssistantContext = {
   cart?: Array<{ productId: string; qty: number }>
   viewedIds?: string[]
   comparedIds?: string[]
+  rejectedProductIds?: string[]
+  shownProductIds?: string[]
+  scenario?: string
 }
 export type AssistantInput = {
   message: string
@@ -84,7 +87,7 @@ export function parseAssistantBody(body: unknown): { ok: true; value: AssistantI
   if (body.context !== undefined) {
     if (!isRecord(body.context)) return { ok: false, message: "context must be an object" }
     const raw = body.context
-    const allowed = new Set(["budgetCents", "preferredCategories", "preferredBrands", "productId", "cart", "viewedIds", "comparedIds"])
+    const allowed = new Set(["budgetCents", "preferredCategories", "preferredBrands", "productId", "cart", "viewedIds", "comparedIds", "rejectedProductIds", "shownProductIds", "scenario"])
     if (Object.keys(raw).some(key => !allowed.has(key))) return { ok: false, message: "context may contain only stated preferences and product identifiers" }
     if (raw.budgetCents !== undefined && (typeof raw.budgetCents !== "number" || !Number.isSafeInteger(raw.budgetCents) || raw.budgetCents < 1 || raw.budgetCents > MAX_BUDGET_CENTS)) {
       return { ok: false, message: "context.budgetCents must be a positive integer in cents" }
@@ -94,6 +97,9 @@ export function parseAssistantBody(body: unknown): { ok: true; value: AssistantI
     if (raw.productId !== undefined && !isProductId(raw.productId)) return { ok: false, message: "context.productId is invalid" }
     if (raw.viewedIds !== undefined && (!Array.isArray(raw.viewedIds) || raw.viewedIds.length > MAX_IDS || !raw.viewedIds.every(isProductId))) return { ok: false, message: "context.viewedIds is invalid" }
     if (raw.comparedIds !== undefined && (!Array.isArray(raw.comparedIds) || raw.comparedIds.length > 10 || !raw.comparedIds.every(isProductId))) return { ok: false, message: "context.comparedIds is invalid" }
+    if (raw.rejectedProductIds !== undefined && (!Array.isArray(raw.rejectedProductIds) || raw.rejectedProductIds.length > MAX_IDS || !raw.rejectedProductIds.every(isProductId))) return { ok: false, message: "context.rejectedProductIds is invalid" }
+    if (raw.shownProductIds !== undefined && (!Array.isArray(raw.shownProductIds) || raw.shownProductIds.length > MAX_IDS || !raw.shownProductIds.every(isProductId))) return { ok: false, message: "context.shownProductIds is invalid" }
+    if (raw.scenario !== undefined && (typeof raw.scenario !== "string" || raw.scenario.length > 80 || !/^[a-z0-9_-]+$/i.test(raw.scenario))) return { ok: false, message: "context.scenario is invalid" }
     const identifierCount = (Array.isArray(raw.cart) ? raw.cart.length : 0) + (Array.isArray(raw.viewedIds) ? raw.viewedIds.length : 0) + (Array.isArray(raw.comparedIds) ? raw.comparedIds.length : 0) + Number(raw.productId !== undefined)
     if (identifierCount > 50) return { ok: false, message: "context may contain at most 50 product identifiers" }
     let cart: Array<{ productId: string; qty: number }> | undefined
@@ -111,6 +117,9 @@ export function parseAssistantBody(body: unknown): { ok: true; value: AssistantI
       ...(cart ? { cart } : {}),
       ...(Array.isArray(raw.viewedIds) ? { viewedIds: raw.viewedIds as string[] } : {}),
       ...(Array.isArray(raw.comparedIds) ? { comparedIds: raw.comparedIds as string[] } : {}),
+      ...(Array.isArray(raw.rejectedProductIds) ? { rejectedProductIds: raw.rejectedProductIds as string[] } : {}),
+      ...(Array.isArray(raw.shownProductIds) ? { shownProductIds: raw.shownProductIds as string[] } : {}),
+      ...(typeof raw.scenario === "string" ? { scenario: raw.scenario } : {}),
     }
   }
   return { ok: true, value: { message, history, ...(sessionId ? { sessionId } : {}), ...(context ? { context } : {}), ...(budgetDollars ? { budgetDollars } : {}) } }
@@ -128,6 +137,9 @@ function toServiceContext(context: AssistantContext | undefined): ServiceContext
     ...(context.cart ? { cart: context.cart.map(line => ({ product_id: line.productId, qty: line.qty })) } : {}),
     ...(context.viewedIds ? { viewed_ids: context.viewedIds } : {}),
     ...(context.comparedIds ? { compared_ids: context.comparedIds } : {}),
+    ...(context.rejectedProductIds ? { rejected_product_ids: context.rejectedProductIds } : {}),
+    ...(context.shownProductIds ? { shown_product_ids: context.shownProductIds } : {}),
+    ...(context.scenario ? { scenario: context.scenario } : {}),
   }
 }
 

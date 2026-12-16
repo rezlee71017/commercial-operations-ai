@@ -76,6 +76,7 @@ export default function AIChat({
   cartPending,
   cartLines,
   initialProductId = "",
+  initialContext,
   onAddToCart,
   onAddBundle,
   onCompare,
@@ -94,7 +95,8 @@ export default function AIChat({
   cartPending: boolean
   cartLines: Array<{ productId: string; qty: number; unitPriceCents: number }>
   initialProductId?: string
-  onAddToCart: (id: string) => void
+  initialContext?: { comparedIds?: string[]; scenario?: string }
+  onAddToCart: (id: string, openCart?: boolean) => Promise<boolean> | boolean
   onAddBundle: (proposal: { items: Array<{ productId: string; qty: number }>; discountPct: number; explanation: string }) => Promise<boolean> | boolean
   onCompare: (id: string) => void
   onShareCompare: () => Promise<boolean>
@@ -196,7 +198,7 @@ export default function AIChat({
     }))
   }, [updateConversation])
 
-  const send = useCallback(async (value = input) => {
+  const send = useCallback(async (value = input, contextOverrides: { comparedIds?: string[]; scenario?: string } = {}) => {
     const text = value.trim()
     if (!text || busyRef.current || !activeConversation) return
     trackEvent({ type: "ai_query", query: text })
@@ -212,14 +214,7 @@ export default function AIChat({
       .filter(message => message.text && (message.role === "user" || message.role === "assistant"))
       .slice(-12)
       .map(message => ({ role: message.role, content: message.text ?? "" }))
-    if (activeRejectedIds.length) {
-      const rejectedSummary = activeRejectedIds.map(id => `do not recommend product ${id} (${byId.get(id)?.name ?? id})`).join("; ")
-      history.push({ role: "user", content: `Please respect these exclusions: ${rejectedSummary}.` })
-      if (history.length > 12) history.splice(0, history.length - 12)
-    }
     const shownIds = [...new Set(activeConversation.messages.flatMap(message => [...(message.productIds ?? []), ...(message.comparisonIds ?? [])]))].slice(-24)
-    if (shownIds.length) history.push({ role: "user", content: `Previously shown product IDs: ${shownIds.join(", ")}. For requests like cheaper, better or another, do not repeat these IDs.` })
-    if (history.length > 12) history.splice(0, history.length - 12)
     const statedBudgetCents = extractStatedBudgetCents(text)
     const effectiveBudgetCents = statedBudgetCents ?? activeMemory.budgetCents
     const context = {
@@ -229,7 +224,10 @@ export default function AIChat({
       ...(initialProductId ? { productId: initialProductId } : {}),
       cart: cartLines.map(line => ({ productId: line.productId, qty: line.qty })),
       viewedIds: activeViewedIds,
-      comparedIds: selectedCompareIds,
+      comparedIds: contextOverrides.comparedIds ?? selectedCompareIds,
+      rejectedProductIds: activeRejectedIds,
+      shownProductIds: shownIds,
+      ...(contextOverrides.scenario ? { scenario: contextOverrides.scenario } : {}),
     }
     setAssistant(current => ({
       ...current,
@@ -288,7 +286,7 @@ export default function AIChat({
       busyRef.current = false
       if (mountedRef.current) setBusy(false)
     }
-  }, [byId, input, activeConversation, activeMemory, initialProductId, cartLines, activeViewedIds, activeRejectedIds, selectedCompareIds, setAssistant, products, appendMessages, usedSuggestions])
+  }, [input, activeConversation, activeMemory, initialProductId, cartLines, activeViewedIds, activeRejectedIds, selectedCompareIds, setAssistant, products, appendMessages, usedSuggestions])
 
   const stop = () => requestController.current?.abort()
 
@@ -303,8 +301,8 @@ export default function AIChat({
     if (handledInitialMessage.current === text) return
     handledInitialMessage.current = text
     onInitialMessageHandled?.()
-    void send(text)
-  }, [initialMessage, assistantHydrated, send, onInitialMessageHandled])
+    void send(text, initialContext)
+  }, [initialMessage, initialContext, assistantHydrated, send, onInitialMessageHandled])
 
   const newChat = () => {
     setUsedSuggestions(new Set())
@@ -389,35 +387,28 @@ export default function AIChat({
       delete memoryByConversationId[activeConversation.id]
       const viewedIdsByConversationId = { ...(current.viewedIdsByConversationId ?? {}) }
       viewedIdsByConversationId[activeConversation.id] = []
-      const previousRejected = current.rejectedProductIdsByConversationId?.[activeConversation.id] ?? []
       const rejectedProductIdsByConversationId = { ...(current.rejectedProductIdsByConversationId ?? {}), [activeConversation.id]: [] }
-      const allowMessages = previousRejected.map(id => ({ id: `u-allow-${id}-${Date.now()}`, role: "user" as const, text: `You can recommend product ${id} again.` }))
-      return { ...current, memoryByConversationId, viewedIdsByConversationId, rejectedProductIdsByConversationId, viewedIds: [], conversations: current.conversations.map(conversation => conversation.id === activeConversation.id ? { ...conversation, messages: [...conversation.messages, ...allowMessages], updatedAt: Date.now() } : conversation) }
+      return { ...current, memoryByConversationId, viewedIdsByConversationId, rejectedProductIdsByConversationId, viewedIds: [] }
     })
   }
 
   const rejectProduct = (id: string) => {
     if (!activeConversation) return
-    const product = byId.get(id)
     setAssistant(current => {
       const rejected = current.rejectedProductIdsByConversationId?.[activeConversation.id] ?? []
       if (rejected.includes(id)) return current
-      const message = { id: `u-reject-${id}-${Date.now()}`, role: "user" as const, text: `Please do not recommend product ${id} (${product?.name ?? id}) in this conversation.` }
       return {
         ...current,
         rejectedProductIdsByConversationId: { ...(current.rejectedProductIdsByConversationId ?? {}), [activeConversation.id]: [...rejected, id] },
-        conversations: current.conversations.map(conversation => conversation.id === activeConversation.id ? { ...conversation, updatedAt: Date.now(), messages: [...conversation.messages, message] } : conversation),
       }
     })
   }
 
   const allowProductAgain = (id: string) => {
     if (!activeConversation) return
-    const product = byId.get(id)
     setAssistant(current => ({
       ...current,
       rejectedProductIdsByConversationId: { ...(current.rejectedProductIdsByConversationId ?? {}), [activeConversation.id]: (current.rejectedProductIdsByConversationId?.[activeConversation.id] ?? []).filter(item => item !== id) },
-      conversations: current.conversations.map(conversation => conversation.id === activeConversation.id ? { ...conversation, updatedAt: Date.now(), messages: [...conversation.messages, { id: `u-allow-${id}-${Date.now()}`, role: "user" as const, text: `You can recommend product ${id} (${product?.name ?? id}) again.` }] } : conversation),
     }))
   }
 
@@ -570,7 +561,7 @@ export default function AIChat({
       {paletteOpen && <Modal title="Quick actions" onClose={() => setPaletteOpen(false)}><p className="mb-3 text-xs text-[var(--rz-muted)]">Search the catalog or run an action. Shortcut: Ctrl/Cmd + K.</p><div className="flex gap-2"><input autoFocus value={paletteQuery} onChange={event => setPaletteQuery(event.target.value)} onKeyDown={event=>{if(event.key==="Enter"){event.preventDefault();runPaletteCommand()}}} placeholder="Search products or type an action…" className="min-h-12 min-w-0 flex-1 rounded-xl border border-[var(--rz-border)] bg-[var(--rz-bg)] px-3 text-sm"/><button onClick={runPaletteCommand} disabled={!paletteQuery.trim()} className="min-h-12 rounded-xl bg-[var(--rz-orange-action)] px-4 text-xs font-semibold text-[var(--rz-bg)] disabled:opacity-40">Run</button></div><p className="mt-2 text-[10px] text-[var(--rz-muted)]">Try: “headphones under 100”, “compare these”, “show my cart”, or “toggle theme”.</p><div className="mt-4 grid gap-2 sm:grid-cols-2"><button onClick={() => { setPaletteOpen(false); onOpenCart() }} className="min-h-11 rounded-lg border border-[var(--rz-border)] px-3 text-left text-sm">Show my cart</button><button onClick={() => { setPaletteOpen(false); setCompareOpen(true) }} disabled={selectedCompareIds.length < 2} className="min-h-11 rounded-lg border border-[var(--rz-border)] px-3 text-left text-sm disabled:opacity-40">Compare selected products</button><button onClick={() => { setPaletteOpen(false); onSetTheme(themeMode === "dark" ? "light" : "dark") }} className="min-h-11 rounded-lg border border-[var(--rz-border)] px-3 text-left text-sm">Toggle theme</button><button onClick={() => { setPaletteOpen(false); void send(paletteQuery || "Help me choose the right product for my needs.") }} className="min-h-11 rounded-lg border border-[var(--rz-border)] px-3 text-left text-sm">Ask AI</button></div><div className="mt-4 space-y-1">{paletteMatches.map(product => <button key={product.id} onClick={() => { setPaletteOpen(false); setDetailProductId(product.id) }} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-xs hover:bg-[var(--rz-soft)]"><Photo src={product.imageUrl} alt="" fallbackSrc={productFallback(product.category)} className="h-8 w-8 rounded-md"/>{product.name}<span className="ml-auto text-[var(--rz-muted)]">{money(product.priceCents)}</span></button>)}</div></Modal>}
       {hiddenNotice && <div role="status" className="fixed bottom-24 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-xl border border-[var(--rz-border)] bg-[var(--rz-surface)] px-4 py-3 text-sm shadow-xl"><span>Product hidden from this conversation.</span><button className="font-semibold text-[var(--rz-orange)] underline" onClick={() => { allowProductAgain(hiddenNotice); setHiddenNotice("") }}>Undo</button><button aria-label="Dismiss" onClick={() => setHiddenNotice("")}>×</button></div>}
       {detailProductId && byId.get(detailProductId) && <ProductDetail product={byId.get(detailProductId)!} products={products} onClose={() => setDetailProductId("")} onAddToCart={id => { onAddToCart(id); setDetailProductId("") }} onOpen={product => setDetailProductId(product.id)} cartPending={cartPending} onAskAI={(product, question) => { setDetailProductId(""); setInput(question || `Help me evaluate ${product.name} and explain its trade-offs.`) }} />}
-      {compareOpen && <CompareView products={selectedCompareIds.map(id => byId.get(id)).filter((product): product is MerchantProduct => Boolean(product))} onClose={() => setCompareOpen(false)} onAddToCart={id => { onAddToCart(id); setCompareOpen(false) }} onAskAI={() => { setCompareOpen(false); setInput("Compare my selected products and explain the key differences and trade-offs.") }} cartPending={cartPending} />}
+      {compareOpen && <CompareView products={selectedCompareIds.map(id => byId.get(id)).filter((product): product is MerchantProduct => Boolean(product))} onClose={() => setCompareOpen(false)} onAddToCart={id => onAddToCart(id, false)} cartCount={cartCount} onAskAI={() => { setCompareOpen(false); void send("Compare these selected products and explain the key differences and trade-offs.", { comparedIds: selectedCompareIds, scenario: "comparison" }) }} cartPending={cartPending} />}
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-[var(--rz-border)] bg-[var(--rz-surface)]/95 px-3 pb-2 pt-3 backdrop-blur sm:px-5">
         <form onSubmit={event => { event.preventDefault(); void send() }} className="mx-auto flex max-w-4xl items-center gap-2 rounded-2xl border border-[var(--rz-border)] rz-ai-soft p-2 shadow-lg shadow-black/5">

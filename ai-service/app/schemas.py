@@ -76,6 +76,9 @@ class AssistantContext(BaseModel):
     cart: list[CartContextItem] = Field(default_factory=list, max_length=20)
     viewed_ids: list[CatalogId] = Field(default_factory=list, max_length=20)
     compared_ids: list[CatalogId] = Field(default_factory=list, max_length=10)
+    rejected_product_ids: list[CatalogId] = Field(default_factory=list, max_length=20)
+    shown_product_ids: list[CatalogId] = Field(default_factory=list, max_length=20)
+    scenario: str | None = Field(default=None, max_length=80, pattern=r"^[A-Za-z0-9_-]+$")
 
     @model_validator(mode="after")
     def validate_total_identifiers(self) -> "AssistantContext":

@@ -6,19 +6,36 @@ import { usePersistedState } from "../../hooks/usePersistedState"
 import { seedReviews } from "../../data/sample-feedback"
 import { isStringArray } from "../../data/persistence"
 import { productFallback } from "../../data/productImages"
+import { comparableSpecKeys } from "../../data/compare"
 
-export function CompareView({ products, onClose, onAddToCart, onAskAI, cartPending = false }: {
+export function CompareView({ products, onClose, onAddToCart, onAskAI, cartCount = 0, cartPending = false }: {
   products: PublicProduct[]
   onClose: () => void
-  onAddToCart: (id: string) => void
+  onAddToCart: (id: string) => Promise<boolean> | boolean
   onAskAI: () => void
+  cartCount?: number
   cartPending?: boolean
 }) {
   const [differences, setDifferences] = useState(false)
   const [pinnedId, setPinnedId] = useState<string | null>(null)
+  const [addedProductId, setAddedProductId] = useState<string | null>(null)
+  const [addError, setAddError] = useState("")
+  const [addingProductId, setAddingProductId] = useState<string | null>(null)
+  const addProduct = async (id: string) => {
+    setAddingProductId(id)
+    setAddError("")
+    try {
+      const added = await onAddToCart(id)
+      if (added) setAddedProductId(id)
+      else setAddError("This item could not be added. Check the current quote and availability.")
+    } catch {
+      setAddError("This item could not be added. Check the current quote and availability.")
+    } finally {
+      setAddingProductId(null)
+    }
+  }
   const validProducts = products.filter(product => Boolean(product.id && product.kind))
   const orderedProducts = [...validProducts].sort((a, b) => a.id === pinnedId ? -1 : b.id === pinnedId ? 1 : 0)
-  const keys = Array.from(new Set(orderedProducts.flatMap(product => Object.keys(product.specs))))
   const productsKey = useMemo(() => JSON.stringify(products.map(product => [product.id, product.priceCents])), [products])
   const [summaryState, setSummaryState] = useState<{ key: string; value: Awaited<ReturnType<typeof getComparisonSummary>> } | null>(null)
   useEffect(() => {
@@ -60,12 +77,13 @@ export function CompareView({ products, onClose, onAddToCart, onAskAI, cartPendi
     </Modal>
   }
 
-  const comparableRows = keys.filter(key => (!crossCategory || orderedProducts.every(product => Boolean(product.specs[key]))) && (!differences || new Set(orderedProducts.map(product => product.specs[key] ?? "Not recorded")).size > 1))
+  const comparableRows = comparableSpecKeys(orderedProducts, differences)
   return <Modal title="Compare products" onClose={onClose}>
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
       <p className="text-sm text-[var(--rz-muted)]">{crossCategory ? "These products span different categories. Only specification fields recorded for every selected product are shown; category-specific details and compatibility are not inferred." : "Unrecorded fields remain unknown. Numeric best-value highlights are limited to same-type comparisons with matching units."}</p>
       <button aria-pressed={differences} onClick={() => setDifferences(value => !value)} className="min-h-11 rounded-lg border border-[var(--rz-border)] px-4 text-sm">{differences ? "Show all specifications" : "Show only differences"}</button>
     </div>
+    {addedProductId && <p role="status" aria-live="polite" className="mb-3 rounded-lg bg-[var(--rz-green-soft)] px-3 py-2 text-sm text-[var(--rz-green)]">Added {orderedProducts.find(product => product.id === addedProductId)?.name ?? "product"} to your bag. Bag now contains {cartCount} items.</p>}{addError && <p role="alert" className="mb-3 rounded-lg bg-[var(--rz-danger-soft)] px-3 py-2 text-sm text-[var(--rz-danger)]">{addError}</p>}
     <div className="overflow-x-auto">
       <table className="w-full min-w-[640px] text-left text-sm">
         <thead className="sticky top-0 z-10 bg-[var(--rz-surface)]"><tr>
@@ -90,7 +108,7 @@ export function CompareView({ products, onClose, onAddToCart, onAskAI, cartPendi
           })}
           <tr className="border-t border-[var(--rz-border)]"><th className="p-3 font-medium">Advantages</th>{orderedProducts.map(product => <td key={product.id} className="p-3 align-top">{product.strengths.join(" · ")}</td>)}</tr>
           <tr className="border-t border-[var(--rz-border)]"><th className="p-3 font-medium">Trade-off</th>{orderedProducts.map(product => <td key={product.id} className="p-3 align-top">{product.limitation}</td>)}</tr>
-          <tr className="border-t border-[var(--rz-border)]"><th className="p-3 font-medium">Availability</th>{orderedProducts.map(product => <td key={product.id} className="p-3">{product.isSynthetic ? "Availability not verified" : product.stock > 0 ? `${product.stock} in stock` : "Out of stock"}<Button disabled={(!product.isSynthetic && !product.stock) || cartPending} onClick={() => onAddToCart(product.id)} className="mt-3">Add to bag</Button></td>)}</tr>
+          <tr className="border-t border-[var(--rz-border)]"><th className="p-3 font-medium">Availability</th>{orderedProducts.map(product => <td key={product.id} className="p-3">{product.isSynthetic ? "Availability not verified" : product.stock > 0 ? `${product.stock} in stock` : "Out of stock"}<Button disabled={(!product.isSynthetic && !product.stock) || cartPending || addingProductId === product.id} onClick={() => void addProduct(product.id)} className="mt-3">{addingProductId === product.id ? "Adding…" : addedProductId === product.id ? "✓ Added" : "Add to bag"}</Button></td>)}</tr>
         </tbody>
       </table>
     </div>

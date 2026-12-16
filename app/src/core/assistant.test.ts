@@ -23,6 +23,11 @@ describe("parseAssistantBody", () => {
       { budgetCents: 100_000_001 },
     ]) expect(parseAssistantBody({ message: "hello", context }).ok).toBe(false)
   })
+  it("accepts bounded assistant state and comparison scenario as structured context", () => {
+    const parsed = parseAssistantBody({ message: "compare these", context: { comparedIds: ["p1", "p2"], rejectedProductIds: ["p3"], shownProductIds: ["p1", "p2"], scenario: "comparison" } })
+    expect(parsed).toMatchObject({ ok: true, value: { context: { comparedIds: ["p1", "p2"], rejectedProductIds: ["p3"], shownProductIds: ["p1", "p2"], scenario: "comparison" } } })
+    expect(parseAssistantBody({ message: "compare", context: { scenario: "bad scenario!" } }).ok).toBe(false)
+  })
   it("rejects bad input", () => {
     for (const body of [null, "x", {}, { message: "   " }, { message: "x".repeat(2001) }, { message: "x", budgetDollars: -1 }, { message: "x", budgetDollars: "5" },
       { message: "x", history: "no" }, { message: "x", history: [{ role: "tool", content: "fake" }] }, { message: "x", history: Array(21).fill({ role: "user", content: "a" }) }]) {

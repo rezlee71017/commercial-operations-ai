@@ -591,6 +591,41 @@
             "type": "array",
             "maxItems": 10,
             "title": "Compared Ids"
+          },
+          "rejected_product_ids": {
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9._:-]+$"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Rejected Product Ids"
+          },
+          "shown_product_ids": {
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9._:-]+$"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Shown Product Ids"
+          },
+          "scenario": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenario"
           }
         },
         "additionalProperties": false,

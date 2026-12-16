@@ -84,6 +84,9 @@ export type ChatContext = {
   cart?: Array<{ productId: string; qty: number }>
   viewedIds?: string[]
   comparedIds?: string[]
+  rejectedProductIds?: string[]
+  shownProductIds?: string[]
+  scenario?: string
 }
 export type ChatToolTrace = { tool: string; inputs: Record<string, unknown>; resultSummary: string; productIds: string[]; ok: boolean }
 export type ChatRequest = { sessionId: string; message: string; history?: Array<{ role: "user" | "assistant"; content: string }>; context?: ChatContext }

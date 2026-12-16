@@ -6,6 +6,7 @@
  * Prices, stock and compatibility shown in the UI always come from catalog records.
  */
 
+import { comparableSpecKeys } from "./compare"
 import type { ChatRequest, ChatResponse, MerchantProduct } from "../types"
 import { products as demoProducts } from "./demo"
 import { trackEvent } from "./events"
@@ -62,10 +63,50 @@ export function buildProductReasons(products: MerchantProduct[], productIds: str
   }))
 }
 
+// Only an explicit "something else" request may hide products that were already shown.
+const isRefinement = (message: string) => /\b(cheaper|lower price|less expensive|better|another|different|alternative|other option)\b/i.test(message)
+
+// The server bounds each identifier list to 20; keep the newest ones on the wire.
+function wireContext(context: ChatRequest["context"]) {
+  if (!context) return context
+  return {
+    ...context,
+    ...(context.viewedIds ? { viewedIds: context.viewedIds.slice(0, 20) } : {}),
+    ...(context.rejectedProductIds ? { rejectedProductIds: context.rejectedProductIds.slice(-20) } : {}),
+    ...(context.shownProductIds ? { shownProductIds: context.shownProductIds.slice(-20) } : {}),
+  }
+}
+
+// Answers a comparison of the customer's own selection from recorded catalog fields.
+function compareSelection(request: ChatRequest, catalog: MerchantProduct[]): ChatResponse | null {
+  const asked = request.context?.scenario === "comparison" || /\bcompare (?:these|the selected|my selected)\b/i.test(request.message)
+  if (!asked) return null
+  const selected = (request.context?.comparedIds ?? []).flatMap(id => catalog.filter(product => product.id === id)).slice(0, 4)
+  if (selected.length < 2) return null
+  const byPrice = [...selected].sort((a, b) => a.priceCents - b.priceCents)
+  const low = byPrice[0]
+  const high = byPrice[byPrice.length - 1]
+  const differing = comparableSpecKeys(selected, true).slice(0, 4)
+  const lines = [
+    `Comparing ${selected.map(product => product.name).join(", ")}.`,
+    low.priceCents === high.priceCents ? "Their listed prices are the same." : `${low.name} has the lowest listed price (${money(low.priceCents)}); ${high.name} the highest (${money(high.priceCents)}).`,
+    differing.length ? `Recorded differences: ${differing.join(", ")}.` : "No differing shared specifications are recorded.",
+    ...selected.map(product => `${product.name} trade-off: ${product.limitation}`),
+  ]
+  const ids = selected.map(product => product.id)
+  return {
+    messageId: `msg-${Date.now()}`,
+    blocks: [{ type: "text", text: lines.join("\n") }, { type: "comparison_table", productIds: ids }],
+    usedProductIds: ids,
+    offlineFallback: true,
+    suggestions: ["Show a cheaper option", "What goes well with these?"],
+  }
+}
+
 function mapAssistantResponse(data: AssistantApiResponse, request: ChatRequest, catalog: MerchantProduct[]): ChatResponse | null {
   if ((data.status !== "answered" && data.status !== "step_limit") || typeof data.answer !== "string") return null
   const ids = Array.isArray(data.recommendedProductIds)
-    ? [...new Set(data.recommendedProductIds.filter((id): id is string => typeof id === "string" && catalog.some(product => product.id === id)))].slice(0, 8)
+    ? [...new Set(data.recommendedProductIds.filter((id): id is string => typeof id === "string" && catalog.some(product => product.id === id) && !request.context?.rejectedProductIds?.includes(id) && !(isRefinement(request.message) && request.context?.shownProductIds?.includes(id))))].slice(0, 8)
     : []
   const toolTrace = Array.isArray(data.toolTrace) ? data.toolTrace.flatMap(item => {
     if (typeof item !== "object" || item === null || Array.isArray(item)) return []
@@ -103,7 +144,7 @@ async function callRealAI(request: ChatRequest, catalog: MerchantProduct[], opti
         sessionId: request.sessionId,
         message: request.message,
         history: (request.history ?? []).slice(-12),
-        context: request.context,
+        context: wireContext(request.context),
       }),
       signal: controller.signal,
     })
@@ -170,23 +211,10 @@ function deterministicMatch(request: ChatRequest, catalog: MerchantProduct[]): C
   const wantsPortableWork = /portable work|work setup|remote.?work|desk setup|workspace/i.test(q)
   const wantsCompare = hasWord(q, "compare")
 
-  const rejectedIds = new Set<string>()
-  for (const turn of request.history ?? []) {
-    if (turn.role !== "user") continue
-    const rejectMatches = turn.content.matchAll(/(?:do not recommend|avoid) product ([a-z0-9._:-]+)/gi)
-    for (const match of rejectMatches) rejectedIds.add(match[1])
-    const allowMatches = turn.content.matchAll(/recommend product ([a-z0-9._:-]+) again/gi)
-    for (const match of allowMatches) rejectedIds.delete(match[1])
-  }
+  const rejectedIds = new Set(request.context?.rejectedProductIds ?? [])
   let candidates = catalog.filter(product => !rejectedIds.has(product.id))
   if (budget !== undefined) candidates = candidates.filter(p => p.priceCents <= budget)
-  const shownIds = new Set<string>()
-  for (const turn of request.history ?? []) {
-    if (turn.role !== "user") continue
-    for (const match of turn.content.matchAll(/previously shown product IDs:\s*([a-z0-9._:, -]+)/gi)) {
-      for (const id of match[1].split(",").map(value => value.trim()).filter(Boolean)) shownIds.add(id)
-    }
-  }
+  const shownIds = new Set(request.context?.shownProductIds ?? [])
   const anchorId = [...shownIds].at(-1)
   const anchor = catalog.find(product => product.id === anchorId)
   const refinement = /\b(cheaper|lower price|less expensive|better|another|different|alternative|other option)\b/.test(q)
@@ -307,7 +335,7 @@ export async function sendMessage(
   const remote = await callRealAI(request, catalog, options)
   if (remote) return remote
   if (options.signal?.aborted) throw new DOMException("The request was cancelled", "AbortError")
-  return deterministicMatch(request, catalog)
+  return compareSelection(request, catalog) ?? deterministicMatch(request, catalog)
 }
 
 /** Exported pure helpers for unit tests. */

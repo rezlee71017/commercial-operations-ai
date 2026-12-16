@@ -1,3 +1,4 @@
+import { products as demoProducts } from "./demo"
 import { describe, expect, it, beforeEach, vi } from "vitest"
 import { sendMessage, _test, buildProductReasons, extractStatedBudgetCents } from "./chatAdapter"
 import { products } from "./demo"
@@ -46,10 +47,24 @@ describe("deterministicMatch parsing", () => {
   })
 
 
-  it("does not return products explicitly rejected in this conversation history", () => {
-    const response = deterministicMatch({ sessionId: "reject-test", message: "headphones for commuting", history: [{ role: "user", content: "Please do not recommend product a1 (QuietForm H1) in this conversation." }] }, products)
+  it("uses structured rejected-product context instead of synthetic transcript turns", () => {
+    const response = deterministicMatch({
+      sessionId: "reject-test",
+      message: "headphones for commuting",
+      context: { rejectedProductIds: ["a1"] },
+      history: [{ role: "user", content: "Please do not recommend product a1 (QuietForm H1) in this conversation." }],
+    }, products)
     expect(response.usedProductIds).not.toContain("a1")
     _test.clearSession("reject-test")
+  })
+
+  it("uses structured shown-product context for non-repeating follow-ups", () => {
+    const sessionId = "shown-context-test"
+    const first = deterministicMatch({ sessionId, message: "headphones for commuting" }, products)
+    const next = deterministicMatch({ sessionId, message: "another option", context: { shownProductIds: first.usedProductIds } }, products)
+    expect(next.usedProductIds.some(id => first.usedProductIds.includes(id))).toBe(false)
+    expect(next.usedProductIds.every(id => products.find(product => product.id === id)?.kind === "Headphones")).toBe(true)
+    _test.clearSession(sessionId)
   })
 
   it("parses budget", async () => {
@@ -107,6 +122,14 @@ describe("remote assistant adapter", () => {
     expect(result.usedProductIds).toEqual([products[0].id])
     expect(result.toolTrace?.[0].tool).toBe("search_products")
     expect(result.blocks.some(block => block.type === "product_cards")).toBe(true)
+  })
+
+  it("filters rejected and already-shown products from remote recommendations", async () => {
+    const hidden = products[0].id
+    const shown = products[1].id
+    const fetchFn = vi.fn().mockResolvedValue(new Response(JSON.stringify({ status: "answered", answer: "Options found.", recommendedProductIds: [hidden, shown, products[2].id] }), { status: 200, headers: { "Content-Type": "application/json" } }))
+    const result = await sendMessage({ sessionId: "filtered-remote", message: "another option", context: { rejectedProductIds: [hidden], shownProductIds: [shown] } }, products, { fetchFn: fetchFn as unknown as typeof fetch })
+    expect(result.usedProductIds).toEqual([products[2].id])
   })
 
   it("falls back to deterministic catalog matching when the API fails", async () => {
@@ -217,5 +240,19 @@ describe("conversation-scoped offline follow-ups", () => {
     deterministicMatch({ sessionId: "chip-chat", message: "I need headphones" }, products)
     const result = deterministicMatch({ sessionId: "chip-chat", message: suggestion }, products)
     expect(result.usedProductIds.length).toBeGreaterThan(0)
+  })
+})
+
+describe("selected-product comparison without the AI service", () => {
+  it("compares exactly the customer's selection", async () => {
+    const ids = demoProducts.slice(0, 2).map(product => product.id)
+    const offline = async () => new Response(null, { status: 503 })
+    const response = await sendMessage(
+      { sessionId: "compare", message: "Compare these selected products.", context: { comparedIds: ids, scenario: "comparison" } },
+      demoProducts,
+      { fetchFn: offline as typeof fetch },
+    )
+    expect(response.usedProductIds).toEqual(ids)
+    expect(response.blocks.some(block => block.type === "comparison_table")).toBe(true)
   })
 })

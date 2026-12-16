@@ -41,6 +41,9 @@ export type AssistantContext = {
   cart?: Array<CartContextItem>;
   viewed_ids?: Array<string>;
   compared_ids?: Array<string>;
+  rejected_product_ids?: Array<string>;
+  shown_product_ids?: Array<string>;
+  scenario?: string | null;
 }
 
 export type SessionMemory = {
