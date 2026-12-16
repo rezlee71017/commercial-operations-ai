@@ -121,7 +121,7 @@ export default function Storefront({ bundles, rules, onAddBundle, products, cart
   const [specKey, setSpecKey] = useState("All")
   const [specValue, setSpecValue] = useState("All")
   const [listMode, setListMode] = useState(false)
-  const [visibleCount, setVisibleCount] = useState(24)
+  const [page, setPage] = useState({ key: "", count: 24 })
   const previousRoute = useRef("/")
   const categoryRail = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -158,7 +158,7 @@ export default function Storefront({ bundles, rules, onAddBundle, products, cart
   }, [products, setFilters])
   useEffect(() => {
     if (!filtersHydrated) return
-    syncRoute()
+    queueMicrotask(syncRoute)
     window.addEventListener("popstate", syncRoute)
     return () => window.removeEventListener("popstate", syncRoute)
   }, [syncRoute, filtersHydrated])
@@ -265,7 +265,8 @@ export default function Storefront({ bundles, rules, onAddBundle, products, cart
   const facetValues = specKey === "All" ? [] : Array.from(new Set(facetProducts.map(product => product.specs[specKey]).filter((value): value is string => Boolean(value))))
   const hasLiveInventory = products.some(product => !product.isSynthetic)
   const filtered = products.filter(p => (category === "All" || p.category === category) && (brand === "All" || p.brand === brand) && `${p.name} ${p.brand} ${p.kind} ${p.category}`.toLowerCase().includes(query.toLowerCase()) && p.priceCents <= maxPrice * 100 && (!stockOnly || p.isSynthetic || p.stock > 0) && (specKey === "All" || specValue === "All" || p.specs[specKey] === specValue)).sort((a, b) => sortBy === "price-asc" ? a.priceCents - b.priceCents : sortBy === "price-desc" ? b.priceCents - a.priceCents : sortBy === "name" ? a.name.localeCompare(b.name) : products.indexOf(a) - products.indexOf(b))
-  useEffect(() => { setVisibleCount(24) }, [category, brand, query, maxPrice, stockOnly, sortBy, specKey, specValue])
+  const pageKey = JSON.stringify([category, brand, query, maxPrice, stockOnly, sortBy, specKey, specValue])
+  const visibleCount = page.key === pageKey ? page.count : 24
   const handleAddBundle = async (proposal: Proposal) => await onAddBundle(proposal)
   useEffect(() => { if (view === "Explore" && query.trim() && filtered.length === 0) trackEvent({ type: "no_result", query }) }, [view, query, filtered.length])
   const card = (p: PublicProduct, reason = false) => <ProductCard key={p.id} product={p} selected={selected.includes(p.id)} onAddToCart={onAddToCart} onCompare={compare} onOpen={openProduct} reason={reason} cartPending={cartPending} wishlisted={wishlistIds.includes(p.id)} onToggleWishlist={toggleWishlist} listMode={view === "Explore" && listMode} />
@@ -349,7 +350,7 @@ export default function Storefront({ bundles, rules, onAddBundle, products, cart
       </div>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 text-sm text-[var(--rz-muted)]"><span>{filtered.length} products · Showing {Math.min(visibleCount, filtered.length)} · Compare up to four items</span><div className="flex flex-wrap items-center gap-3"><div className="flex rounded-lg border border-[var(--rz-border)] p-1"><button aria-pressed={!listMode} onClick={() => setListMode(false)} className={`min-h-8 rounded px-2 text-xs ${!listMode ? "bg-[var(--rz-soft)] font-semibold" : ""}`}>Grid</button><button aria-pressed={listMode} onClick={() => setListMode(true)} className={`min-h-8 rounded px-2 text-xs ${listMode ? "bg-[var(--rz-soft)] font-semibold" : ""}`}>List</button></div><label className="flex items-center gap-2 text-xs">Sort by<select aria-label="Sort products" value={sortBy} onChange={event => updateFilters({ sortBy: event.target.value as "featured" | "price-asc" | "price-desc" | "name" })} className="min-h-10 rounded-lg border border-[var(--rz-border)] bg-[var(--rz-surface)] px-2 text-xs text-[var(--rz-text)]"><option value="featured">Featured</option><option value="price-asc">Price: low to high</option><option value="price-desc">Price: high to low</option><option value="name">Name</option></select></label><button onClick={() => { updateFilters({ query: "", category: "All", brand: "All", maxPrice: 2500, stockOnly: false, sortBy: "featured" }); setSpecKey("All"); setSpecValue("All") }} className="min-h-11 underline">Reset</button></div></div>
       <div className="mb-5 flex flex-wrap gap-2">{query && <button onClick={() => updateFilters({ query: "" })} className="rounded-full bg-[var(--rz-soft)] px-3 py-1.5 text-xs">Search: {query} ×</button>}{category !== "All" && <button onClick={() => updateFilters({ category: "All" })} className="rounded-full bg-[var(--rz-soft)] px-3 py-1.5 text-xs">{category} ×</button>}{brand !== "All" && <button onClick={() => updateFilters({ brand: "All" })} className="rounded-full bg-[var(--rz-soft)] px-3 py-1.5 text-xs">{brand} ×</button>}{specKey !== "All" && <button onClick={() => { setSpecKey("All"); setSpecValue("All") }} className="rounded-full bg-[var(--rz-soft)] px-3 py-1.5 text-xs">{specKey}: {specValue} ×</button>}{stockOnly && <button onClick={() => updateFilters({ stockOnly: false })} className="rounded-full bg-[var(--rz-soft)] px-3 py-1.5 text-xs">In stock ×</button>}{maxPrice < 2500 && <button onClick={() => updateFilters({ maxPrice: 2500 })} className="rounded-full bg-[var(--rz-soft)] px-3 py-1.5 text-xs">Up to {money(maxPrice * 100)} ×</button>}</div>
-      {filtered.length ? <><div className={`grid gap-5 ${listMode ? "grid-cols-1" : "grid-cols-2 md:grid-cols-3 lg:grid-cols-4"}`}>{filtered.slice(0, visibleCount).map(p => card(p))}</div>{visibleCount < filtered.length && <div className="mt-8 text-center"><Button className="border border-[var(--rz-border)] bg-[var(--rz-surface)] text-[var(--rz-text)]" onClick={() => setVisibleCount(count => count + 24)}>Load more products</Button></div>}</> : <div className="rounded-2xl border border-dashed border-[var(--rz-border)] p-12 text-center"><h2 className="text-2xl">No products fit these filters.</h2><p className="mt-3 text-[var(--rz-muted)]">Reset your filters to explore the full catalog.</p></div>}
+      {filtered.length ? <><div className={`grid gap-5 ${listMode ? "grid-cols-1" : "grid-cols-2 md:grid-cols-3 lg:grid-cols-4"}`}>{filtered.slice(0, visibleCount).map(p => card(p))}</div>{visibleCount < filtered.length && <div className="mt-8 text-center"><Button className="border border-[var(--rz-border)] bg-[var(--rz-surface)] text-[var(--rz-text)]" onClick={() => setPage({ key: pageKey, count: visibleCount + 24 })}>Load more products</Button></div>}</> : <div className="rounded-2xl border border-dashed border-[var(--rz-border)] p-12 text-center"><h2 className="text-2xl">No products fit these filters.</h2><p className="mt-3 text-[var(--rz-muted)]">Reset your filters to explore the full catalog.</p></div>}
     </main>}
 
     {view === "Build a bundle" && <main className="py-10">

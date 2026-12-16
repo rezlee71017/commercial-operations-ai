@@ -85,11 +85,13 @@ export default function Workspace(props: Props) {
   const pathname = usePathname()
   const router = useRouter()
   const [tab, setTab] = useState<WorkspaceTab>("Overview")
-  useEffect(() => {
+  const [seenPath, setSeenPath] = useState("")
+  if (seenPath !== pathname) {
+    setSeenPath(pathname)
     const slug = pathname.split("/").filter(Boolean)[1]
     const routeTabs: Record<string, WorkspaceTab> = { products: "Products", orders: "Orders", customers: "Customers", feedback: "Feedback", bundles: "Bundles", promotions: "Promotions", approvals: "Approvals", analytics: "Analytics", rules: "Rules", settings: "Settings" }
     setTab(routeTabs[slug] ?? "Overview")
-  }, [pathname, setTab])
+  }
   const [sellerLowStockThreshold, setSellerLowStockThreshold] = usePersistedState<number>("sellerLowStockThreshold", 5, (value): value is number => typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 50)
   const [sellerStoreName, setSellerStoreName] = usePersistedState<string>("sellerStoreName", "Rezalee Store", isString)
   const [sellerStoreLogoUrl, setSellerStoreLogoUrl] = usePersistedState<string>("sellerStoreLogoUrl", "", isString)

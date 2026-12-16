@@ -66,6 +66,10 @@ function excludeRejectedProducts(response: ChatResponse, rejectedIds: string[]):
   return { ...response, blocks, usedProductIds }
 }
 
+function PromptChips({ disabled, onPick }: { disabled: boolean; onPick: (prompt: string) => void }) {
+  return <>{CATEGORIES.map(category => <button key={category.label} onClick={() => onPick(category.prompt)} disabled={disabled} className="min-h-10 rounded-full border border-[var(--rz-border)] bg-[var(--rz-surface)] px-4 text-xs font-medium transition hover:border-[var(--rz-orange)] hover:text-[var(--rz-orange)] disabled:opacity-50">{category.label}</button>)}</>
+}
+
 export default function AIChat({
   products,
   cartCount,
@@ -121,7 +125,7 @@ export default function AIChat({
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [paletteQuery, setPaletteQuery] = useState("")
   const [hiddenNotice, setHiddenNotice] = useState("")
-  const usedSuggestionsRef = useRef(new Set<string>())
+  const [usedSuggestions, setUsedSuggestions] = useState<ReadonlySet<string>>(() => new Set())
   const mountedRef = useRef(true)
   const bottomRef = useRef<HTMLDivElement>(null)
   const requestController = useRef<AbortController | null>(null)
@@ -132,14 +136,18 @@ export default function AIChat({
   const paletteMatches = paletteQuery.trim() ? products.filter(product => (!paletteTerm || `${product.name} ${product.kind} ${product.brand} ${product.category}`.toLowerCase().includes(paletteTerm.toLowerCase())) && (!palettePriceMatch || product.priceCents <= Number(palettePriceMatch[1]) * 100)).slice(0, 5) : []
   const activeConversation = assistant.conversations.find(conversation => conversation.id === assistant.activeId)
     ?? assistant.conversations[0]
-  const messages = activeConversation?.messages ?? [WELCOME]
+  const messages = useMemo(() => activeConversation?.messages ?? [WELCOME], [activeConversation?.messages])
   const activeProjectIds = assistant.projectIdsByConversationId?.[activeConversation?.id ?? ""] ?? (assistant.projectIdsByConversationId ? [] : assistant.projectIds)
   const projectItems = activeProjectIds.map(id => byId.get(id)).filter((product): product is MerchantProduct => Boolean(product))
   const projectTotal = projectItems.reduce((sum, product) => sum + product.priceCents, 0)
   const activeMemory: AssistantMemory = memoryEnabled ? assistant.memoryByConversationId?.[activeConversation?.id ?? ""] ?? EMPTY_MEMORY : EMPTY_MEMORY
-  useEffect(() => { usedSuggestionsRef.current.clear() }, [activeConversation?.id])
-  const activeViewedIds = assistant.viewedIdsByConversationId?.[activeConversation?.id ?? ""] ?? (assistant.viewedIdsByConversationId ? [] : assistant.viewedIds ?? [])
-  const activeRejectedIds = assistant.rejectedProductIdsByConversationId?.[activeConversation?.id ?? ""] ?? []
+  const [suggestionsFor, setSuggestionsFor] = useState(activeConversation?.id)
+  if (suggestionsFor !== activeConversation?.id) {
+    setSuggestionsFor(activeConversation?.id)
+    setUsedSuggestions(new Set())
+  }
+  const activeViewedIds = useMemo(() => assistant.viewedIdsByConversationId?.[activeConversation?.id ?? ""] ?? (assistant.viewedIdsByConversationId ? [] : assistant.viewedIds ?? []), [assistant, activeConversation?.id])
+  const activeRejectedIds = useMemo(() => assistant.rejectedProductIdsByConversationId?.[activeConversation?.id ?? ""] ?? [], [assistant, activeConversation?.id])
   const viewedItems = activeViewedIds.map(id => byId.get(id)).filter((product): product is MerchantProduct => Boolean(product))
   const cartItems = cartLines.map(line => ({ ...line, product: byId.get(line.productId) })).filter((line): line is { productId: string; qty: number; unitPriceCents: number; product: MerchantProduct } => Boolean(line.product))
   const cartTotalCents = cartItems.reduce((sum, line) => sum + line.unitPriceCents * line.qty, 0)
@@ -257,7 +265,7 @@ export default function AIChat({
       }
       if (response.suggestions?.length && next.length) {
         const latestReply = [...next].reverse().find(message => message.role === "assistant" && (message.text || message.answers?.length))
-        const unused = response.suggestions.filter(suggestion => !usedSuggestionsRef.current.has(suggestion.toLowerCase()))
+        const unused = response.suggestions.filter(suggestion => !usedSuggestions.has(suggestion.toLowerCase()))
         if (latestReply && unused.length) latestReply.suggestions = unused.slice(0, 3)
       }
       if (/\b(set ?up|bundle|home office|video calls?|workspace|travel setup|gaming setup|creator setup)\b/i.test(text)) {
@@ -280,7 +288,7 @@ export default function AIChat({
       busyRef.current = false
       if (mountedRef.current) setBusy(false)
     }
-  }, [byId, input, activeConversation, activeMemory, initialProductId, cartLines, activeViewedIds, activeRejectedIds, selectedCompareIds, setAssistant, products, appendMessages])
+  }, [byId, input, activeConversation, activeMemory, initialProductId, cartLines, activeViewedIds, activeRejectedIds, selectedCompareIds, setAssistant, products, appendMessages, usedSuggestions])
 
   const stop = () => requestController.current?.abort()
 
@@ -299,7 +307,7 @@ export default function AIChat({
   }, [initialMessage, assistantHydrated, send, onInitialMessageHandled])
 
   const newChat = () => {
-    usedSuggestionsRef.current.clear()
+    setUsedSuggestions(new Set())
     const id = `conversation-${Date.now()}`
     setAssistant(current => ({ ...current, activeId: id, conversations: [makeConversation(id), ...current.conversations].slice(0, 30), projectIdsByConversationId: { ...(current.projectIdsByConversationId ?? { [current.activeId]: current.projectIds }), [id]: [] }, viewedIdsByConversationId: { ...(current.viewedIdsByConversationId ?? { [current.activeId]: current.viewedIds ?? [] }), [id]: [] }, rejectedProductIdsByConversationId: { ...(current.rejectedProductIdsByConversationId ?? {}), [id]: [] } }))
     setInput("")
@@ -499,7 +507,7 @@ export default function AIChat({
               <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-5xl">What are you trying to make happen?</h1>
               <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-[var(--rz-muted)]">Describe the outcome, not just the product. Discover options, compare trade-offs, and build a setup from one connected catalog.</p>
               <div className="mt-5 flex flex-wrap justify-center gap-2">
-                {CATEGORIES.map(category => <button key={category.label} onClick={() => send(category.prompt)} disabled={busy} className="min-h-10 rounded-full border border-[var(--rz-border)] bg-[var(--rz-surface)] px-4 text-xs font-medium transition hover:border-[var(--rz-orange)] hover:text-[var(--rz-orange)] disabled:opacity-50">{category.label}</button>)}
+                <PromptChips disabled={busy} onPick={send} />
               </div>
             </div>
 
@@ -521,7 +529,7 @@ export default function AIChat({
                       </div>
                     })}</div>}
                     {message.comparisonIds && message.comparisonIds.length > 1 && <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[28rem] text-left text-xs"><thead><tr className="border-b border-[var(--rz-border)] text-[var(--rz-muted)]"><th className="py-2 pr-3">Feature</th>{message.comparisonIds.map(id => <th key={id} className="py-2 pr-3">{byId.get(id)?.name ?? "Unavailable product"}</th>)}</tr></thead><tbody>{["price", "stock", "brand", "kind"].map(key => <tr key={key} className="border-b border-[var(--rz-border)]/60"><td className="py-2 pr-3 capitalize text-[var(--rz-muted)]">{key}</td>{message.comparisonIds!.map(id => { const product = byId.get(id); if (!product) return <td key={id}>—</td>; const value = key === "price" ? money(product.priceCents) : key === "stock" ? (product.isSynthetic ? "Not verified" : `${product.stock}`) : key === "brand" ? product.brand : product.kind; return <td key={id} className="py-2 pr-3">{value}</td> })}</tr>)}</tbody></table></div>}
-                    {(message.answers?.length || message.suggestions?.length) && message.id === messages.at(-1)?.id && messages.at(-1)?.role === "assistant" && <div className="mt-3 flex flex-wrap gap-2">{[...new Set([...(message.answers ?? []), ...(message.suggestions ?? [])])].filter(answer => !usedSuggestionsRef.current.has(answer.toLowerCase())).map(answer => <button key={answer} onClick={() => { usedSuggestionsRef.current.add(answer.toLowerCase()); void send(answer) }} disabled={busy} className="min-h-9 rounded-full border border-[var(--rz-orange)]/40 px-3 py-1.5 text-xs text-[var(--rz-orange)] disabled:opacity-50">{answer}</button>)}</div>}{message.offlineFallback && <p className="mt-3 inline-flex rounded-full bg-[var(--rz-bg)] px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--rz-muted)]">AI unavailable · offline suggestions</p>}{message.toolTrace && message.toolTrace.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{message.toolTrace.map((trace, index) => <span key={`${trace.tool}-${index}`} className="rounded-full border border-[var(--rz-border)] px-2 py-1 text-[10px] text-[var(--rz-muted)]">{trace.ok ? "✓" : "!"} {trace.tool.replaceAll("_", " ")}</span>)}</div>}
+                    {(message.answers?.length || message.suggestions?.length) && message.id === messages.at(-1)?.id && messages.at(-1)?.role === "assistant" && <div className="mt-3 flex flex-wrap gap-2">{[...new Set([...(message.answers ?? []), ...(message.suggestions ?? [])])].filter(answer => !usedSuggestions.has(answer.toLowerCase())).map(answer => <button key={answer} onClick={() => { setUsedSuggestions(previous => new Set(previous).add(answer.toLowerCase())); void send(answer) }} disabled={busy} className="min-h-9 rounded-full border border-[var(--rz-orange)]/40 px-3 py-1.5 text-xs text-[var(--rz-orange)] disabled:opacity-50">{answer}</button>)}</div>}{message.offlineFallback && <p className="mt-3 inline-flex rounded-full bg-[var(--rz-bg)] px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--rz-muted)]">AI unavailable · offline suggestions</p>}{message.toolTrace && message.toolTrace.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{message.toolTrace.map((trace, index) => <span key={`${trace.tool}-${index}`} className="rounded-full border border-[var(--rz-border)] px-2 py-1 text-[10px] text-[var(--rz-muted)]">{trace.ok ? "✓" : "!"} {trace.tool.replaceAll("_", " ")}</span>)}</div>}
                   </div>
                   {message.role === "user" && <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--rz-orange)] text-xs font-bold text-[var(--rz-bg)]">You</div>}
                 </article>

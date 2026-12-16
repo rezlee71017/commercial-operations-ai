@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode, type ButtonHTMLAttributes, type InputHTMLAttributes } from "react"
+import Image from "next/image"
 import Icon from "./Icon"
 
 export function Button({ children, className = "", block = false, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { block?: boolean }) {
@@ -22,7 +23,7 @@ export function Photo({ src, alt, className = "", illustrative = false, fallback
   const showIllustrativeLabel = illustrative && (className.includes("aspect-") || className.includes("w-full") || className.includes("h-full"))
   const wrapperClass = className.includes("absolute") ? `overflow-hidden ${className}` : `relative overflow-hidden ${className}`
   return <div className={wrapperClass}>
-    <img src={showFallback ? fallbackSrc : src} alt={alt} onError={() => setFailedSrc(showFallback ? fallbackSrc! : src)} decoding="async" className="h-full w-full object-cover" />
+    <Image unoptimized width={800} height={600} src={showFallback ? fallbackSrc : src} alt={alt} onError={() => setFailedSrc(showFallback ? fallbackSrc! : src)} decoding="async" className="h-full w-full object-cover" />
     {showIllustrativeLabel && <span className="absolute bottom-2 right-2 rounded-full bg-[var(--rz-green)]/90 px-2 py-1 text-xs font-medium text-[var(--rz-bg)] shadow-sm">Illustrative image</span>}
   </div>
 }
@@ -85,7 +86,7 @@ export function Badge({ children, tone = "neutral" }: { children: ReactNode; ton
 }
 export function Wordmark() {
   return <span className="inline-flex items-center overflow-hidden rounded-xl bg-[#023530] px-3 py-1.5">
-    <img src="/brand/rezalee.svg" alt="Rezalee" className="h-10 w-auto max-w-[190px] object-contain" />
+    <Image unoptimized width={190} height={40} src="/brand/rezalee.svg" alt="Rezalee" className="h-10 w-auto max-w-[190px] object-contain" />
   </span>
 }
 

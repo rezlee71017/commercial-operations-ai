@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useSyncExternalStore, useCallback, useEffect, useRef, useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { usePersistedState } from "./hooks/usePersistedState"
 import { isTheme, isStringArray } from "./data/persistence"
@@ -28,25 +28,28 @@ function isCartLines(value: unknown): value is CartLine[] {
     Number.isInteger((line as CartLine).unitPriceCents) && (line as CartLine).unitPriceCents >= 0)
 }
 
+const DARK_QUERY = "(prefers-color-scheme: dark)"
+function subscribeColorScheme(onChange: () => void) {
+  const media = window.matchMedia(DARK_QUERY)
+  media.addEventListener?.("change", onChange)
+  return () => media.removeEventListener?.("change", onChange)
+}
+
 export default function RezaleeApp() {
   const pathname = usePathname()
   const router = useRouter()
   const [merchant, setMerchant] = useState(() => pathname.startsWith("/studio"))
   const [aiMode, setAiMode] = useState(() => pathname === "/ai")
-  useEffect(() => {
+  const [seenPath, setSeenPath] = useState(pathname)
+  if (seenPath !== pathname) {
+    setSeenPath(pathname)
     setMerchant(pathname.startsWith("/studio"))
     setAiMode(pathname === "/ai")
-  }, [pathname])
+  }
   const [initialAiMessage, setInitialAiMessage] = useState("")
   const [initialAiProductId, setInitialAiProductId] = useState("")
   const [theme, setTheme] = usePersistedState<"light" | "dark" | "system">("theme", "light", isTheme)
-  const [systemDark, setSystemDark] = useState(false)
-  useEffect(() => {
-    const media = window.matchMedia("(prefers-color-scheme: dark)")
-    const update = () => setSystemDark(media.matches)
-    update(); media.addEventListener?.("change", update)
-    return () => media.removeEventListener?.("change", update)
-  }, [])
+  const systemDark = useSyncExternalStore(subscribeColorScheme, () => window.matchMedia(DARK_QUERY).matches, () => false)
   const darkTheme = theme === "dark" || (theme === "system" && systemDark)
   const setThemeMode = (mode: "light" | "dark" | "system") => setTheme(mode)
   const [gate, setGate] = useState(false)
@@ -63,9 +66,8 @@ export default function RezaleeApp() {
   const [cartBudget, setCartBudget] = useState("")
   const [couponCode, setCouponCode] = useState("")
   const [couponNotice, setCouponNotice] = useState("")
-  const [customerOrders, setCustomerOrders] = useState<CustomerPreviewOrder[]>([])
+  const [customerOrders, setCustomerOrders] = useState<CustomerPreviewOrder[]>(() => typeof window === "undefined" ? [] : customerOrdersRepository.list())
   const [removedLine, setRemovedLine] = useState<{ line: CartLine; index: number } | null>(null)
-  useEffect(() => { setCustomerOrders(customerOrdersRepository.list()) }, [])
   const cartRef = useRef(cart)
   const updateCart = (next: CartLine[]) => {
     invalidateCheckoutFeedback()
@@ -125,8 +127,7 @@ export default function RezaleeApp() {
     const firstKind = products.find(product => product.id === ids[0])?.kind
     const compatibleIds = ids.filter(id => products.find(product => product.id === id)?.kind === firstKind)
     if (compatibleIds.length < 2) return
-    setCompareIds(compatibleIds)
-    setAiMode(false)
+    queueMicrotask(() => { setCompareIds(compatibleIds); setAiMode(false) })
   }, [products, setAiMode, setCompareIds])
   const [published, setPublished] = useState<Proposal[]>([])
   const loadPublished = useCallback(() => {
@@ -326,12 +327,14 @@ export default function RezaleeApp() {
     catch { setNotice("Could not copy the cart link. Check clipboard permissions."); return false }
   }
   const importSharedCart = useRef(false)
+  const updateCartRef = useRef(updateCart)
+  useEffect(() => { updateCartRef.current = updateCart })
   useEffect(() => {
     if (!products.length || importSharedCart.current || typeof window === "undefined") return
     const raw = new URLSearchParams(window.location.search).get("cart")
     if (!raw) return
     importSharedCart.current = true
-    if (cartRef.current.length) { setNotice("A shared cart link was detected. Empty your current bag before importing it."); return }
+    if (cartRef.current.length) { queueMicrotask(() => setNotice("A shared cart link was detected. Empty your current bag before importing it.")); return }
     const items = raw.split(",").flatMap(part => {
       const [encodedId, qtyRaw] = part.split(":")
       let id = ""
@@ -339,12 +342,12 @@ export default function RezaleeApp() {
       const qty = Number(qtyRaw)
       return id && Number.isInteger(qty) && qty > 0 && qty <= 99 && products.some(product => product.id === id) ? [{ productId: id, qty }] : []
     })
-    if (!items.length) { setNotice("The shared cart link does not contain valid catalog products."); return }
+    if (!items.length) { queueMicrotask(() => setNotice("The shared cart link does not contain valid catalog products.")); return }
     const proposal: Proposal = { items, discountPct: 0, explanation: "Shared cart import" }
     getBundleQuote(proposal, products, undefined, items.length > 1 ? "bundle" : "cart").then(quote => {
       if (quote.policy.status !== "validated") { setNotice("The shared cart could not be imported because a current server quote was unavailable."); return }
       const applied = applyCartQuote([], quote)
-      if (applied.ok) { updateCart(applied.lines); setCartOpen(true); setNotice("Shared cart imported after a fresh server quote.") }
+      if (applied.ok) { updateCartRef.current(applied.lines); setCartOpen(true); setNotice("Shared cart imported after a fresh server quote.") }
       else setNotice("The shared cart could not be imported. Check stock and try again.")
     }).finally(() => { const url = new URL(window.location.href); url.searchParams.delete("cart"); window.history.replaceState(window.history.state, "", url.toString()) })
   }, [products])

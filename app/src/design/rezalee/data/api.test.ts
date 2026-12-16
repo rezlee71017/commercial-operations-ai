@@ -23,7 +23,8 @@ describe("catalog API mapping", () => {
     expect(mapped).toHaveLength(products.length)
     expect(mapped?.find(product => product.id === "a1")?.strengths).not.toContain("Within a $150 budget")
     const unavailable = mapped?.find(product => product.stock === 0)
-    expect(unavailable?.limitation).toMatch(/out of stock/i)
+    // Seeded (synthetic) stock must never become an availability claim.
+    expect(unavailable?.limitation).not.toMatch(/out of stock/i)
   })
 
   it("rejects unexpected payloads so the caller can fall back", () => {

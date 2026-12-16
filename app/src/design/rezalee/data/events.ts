@@ -24,7 +24,7 @@ export function trackEvent(event: { type: UIEventType | "view_product" | "ask" |
   const record: UIEvent = { ...event, type, id: `evt-${Date.now()}-${++sequence}`, sessionId, at: new Date().toISOString(), isSynthetic: false }
   events.push(record)
   persist([...readStored(), record])
-  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("rezalee:events-updated"))
+  if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") window.dispatchEvent(new CustomEvent("rezalee:events-updated"))
 }
 
 export function getTrackedEvents(): UIEvent[] {

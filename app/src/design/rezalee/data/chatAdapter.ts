@@ -120,6 +120,9 @@ async function callRealAI(request: ChatRequest, catalog: MerchantProduct[], opti
   }
 }
 
+// Whole-word match: substring matching let "headphones" select "Phones".
+const isKind = (productKind: string, kind: string) => hasWord(productKind.toLowerCase(), kind)
+
 function deterministicMatch(request: ChatRequest, catalog: MerchantProduct[]): ChatResponse {
   const sessionId = request.sessionId?.trim()
   const previousRequest = sessionId ? previousRequestBySession.get(sessionId) ?? "" : ""
@@ -192,7 +195,7 @@ function deterministicMatch(request: ChatRequest, catalog: MerchantProduct[]): C
     if (/\b(cheaper|lower price|less expensive)\b/.test(q)) candidates = candidates.filter(product => product.priceCents < anchor.priceCents)
   }
   if (brand) candidates = candidates.filter(p => p.brand.toLowerCase() === brand)
-  if (kind) candidates = candidates.filter(p => p.kind.toLowerCase().includes(kind) || kind.includes(p.kind.toLowerCase()))
+  if (kind) candidates = candidates.filter(p => isKind(p.kind, kind))
   if (categoryHint && !kind) candidates = candidates.filter(p => p.category === categoryHint)
 
   if (wantsPortableWork) {
@@ -244,7 +247,7 @@ function deterministicMatch(request: ChatRequest, catalog: MerchantProduct[]): C
       [
         budget !== undefined && p.priceCents <= budget ? `Within your ${money(budget)} budget` : null,
         brand && p.brand.toLowerCase() === brand ? `Brand: ${p.brand}` : null,
-        kind && (p.kind.toLowerCase().includes(kind) || kind.includes(p.kind.toLowerCase())) ? `Product type: ${p.kind}` : null,
+        kind && (isKind(p.kind, kind)) ? `Product type: ${p.kind}` : null,
         p.isSynthetic ? "Availability is not verified; the server checks it when quoting." : p.stock > 0 ? "Currently listed as available" : "Currently listed as unavailable",
         ...specs.filter(t => hasWord(Object.values(p.specs).join(" ").toLowerCase(), t)).map(t => `Includes ${t.toUpperCase()}`),
       ]

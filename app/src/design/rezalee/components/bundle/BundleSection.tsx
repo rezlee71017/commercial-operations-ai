@@ -25,7 +25,7 @@ export default function BundleSection({ products, proposal, rules, onAddToCart }
   const [tier, setTier] = useState<Tier>("balanced")
   const [edits, setEdits] = useState<Partial<Record<Tier, Proposal>>>({})
   const [addition, setAddition] = useState("")
-  const [quoteState, setQuoteState] = useState<QuoteState | null>(null)
+  const [storedQuote, setQuoteState] = useState<QuoteState | null>(null)
   const [quoteNonce, setQuoteNonce] = useState(0)
   const [adding, setAdding] = useState(false)
   const [notice, setNotice] = useState("")
@@ -41,8 +41,10 @@ export default function BundleSection({ products, proposal, rules, onAddToCart }
   const draft = edits[tier] ?? selectedBase
   const draftKey = useMemo(() => draft ? JSON.stringify({ tier, items: draft.items, budgetCents, quoteNonce }) : "empty", [draft, tier, budgetCents, quoteNonce])
 
+  const quoteState = draft && budgetCents !== null ? storedQuote : null
+
   useEffect(() => {
-    if (!draft || budgetCents === null) { setQuoteState(null); return }
+    if (!draft || budgetCents === null) return
     let active = true
     getBundleQuote(draft, products, budgetCents, "bundle")
       .then(value => { if (active) setQuoteState({ key: draftKey, status: "success", value }) })

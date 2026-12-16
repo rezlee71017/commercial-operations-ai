@@ -202,7 +202,7 @@ export default function AIHubPanel({ operatorToken, onOperatorTokenChange: setOp
           ["Gross margin", pct(data.current.marginPct), marginDelta(data.deltas.marginPoints)],
           ["Average order", money(data.current.averageOrderCents), delta(data.deltas.averageOrderPct)],
         ].map(([label, value, note]) => <article key={label} className={panelClass}><p className="text-xs text-[var(--rz-muted)]">{label}</p><p className="my-3 font-display text-3xl font-semibold tabular-nums">{value}</p><p className="text-xs text-[var(--rz-muted)]">{note}</p></article>)}
-      </div> : <EmptyState title="Verified commercial analytics are not available" description="Revenue, order and margin KPIs are withheld until live order records and a live catalog are connected."/>}
+      </div> : <EmptyState>Verified commercial analytics are not available. Revenue, order and margin KPIs are withheld until live order records and a live catalog are connected.</EmptyState>}
       <div className="grid gap-5">
         <ChartPanel title="Sales trend" note={`Revenue by recorded order date · ${period}-day view`}>
           {!hasVerifiedOrderData || chartEmpty ? <EmptyState>Verified order history is not available in this period.</EmptyState> : <ResponsiveContainer width="100%" height={260}><AreaChart data={data.salesTrend}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="date" tick={{ fontSize: 10 }}/><YAxis tick={{ fontSize: 10 }} tickFormatter={value => money(Number(value))}/><Tooltip formatter={value => money(Number(value ?? 0))}/><Area type="monotone" dataKey="revenueCents" name="Revenue" stroke="var(--rz-chart-1)" fill="var(--rz-chart-1)" fillOpacity={0.14}/></AreaChart></ResponsiveContainer>}

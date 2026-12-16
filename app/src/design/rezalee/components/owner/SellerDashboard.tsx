@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useState } from "react"
 import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import type { MerchantProduct } from "../../types"
 import { money } from "../../data/api"
@@ -22,21 +22,19 @@ function parseOrderRows(value:unknown):Order[]{
 const chartColors=["var(--rz-chart-1)","var(--rz-chart-2)","var(--rz-chart-4)","var(--rz-chart-5)","var(--rz-chart-6)"]
 export default function SellerDashboard({operatorToken,products,onOpenOrders}:{operatorToken:string;products:MerchantProduct[];onOpenOrders:()=>void}){
   const [period,setPeriod]=useState<7|30|90>(30)
-  const [orders,setOrders]=useState<Order[]>([])
-  const [loading,setLoading]=useState(true)
-  const [error,setError]=useState("")
   const [reload,setReload]=useState(0)
+  const requestKey=`${operatorToken}|${reload}`
+  const [result,setResult]=useState<{key:string;orders:Order[];error:string;now:number}>(()=>({key:"",orders:[],error:"",now:Date.now()}))
+  const loading=result.key!==requestKey,orders=result.orders,error=loading?"":result.error
   useEffect(()=>{
     const controller=new AbortController();let active=true
-    setLoading(true);setError("")
     fetch("/api/operator/orders?limit=200",{headers:withOperatorToken({Accept:"application/json"},operatorToken),cache:"no-store",signal:controller.signal})
       .then(async response=>{const body:unknown=await response.json().catch(()=>null);if(!response.ok)throw new Error(typeof body==="object"&&body!==null&&"error" in body&&typeof body.error==="string"?body.error:`Orders unavailable (${response.status})`);return body})
-      .then(body=>{if(!active)return;const rows=typeof body==="object"&&body!==null&&"orders" in body?parseOrderRows((body as {orders:unknown}).orders):[];setOrders(rows)})
-      .catch(cause=>{if(active&&!controller.signal.aborted)setError(cause instanceof Error?cause.message:"Could not load orders")})
-      .finally(()=>{if(active)setLoading(false)})
+      .then(body=>{if(!active)return;const rows=typeof body==="object"&&body!==null&&"orders" in body?parseOrderRows((body as {orders:unknown}).orders):[];setResult({key:requestKey,orders:rows,error:"",now:Date.now()})})
+      .catch(cause=>{if(active&&!controller.signal.aborted)setResult(previous=>({key:requestKey,orders:previous.orders,error:cause instanceof Error?cause.message:"Could not load orders",now:Date.now()}))})
     return()=>{active=false;controller.abort()}
-  },[operatorToken,reload])
-  const now=Date.now();const dayMs=86400000
+  },[operatorToken,requestKey])
+  const now=result.now;const dayMs=86400000
   const liveOrders=orders.filter(order=>!order.isSynthetic&&order.source!=="demo-customer-checkout"&&Number.isFinite(Date.parse(order.createdAt)))
   const current=liveOrders.filter(order=>now-Date.parse(order.createdAt)<period*dayMs&&Date.parse(order.createdAt)<=now)
   const previous=liveOrders.filter(order=>now-Date.parse(order.createdAt)>=period*dayMs&&now-Date.parse(order.createdAt)<period*2*dayMs)
@@ -47,12 +45,12 @@ export default function SellerDashboard({operatorToken,products,onOpenOrders}:{o
   const currentAverage=current.length?Math.round(currentRevenue/current.length):0
   const previousAverage=previous.length?Math.round(previousRevenue/previous.length):0
   const averageDelta=pct(currentAverage,previousAverage)
-  const trend=useMemo(()=>{
+  const trend=(()=>{
     const rows=Array.from({length:period},(_,index)=>{const date=new Date(now-(period-1-index)*dayMs);return{key:date.toISOString().slice(0,10),date:date.toLocaleDateString(undefined,{month:"short",day:"numeric"}),revenueCents:0,orders:0}})
     const byKey=new Map(rows.map(row=>[row.key,row]))
     for(const order of current){const key=new Date(order.createdAt).toISOString().slice(0,10);const item=byKey.get(key);if(item){item.revenueCents+=order.totalCents;item.orders++}}
     return rows
-  },[current,period,now])
+  })()
   const productTotals=new Map<string,number>()
   const categoryTotals=new Map<string,number>()
   for(const order of current)for(const line of order.items){productTotals.set(line.productId,(productTotals.get(line.productId)??0)+line.qty);const category=products.find(product=>product.id===line.productId)?.category??"Unmapped";categoryTotals.set(category,(categoryTotals.get(category)??0)+line.qty)}

@@ -86,7 +86,7 @@ export default function SellerOperations({ section, products, operatorToken, onS
     if (section !== "Orders") return
     const controller = new AbortController()
     let active = true
-    setOrdersLoading(true); setOrdersError("")
+    queueMicrotask(() => { if (active) { setOrdersLoading(true); setOrdersError("") } })
     fetch("/api/operator/orders?limit=200", { headers: withOperatorToken({ Accept:"application/json" }, operatorToken), cache:"no-store", signal:controller.signal })
       .then(async response => {
         const body: unknown = await response.json().catch(() => null)

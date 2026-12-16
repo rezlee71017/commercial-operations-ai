@@ -13,7 +13,7 @@ describe("local event analytics",()=>{
     expect(result.noResultQueries).toEqual([{query:"usb-c monitor cable",count:1}])
   })
   it("ignores synthetic and invalid records",()=>{
-    const rows=[event("1","view","s1","2026-12-14T10:00:00.000Z"),{...event("2","checkout","s2","bad"),isSynthetic:true}]
+    const rows=[event("1","view","s1","2026-12-14T10:00:00.000Z"),{...event("2","checkout","s2","bad"),isSynthetic:true} as unknown as UIEvent]
     expect(summarizeEvents(rows).eventCount).toBe(1)
   })
 })
