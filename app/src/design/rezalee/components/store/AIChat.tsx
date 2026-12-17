@@ -11,6 +11,7 @@ import { usePersistedState } from "../../hooks/usePersistedState"
 import { isAssistantState, type AssistantMessage, type AssistantMemory, type AssistantState } from "../../data/persistence"
 import { Modal, Photo, Wordmark } from "../shared/UI"
 import { CompareView, ProductDetail } from "./ShoppingTools"
+import { CopyButton } from "./ShopExtras"
 import Icon from "../shared/Icon"
 
 type Msg = AssistantMessage
@@ -197,6 +198,8 @@ export default function AIChat({
       updatedAt: Date.now(),
     }))
   }, [updateConversation])
+
+  useEffect(() => { document.title = "AI Mode · Rezalee" }, [])
 
   const send = useCallback(async (value = input, contextOverrides: { comparedIds?: string[]; scenario?: string } = {}) => {
     const text = value.trim()
@@ -508,7 +511,7 @@ export default function AIChat({
                   {message.role === "assistant" && <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--rz-green)] text-sm font-bold text-[var(--rz-bg)]">R</div>}
                   <div className={`min-w-0 max-w-[min(100%,48rem)] rounded-2xl p-4 sm:p-5 ${message.role === "user" ? "bg-[var(--rz-green)] text-[var(--rz-bg)]" : "border border-[var(--rz-border)] bg-[var(--rz-surface)]"}`}>
                     {message.role === "user" && <><p className="mb-1 text-xs opacity-70">You</p>{activeConversation?.messages.at(-1)?.id === message.id && <button type="button" onClick={() => editLastUserMessage(message.id, message.text ?? "")} className="mb-2 min-h-8 rounded-md border border-white/30 px-2 text-[11px] underline">Edit message</button>}</>}
-                    {message.text && <p className={`text-sm leading-6 ${message.errorBlock ? "text-[var(--rz-danger)]" : ""}`}>{message.text}</p>}
+                    {message.text && <p className={`whitespace-pre-line text-sm leading-6 ${message.errorBlock ? "text-[var(--rz-danger)]" : ""}`}>{message.text}</p>}{message.role === "assistant" && message.text && !message.errorBlock && <CopyButton label="Copy answer" text={() => message.text ?? ""} className="mt-1 min-h-8 text-[11px] text-[var(--rz-muted)] underline" />}
                     {message.bundleProposal && <section className="mt-4 rounded-xl border border-[var(--rz-orange)]/40 rz-ai-soft p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--rz-orange)]">Goal-based setup</p><h3 className="mt-1 text-sm font-semibold">{message.bundleProposal.name}</h3></div><span className="rounded-full bg-[var(--rz-surface)] px-2 py-1 text-[10px]">{message.bundleProposal.items.length} products</span></div><div className="mt-3 space-y-2">{message.bundleProposal.items.map(line => { const product = byId.get(line.productId); return product ? <div key={line.productId} className="flex items-center gap-2 text-xs"><Photo src={product.imageUrl} alt={product.name} fallbackSrc={productFallback(product.category)} className="h-9 w-9 rounded-md"/><span className="min-w-0 flex-1">{product.name} × {line.qty}</span><strong>{money(product.priceCents * line.qty)}</strong></div> : null })}</div><p className="mt-3 text-[10px] leading-5 text-[var(--rz-muted)]">{message.bundleProposal.explanation} Listed catalog total only; the server must refresh the quote before adding.</p><button disabled={cartPending} onClick={() => void onAddBundle(message.bundleProposal!)} className="mt-3 min-h-10 rounded-lg bg-[var(--rz-orange-action)] px-4 text-xs font-semibold text-[var(--rz-bg)]">Quote and add setup →</button></section>}
                     {message.projectTitle && <div className="mb-2 rounded-xl border border-[var(--rz-border)] bg-[var(--rz-bg)] p-3"><p className="text-xs font-semibold uppercase tracking-wide text-[var(--rz-orange)]">Shopping project</p><p className="mt-1 font-semibold">{message.projectTitle}</p>{message.budgetCents !== undefined && <p className="mt-1 text-xs text-[var(--rz-muted)]">Target budget: {money(message.budgetCents)}</p>}</div>}
                     {message.productIds && message.productIds.length > 0 && <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{message.productIds.map(id => {
