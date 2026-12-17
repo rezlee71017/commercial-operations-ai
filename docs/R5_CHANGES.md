@@ -1,5 +1,21 @@
 # R5 changes
 
+## Task definitions and assumptions
+
+The supplied B1 archive marks P0-d/e/f and P1-P5 as not started, but does not include their original ticket titles or acceptance criteria. The following are explicit working interpretations derived from the existing code, the P0-0 follow-up notes, and the Proposal -> Approval -> Execution boundary. They are implementation assumptions, not claims about the missing original tickets.
+
+| Phase | Understood scope | Acceptance criteria used | Assumptions |
+|---|---|---|---|
+| P0-d | Remove cross-request mutable agent state, especially the shared shopping budget. | Concurrent runs carry their own budget through graph state; no request can change another request's tool budget. | The `_budget` instance field was an unintended race because a `ShoppingAgent` can serve multiple requests. |
+| P0-e | Enforce customer-rejected product exclusions at the server/tool boundary, not only in prompt text. | Rejected IDs are removed from tool product results, direct lookups, product ID lists and winner IDs before the model sees them. | Browser IDs remain hints; catalog records are resolved server-side where names are needed. |
+| P0-f | Make already-shown exclusions apply only to refinement requests, while preserving comparison behavior. | Refinement requests exclude shown products; comparison scenarios can still inspect selected products; final recommendation IDs follow the same exclusions. | Refinement language follows the existing TypeScript adapter vocabulary (`cheaper`, `better`, `another`, `different`, `alternative`, etc.). |
+| P1 | Strengthen structured context resolution and provenance. | Context is serialized as JSON data; referenced/excluded IDs are resolved against the current catalog; no browser-supplied price/stock facts are trusted. | The existing Pydantic/TypeScript field names and limits are the contract and must not be changed casually. |
+| P2 | Bound agent tool execution and preserve graceful failure behavior. | Each model turn can execute at most 4 tools and one run at most 16; each tool remains timeout-bounded; failures become safe tool results. | Existing `tool_timeout_s` remains the per-call timeout; no new execution or approval capability is added to the read-only agent. |
+| P3 | Keep recommendation IDs and tool traces consistent with policy-filtered results. | Filtered products do not reappear in trace product IDs or the final recommended ID list; metadata is retained where safe. | Tool traces are operational provenance, not a second recommendation channel. |
+| P4 | Add focused automated regression tests for the new context policy. | Tests cover refinement detection, comparison exception, rejected/shown filtering, direct lookup blocking and comparison winner cleanup. | Python tests are the available test surface in this archive; full app tests require the omitted application workspace. |
+| P5 | Document assumptions, implementation status and verification limitations. | This section and the checklist below distinguish tested behavior from compile-only or unrun checks. | The ZIP is a source patch, not a complete repository checkout; files not present in the archive cannot be used to claim full-project verification. |
+
+
 ## P0-0 Baseline repair (implemented + tested)
 - Follow-ups: substring kind match let "headphones" select "Phones"; now whole-word match (`chatAdapter.ts`).
 - `api.test.ts`: the test was wrong. Seeded stock must not become an availability claim.
@@ -38,3 +54,25 @@ P0-d/e/f, P1-P5.
 - AI Mode add-to-cart shows a confirmation with "View bag" instead of opening a hidden drawer.
 - Fixed a type error in compare.test.ts.
 - Not tested: interactive browser check, live LLM call.
+
+
+## R5 round 3 implementation checklist
+
+| Phase / task | Status | Files |
+|---|---|---|
+| P0-d — per-request budget isolation | Partial — implemented in graph state; agent integration/concurrency test not runnable from this archive | `ai-service/app/agent.py` |
+| P0-e — deterministic rejected-product enforcement | Partial — policy unit-tested; live LangGraph/tool integration not runnable because runtime dependencies and tool modules are absent | `ai-service/app/context_policy.py`, `ai-service/app/agent.py`, `ai-service/tests/test_context_policy.py` |
+| P0-f — refinement-only shown-product exclusion and comparison exception | Implemented+tested at policy-helper level; full agent integration not run | `ai-service/app/context_policy.py`, `ai-service/app/agent.py`, `ai-service/tests/test_context_policy.py` |
+| P1 — structured context/catalog provenance | Partial — JSON serialization and server-side catalog resolution implemented; full request integration not run | `ai-service/app/agent.py`, `ai-service/app/schemas.py` (existing contract preserved) |
+| P2 — bounded tool execution and graceful failure | Partial — per-turn/per-run limits added; Python compile checked; LangGraph runtime tests not run | `ai-service/app/agent.py` |
+| P3 — filtered recommendation IDs and trace consistency | Partial — tool results are filtered before trace/recommendation extraction; full agent integration not run | `ai-service/app/agent.py`, `ai-service/app/context_policy.py` |
+| P4 — policy regression tests | Implemented+tested — 6 new policy tests plus 2 existing context-state tests passed | `ai-service/tests/test_context_policy.py`, `ai-service/tests/test_context_state.py` |
+| P5 — assumptions, status and verification record | Implemented+checked — documentation updated | `docs/R5_CHANGES.md` |
+
+## Round 3 verification
+
+- **Passed:** `python -m compileall -q app tests` (Python syntax compilation).
+- **Passed:** `python -m pytest -q` from `ai-service/` — 7 tests passed.
+- **Not run:** `npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run build`. The supplied ZIP does not contain `package.json`, lockfiles, Next.js app routes, the full `app/src` dependency tree, or `node_modules`; the imported frontend modules are absent from this patch archive.
+- **Not run:** end-to-end LangGraph agent tests. `langgraph` is not installed in the execution environment, and the archive omits `app/errors.py`, `app/providers/`, and `app/tools/` required to instantiate the agent.
+- **Preserved:** `ai-service/app/schemas.py`, `app/src/api/generated/ai-service.ts`, and the existing TypeScript assistant contracts were not changed. The Proposal -> Approval -> Execution boundary remains intact; the Python shopping agent remains read-only.
