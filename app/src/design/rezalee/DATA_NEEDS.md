@@ -1,40 +1,76 @@
-# REZLEE data needs
+# Rezalee R4 — integration boundaries and data still required
 
-## Contract status
+The UI is intentionally separated from API/database ownership. No API routes, core services, database schema, migrations, auth/proxy code or AI-service provider code were changed in R4.
 
-No fields were added to or removed from `types.ts` in this pass. Existing `ChatResponse` and `Block` contracts were preserved, including `shopping_project` and `error`.
+## Available server-backed paths used by the UI
 
-## Current demo implementation
+- `GET /api/products`: catalog and current server prices/cost/stock fields.
+- `PATCH /api/products/[id]`: existing single-product price/stock editing path.
+- `GET /api/operator/orders`: seller order list and order lines.
+- `GET /api/operator/ai-hub`: existing operational analytics and audit data.
+- `GET /api/bundles`: published bundle records, where available.
+- Existing workflow run APIs: proposal creation, validation, approval, rejection and execution.
+- Existing customer bundle quote and checkout endpoints: server-side quote and idempotent simulated checkout.
 
-The async functions in `data/api.ts` currently wrap local synthetic records from `data/demo.ts`. They provide a replaceable boundary, not a live backend. UI components should continue to import catalog/business data through `data/api.ts` and chat operations through `data/chatAdapter.ts`; components must not import `data/demo.ts` directly.
+## Implemented browser-local repositories / previews
 
-## Backend data required for a real integration
+- Versioned local repositories now cover customer preview orders, multi-unit quote requests and return requests. They share data between storefront and seller workspace in the same browser only.
+- Customer addresses, preferences, wishlist, price alerts, AI memory preferences and seller workspace preferences are browser-local.
+- Customer preview order history is recorded only after the existing checkout endpoint succeeds. It is not a payment, fulfilment or carrier booking.
+- Seller customer profiles and feedback records are illustrative seeded records flagged `isSynthetic`; the About disclosure explains data provenance.
+- Feedback replies are editable local drafts; they are not sent to customers.
+- Promotions can be drafted locally with a margin preview. They do not change storefront prices, discount totals or checkout.
+- Quote requests and return requests are local records, not remotely transmitted seller requests.
+- Product CSV export is available. CSV import is validated and previewed; applying it is blocked for non-live catalog rows. Bulk stock edits are available only for live inventory records.
+- Product saved views and seller preferences are browser-local.
+- Demand funnel, no-result searches and weekday/hour activity charts use real browser-local interaction events only. They are not cross-customer analytics.
 
-| Resource | Required fields / behavior | Current status |
-|---|---|---|
-| Product catalog | Stable product ID, name, brand, category, kind, price in integer minor units, currency, availability/stock, image URL, specs, strengths, limitations, compatibility and complementary relations | Synthetic demo records |
-| Product detail | Fetch one product by stable ID; distinguish not-found, unavailable, and transport errors | `getProduct` reads local demo data asynchronously; no network backend |
-| Product search | Query, filters, pagination, deterministic sort, and empty/error response | Local in-memory filter only |
-| Inventory | Authoritative quantity, reservation rules, updated timestamp, and stock conflict response | Synthetic stock values; no reservation |
-| Bundle quote | Server-authoritative line prices, discount allocation, subtotal, total, currency, quote expiry/version, missing products, and stock validation | Async local quote helper; not server-authoritative |
-| Cart | Persistent cart/session ID, line ID, product ID, quantity, authoritative unit price, currency, and validation result | In-memory state |
-| Comparison | Catalog fields plus an authoritative comparison summary if the backend provides one | Local catalog comparison |
-| AI chat | Session ID, request context, typed response blocks, provider/model metadata, trace ID, error code, and retryability | Deterministic local adapter unless an endpoint is configured |
-| Shopping project | Project ID, title, owner/session, product IDs, optional budget/currency, timestamps, and persistence operations | Component state only; not persisted |
-| Merchant identity | User ID, tenant/store ID, roles, permissions, and authentication/session lifecycle | Demo gate only |
-| Operations run | Run ID, request, status, proposal, policy checks, event log, actor, timestamps, idempotency key | In-memory local state |
-| Policy evaluation | Versioned rules, authoritative cost/price inputs, margin and discount checks, reason codes | Local deterministic rules over synthetic data |
-| Ratings/reviews | Verified source, rating scale, count, review provenance, moderation state, and freshness timestamp | Not implemented; no values should be inferred |
+## Server/API work required to complete the remaining production workflows
 
-## Recommended API behavior
+1. **Catalog provenance and inventory**
+   - Replace seeded catalog products with merchant-owned records and mark them `isSynthetic=false` only after real source data is loaded.
+   - Add reserved/available stock fields and inventory adjustment audit records.
+   - Add product archive state and safe bulk-edit/import endpoint with row-level validation and partial-failure reporting.
+   - Add product sales-history endpoint and stock-health/day-cover aggregation from verified orders.
 
-- All network-backed reads and writes should be asynchronous and return typed success/error states.
-- Quote and checkout-related prices, discounts, inventory, and policy decisions must be computed/validated by the trusted backend, not trusted from browser state.
-- Include currency explicitly with all monetary amounts; current demo contract uses integer cents and USD formatting.
-- Product and bundle responses should include stable IDs and an updated/version timestamp so stale cart or proposal data can be detected.
-- AI responses must validate against the existing `Block` union before rendering. Unknown block types should produce a safe error/fallback rather than being silently treated as trusted data.
-- Sensitive merchant actions require server-side authorization, idempotency, audit events, and explicit approval policy.
+2. **Customer identity and account**
+   - Authenticated customer profile and address CRUD.
+   - Customer-scoped order history and tracking timeline.
+   - Reorder quote endpoint using current catalog, inventory and seller rules.
+   - Return authorization, refund state and carrier-label workflow.
+   - Persistent wishlist, price-drop/back-in-stock alerts and notification delivery.
+   - Persisted AI memory controls and export/delete-my-data endpoint.
 
-## Fields not added in this pass
+3. **Commerce services**
+   - Shipping methods, delivery estimates, shipping rates and free-delivery threshold from server policy.
+   - Gift-service support and gift-note persistence.
+   - Promotion/coupon validation endpoint that returns the exact server-chargeable total and discount breakdown.
+   - Multi-unit quote request create/list/update endpoint with seller-side ownership and status transitions.
+   - Shareable cart/setup token endpoint; raw product IDs in a URL are only a same-catalog preview and are re-quoted on import.
+   - Payment provider and fulfilment integration. Until then checkout remains simulated and contains no card fields.
 
-No backend-shared type fields are proposed as mandatory changes yet. The current baseline does not specify a backend API schema, currency model beyond the demo USD formatter, quote lifecycle, authentication provider, or persistence contract. Those decisions should be agreed with the backend owner before changing `types.ts`.
+4. **Seller operations**
+   - Order detail timeline, status mutation and bulk status-change endpoint with audit log and idempotency.
+   - Customer identity, segments computed from verified order history, LTV and customer export.
+   - Verified review/Q&A inbox, sentiment or moderation service, reply-send endpoint and archive/flag actions.
+   - Promotion create/schedule/pause/publish endpoint with server margin enforcement.
+   - Bundle publish/unpublish and per-bundle performance/attribution endpoints. Existing GET `/api/bundles` does not provide an unpublish action.
+   - Server-backed saved views, dashboard widget order and notification preferences.
+   - Persisted events aggregation for cross-user funnel, unmet demand, attach rate and time heatmaps. Current event analytics are browser-local.
+
+5. **Analytics**
+   - Separate verified commercial data from `isSynthetic` and preview checkout records at the API/query layer.
+   - Add server-generated revenue/orders dual series, stacked category mix, ABC Pareto, stock-health heatmap, days-of-cover, price-vs-margin scatter, hour/weekday aggregation, bundle attach rate, segment mix, funnel and unmet-demand datasets.
+   - Every aggregate must expose its source window, excluded record counts and data-quality metadata. UI hides commercial KPIs where the available dataset is synthetic or preview-only.
+
+6. **Images**
+   - Set either `PEXELS_API_KEY` or `PIXABAY_API_KEY` in the environment and run `python scripts/fetch_product_images.py`.
+   - The script searches by product type, filters obvious type mismatches where provider metadata allows, avoids duplicate source images, resumes from its credits manifest, records provider/source/license metadata and writes an HTML contact sheet for human review.
+   - No new image IDs or unverified remote image URLs were inserted in R4. Products without a verified photo continue to use designed category fallback artwork.
+
+## Explicit non-goals in this UI-only delivery
+
+- No card/payment collection, real shipment, refund or carrier booking.
+- No client-side discount calculation that changes the charged total.
+- No fabricated live inventory, delivery estimate, customer identity, review sentiment, sales history or cross-user demand metric.
+- No provider keys or secrets in browser storage.

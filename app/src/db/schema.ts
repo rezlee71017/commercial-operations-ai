@@ -1,6 +1,7 @@
 import {
   boolean,
   doublePrecision,
+  index,
   integer,
   jsonb,
   pgTable,
@@ -32,6 +33,12 @@ export const products = pgTable("products", {
   sortOrder: integer("sort_order").notNull().default(0),
   isSynthetic: boolean("is_synthetic").notNull().default(true),
   source: text("source").notNull().default("synthetic-demo"),
+  brand: text("brand").notNull().default(""),
+  kind: text("kind").notNull().default(""),
+  imageUrl: text("image_url").notNull().default(""),
+  specs: jsonb("specs").$type<Record<string, string>>().notNull().default({}),
+  strengths: jsonb("strengths").$type<string[]>().notNull().default([]),
+  limitation: text("limitation").notNull().default(""),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }).enableRLS();
 
@@ -104,11 +111,62 @@ export const approvals = pgTable("approvals", {
   decidedAt: timestamp("decided_at").notNull().defaultNow(),
 }).enableRLS();
 
-// At most one order per run (so approving twice can never create two orders)
+// A bundle is a set of products offered together. It is separate from orders: it can be proposed
+// by the rules or by the AI chat, approved or rejected, and only later become an order.
+// discount_pct always comes from the seller rules (the customer side never sets it).
+export const bundles = pgTable("bundles", {
+  id: text("id").primaryKey(),
+  runId: text("run_id").references(() => workflowRuns.id),
+  name: text("name").notNull(),
+  scenario: text("scenario").notNull().default(""),
+  status: text("status").notNull().default("proposed"), // proposed | approved | rejected | ordered
+  source: text("source").notNull().default("rules"), // rules | ai
+  subtotalCents: integer("subtotal_cents").notNull(),
+  discountPct: doublePrecision("discount_pct").notNull().default(0),
+  totalCents: integer("total_cents").notNull(),
+  isSynthetic: boolean("is_synthetic").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}).enableRLS();
+
+export const bundleItems = pgTable(
+  "bundle_items",
+  {
+    bundleId: text("bundle_id")
+      .notNull()
+      .references(() => bundles.id),
+    productId: text("product_id")
+      .notNull()
+      .references(() => products.id),
+    qty: integer("qty").notNull(),
+    unitPriceCents: integer("unit_price_cents").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.bundleId, t.productId] })],
+).enableRLS();
+
+// Customer behaviour signals for the seller analytics (views, searches, compares, misses...).
+export const demandEvents = pgTable(
+  "demand_events",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    at: timestamp("at").notNull().defaultNow(),
+    type: text("type").notNull(), // view | search | compare | add_to_bag | wishlist | ai_recommended | no_result
+    productId: text("product_id").references(() => products.id),
+    query: text("query"),
+    sessionId: text("session_id"),
+    isSynthetic: boolean("is_synthetic").notNull().default(false),
+    data: jsonb("data"),
+  },
+  (t) => [
+    index("demand_events_type_at_idx").on(t.type, t.at),
+    index("demand_events_product_idx").on(t.productId),
+  ],
+).enableRLS();
+
+// At most one order per run (so approving twice can never create two orders).
+// run_id is empty for synthetic history orders, which exist only so the merchant charts have data.
 export const orders = pgTable("orders", {
   id: text("id").primaryKey(),
   runId: text("run_id")
-    .notNull()
     .unique()
     .references(() => workflowRuns.id),
   status: text("status").notNull(),
@@ -116,6 +174,9 @@ export const orders = pgTable("orders", {
   totalCents: integer("total_cents").notNull(),
   discountPct: doublePrecision("discount_pct").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+  isSynthetic: boolean("is_synthetic").notNull().default(false),
+  source: text("source").notNull().default("workflow"),
+  bundleId: text("bundle_id").references(() => bundles.id),
 }).enableRLS();
 
 // Prices are copied into the order so later price changes do not rewrite history

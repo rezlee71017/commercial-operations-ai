@@ -1,4 +1,4 @@
-# REZLEE baseline changes
+# Rezalee baseline changes
 
 ## Scope and source mapping
 
@@ -33,7 +33,7 @@ No Figma project, remote repository, backend, or external service was accessed o
    - `data/demo.ts` remains a synthetic local data provider behind that boundary; `data/chatAdapter.ts` also continues to consume it as a data-layer implementation.
 
 5. **Visual system and brand**
-   - Replaced the bundle section's lavender/purple surface with the cream/green/orange REZLEE palette.
+   - Replaced the bundle section's lavender/purple surface with the cream/green/orange Rezalee palette.
    - Updated remaining purple accents found in the storefront and operations views to brand green/orange tones.
    - Refined `brand/rezalee.svg` with cream script lettering, a curved orange arrow, and a deep-green background.
 

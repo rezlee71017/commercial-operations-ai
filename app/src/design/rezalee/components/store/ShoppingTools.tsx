@@ -1,54 +1,157 @@
-import { useEffect, useState } from "react"
-import type { PublicProduct } from "../../types"
+import { useEffect, useMemo, useState } from "react"
+import type { PublicProduct, Proposal } from "../../types"
 import { compatibility, money, getComparisonSummary } from "../../data/api"
-import { Button, Modal, Photo } from "../shared/UI"
+import { Button, EmptyState, Modal, Photo } from "../shared/UI"
+import { usePersistedState } from "../../hooks/usePersistedState"
+import { seedReviews } from "../../data/sample-feedback"
+import { isStringArray } from "../../data/persistence"
+import { productFallback } from "../../data/productImages"
+import { comparableSpecKeys } from "../../data/compare"
+import { CopyButton } from "./ShopExtras"
 
-export function CompareView({ products, onClose, onAddToCart }: {
+export function CompareView({ products, onClose, onAddToCart, onAskAI, cartCount = 0, cartPending = false }: {
   products: PublicProduct[]
   onClose: () => void
-  onAddToCart: (id: string) => void
+  onAddToCart: (id: string) => Promise<boolean> | boolean
+  onAskAI: () => void
+  cartCount?: number
+  cartPending?: boolean
 }) {
   const [differences, setDifferences] = useState(false)
-  const keys = Array.from(new Set(products.flatMap(p => Object.keys(p.specs))))
-  const [summary, setSummary] = useState<Awaited<ReturnType<typeof getComparisonSummary>>>(null)
-  useEffect(() => { let active = true; getComparisonSummary(products).then(result => { if (active) setSummary(result) }); return () => { active = false } }, [products])
+  const [pinnedId, setPinnedId] = useState<string | null>(null)
+  const [addedProductId, setAddedProductId] = useState<string | null>(null)
+  const [addError, setAddError] = useState("")
+  const [addingProductId, setAddingProductId] = useState<string | null>(null)
+  const addProduct = async (id: string) => {
+    setAddingProductId(id)
+    setAddError("")
+    try {
+      const added = await onAddToCart(id)
+      if (added) setAddedProductId(id)
+      else setAddError("This item could not be added. Check the current quote and availability.")
+    } catch {
+      setAddError("This item could not be added. Check the current quote and availability.")
+    } finally {
+      setAddingProductId(null)
+    }
+  }
+  const validProducts = products.filter(product => Boolean(product.id && product.kind))
+  const orderedProducts = [...validProducts].sort((a, b) => a.id === pinnedId ? -1 : b.id === pinnedId ? 1 : 0)
+  const productsKey = useMemo(() => JSON.stringify(products.map(product => [product.id, product.priceCents])), [products])
+  const [summaryState, setSummaryState] = useState<{ key: string; value: Awaited<ReturnType<typeof getComparisonSummary>> } | null>(null)
+  useEffect(() => {
+    let active = true
+    getComparisonSummary(products).then(result => { if (active) setSummaryState({ key: productsKey, value: result }) })
+    return () => { active = false }
+  }, [products, productsKey])
+  const summary = summaryState?.key === productsKey ? summaryState.value : null
+
+  const sameKind = orderedProducts.length > 0 && orderedProducts.every(product => product.kind === orderedProducts[0].kind)
+  const crossCategory = new Set(orderedProducts.map(product => product.category)).size > 1
+  const comparableBest = (key: string): string | null => {
+    if (!sameKind) return null
+    const normalized = key.toLowerCase()
+    const lowerIsBetter = /weight|thickness|latency|delay|response time/.test(normalized)
+    const higherIsBetter = /battery life|capacity|speed|resolution|coverage|power|output|refresh rate/.test(normalized)
+    if (!lowerIsBetter && !higherIsBetter) return null
+    const parsed = orderedProducts.map(product => {
+      const raw = product.specs[key]
+      if (!raw) return null
+      const match = raw.replace(/,/g, "").match(/^\s*(\d+(?:\.\d+)?)\s*([a-zA-Z%]+)?\s*$/)
+      return match ? { id: product.id, value: Number(match[1]), unit: (match[2] ?? "").toLowerCase() } : null
+    })
+    if (parsed.length < 2 || parsed.some(item => item === null)) return null
+    const units = new Set(parsed.map(item => item!.unit))
+    if (units.size !== 1) return null
+    const best = parsed.reduce((current, item) => {
+      if (!item) return current
+      if (!current) return item
+      return lowerIsBetter ? (item.value < current.value ? item : current) : (item.value > current.value ? item : current)
+    }, null as { id: string; value: number; unit: string } | null)
+    return best?.id ?? null
+  }
+
   const cheapest = summary?.lowestPriceCents ?? null
-  if (products.length < 2) return <Modal title="Comparison unavailable" onClose={onClose}><p className="text-sm text-slate-600">Select at least two products of the same type to compare them.</p></Modal>
-  return <Modal title={`Compare ${products[0].kind.toLowerCase()}`} onClose={onClose}>
-    <p className="mb-5 text-sm text-slate-600">Same-type comparison · Declared demo specifications, not independently verified testing.</p>
-    <button aria-pressed={differences} onClick={() => setDifferences(!differences)} className="mb-5 min-h-11 rounded-lg border border-slate-300 px-4 text-sm">{differences ? "Show all specifications" : "Show only differences"}</button>
-    <div className="overflow-x-auto"><table className="w-full min-w-[600px] text-left text-sm"><thead><tr><th className="w-36 p-3 text-slate-600">Your shortlist</th>{products.map(p => <th key={p.id} className="min-w-44 p-3 align-top"><Photo src={p.imageUrl} alt={p.name} className="mb-3 aspect-[1.3] w-full rounded-xl" /><span className="block text-xs font-normal text-slate-600">{p.brand}</span><span className="mt-1 block text-base">{p.name}</span><span className="my-2 block">{money(p.priceCents)}</span><span className="block text-xs font-normal text-orange-800">{cheapest !== null && p.priceCents === cheapest ? "Lowest price" : cheapest !== null ? `${money(summary?.priceDeltaCentsByProductId[p.id] ?? 0)} more` : "Price unavailable"}</span></th>)}</tr></thead><tbody>
-      {keys.filter(k => !differences || new Set(products.map(p => p.specs[k])).size > 1).map(k => <tr key={k} className={new Set(products.map(p => p.specs[k])).size > 1 ? "border-t border-orange-100 bg-orange-50" : "border-t border-slate-200"}><th className="p-3 font-medium">{k}</th>{products.map(p => <td key={p.id} className="p-3">{p.specs[k] ?? "Not recorded"}</td>)}</tr>)}
-      <tr className="border-t border-slate-200"><th className="p-3 font-medium">Advantages</th>{products.map(p => <td key={p.id} className="p-3 align-top">{p.strengths.join(" · ")}</td>)}</tr>
-      <tr className="border-t border-slate-200"><th className="p-3 font-medium">Trade-off</th>{products.map(p => <td key={p.id} className="p-3 align-top">{p.limitation}</td>)}</tr>
-      <tr className="border-t border-slate-200"><th className="p-3 font-medium">Availability</th>{products.map(p => <td key={p.id} className="p-3">{p.stock} in stock<Button disabled={!p.stock} onClick={() => onAddToCart(p.id)} className="mt-3">Add to bag</Button></td>)}</tr>
-    </tbody></table></div>
-    <div className="mt-6 rounded-xl border border-orange-200 bg-orange-50 p-5"><h3 className="font-semibold">The REZLEE take</h3><p className="mt-2 text-sm leading-6">For lowest listed price, choose {products.find(p => p.id === summary?.lowestProductId)?.name}. {products[0]?.kind === "Headphones" ? "For focus, look for ANC; passive isolation is not active cancellation. Longer battery life may come with more weight. Microphone quality has not been independently tested." : "Compare the highlighted requirements against your devices. An unrecorded specification is unknown, not an implied match."}</p></div>
+  if (orderedProducts.length < 2 || orderedProducts.length > 4) {
+    return <Modal title="Comparison unavailable" onClose={onClose}>
+      <div className="py-8 text-center"><p className="text-sm text-[var(--rz-muted)]">Select two to four products. Removed or unavailable products are excluded automatically.</p><Button className="mt-5" onClick={onClose}>Return to products</Button></div>
+    </Modal>
+  }
+
+  const comparableRows = comparableSpecKeys(orderedProducts, differences)
+  return <Modal title="Compare products" onClose={onClose}>
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <p className="text-sm text-[var(--rz-muted)]">{crossCategory ? "These products span different categories. Only specification fields recorded for every selected product are shown; category-specific details and compatibility are not inferred." : "Unrecorded fields remain unknown. Numeric best-value highlights are limited to same-type comparisons with matching units."}</p>
+      <button aria-pressed={differences} onClick={() => setDifferences(value => !value)} className="min-h-11 rounded-lg border border-[var(--rz-border)] px-4 text-sm">{differences ? "Show all specifications" : "Show only differences"}</button>
+    </div>
+    {addedProductId && <p role="status" aria-live="polite" className="mb-3 rounded-lg bg-[var(--rz-green-soft)] px-3 py-2 text-sm text-[var(--rz-green)]">Added {orderedProducts.find(product => product.id === addedProductId)?.name ?? "product"} to your bag. Bag now contains {cartCount} items.</p>}{addError && <p role="alert" className="mb-3 rounded-lg bg-[var(--rz-danger-soft)] px-3 py-2 text-sm text-[var(--rz-danger)]">{addError}</p>}
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[640px] text-left text-sm">
+        <thead className="sticky top-0 z-10 bg-[var(--rz-surface)]"><tr>
+          <th className="w-36 p-3 text-[var(--rz-muted)]">Your shortlist</th>
+          {orderedProducts.map(product => <th key={product.id} className="min-w-44 p-3 align-top">
+            <Photo src={product.imageUrl} alt={product.name} fallbackSrc={productFallback(product.category)} className="mb-3 aspect-[1.3] w-full rounded-xl" />
+            <span className="block text-xs font-normal text-[var(--rz-muted)]">{product.brand}</span>
+            <span className="mt-1 block text-base">{product.name}</span>
+            <span className="my-2 block">{money(product.priceCents)}</span>
+            <span className="block text-xs font-normal text-[var(--rz-orange)]">{cheapest !== null && product.priceCents === cheapest ? "Lowest price" : cheapest !== null ? `${money(summary?.priceDeltaCentsByProductId[product.id] ?? 0)} more` : "Price unavailable"}</span>
+            <button type="button" onClick={() => setPinnedId(current => current === product.id ? null : product.id)} aria-pressed={pinnedId === product.id} className="mt-3 min-h-9 rounded-lg border border-[var(--rz-border)] px-3 text-xs">{pinnedId === product.id ? "✓ Pinned first" : "Pin product"}</button>
+          </th>)}
+        </tr></thead>
+        <tbody>
+          <tr className="border-t border-[var(--rz-border)]"><th className="p-3 font-medium">Category</th>{orderedProducts.map(product => <td key={product.id} className="p-3">{product.category}</td>)}</tr>
+          <tr className="border-t border-[var(--rz-border)]"><th className="p-3 font-medium">Product type</th>{orderedProducts.map(product => <td key={product.id} className="p-3">{product.kind}</td>)}</tr>
+          <tr className="border-t border-[var(--rz-border)] bg-[var(--rz-green-soft)]/70"><th className="p-3 font-medium">Price</th>{orderedProducts.map(product => <td key={product.id} className={`p-3 ${cheapest !== null && product.priceCents === cheapest ? "font-semibold text-[var(--rz-success)]" : ""}`}>{money(product.priceCents)}{cheapest !== null && product.priceCents === cheapest && <span className="mt-1 block text-xs">Best listed price</span>}</td>)}</tr>
+          {comparableRows.map(key => {
+            const bestId = comparableBest(key)
+            const presentCount = orderedProducts.filter(product => Boolean(product.specs[key])).length
+            return <tr key={key} className="border-t border-[var(--rz-border)]"><th className="p-3 font-medium">{key}{presentCount < orderedProducts.length && <span className="mt-1 block text-[10px] font-normal text-[var(--rz-muted)]">Category-specific</span>}</th>{orderedProducts.map(product => <td key={product.id} className={`p-3 ${bestId === product.id ? "bg-[var(--rz-green-soft)]/70 font-semibold text-[var(--rz-success)]" : ""}`}>{product.specs[key] ?? "Not recorded"}{bestId === product.id && <span className="mt-1 block text-xs">Best recorded value</span>}</td>)}</tr>
+          })}
+          <tr className="border-t border-[var(--rz-border)]"><th className="p-3 font-medium">Advantages</th>{orderedProducts.map(product => <td key={product.id} className="p-3 align-top">{product.strengths.join(" · ")}</td>)}</tr>
+          <tr className="border-t border-[var(--rz-border)]"><th className="p-3 font-medium">Trade-off</th>{orderedProducts.map(product => <td key={product.id} className="p-3 align-top">{product.limitation}</td>)}</tr>
+          <tr className="border-t border-[var(--rz-border)]"><th className="p-3 font-medium">Availability</th>{orderedProducts.map(product => <td key={product.id} className="p-3">{product.isSynthetic ? "Availability not verified" : product.stock > 0 ? `${product.stock} in stock` : "Out of stock"}<Button disabled={(!product.isSynthetic && !product.stock) || cartPending || addingProductId === product.id} onClick={() => void addProduct(product.id)} className="mt-3">{addingProductId === product.id ? "Adding…" : addedProductId === product.id ? "✓ Added" : "Add to bag"}</Button></td>)}</tr>
+        </tbody>
+      </table>
+    </div>
+    <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--rz-border)] bg-[var(--rz-orange-soft)] p-5"><div className="min-w-0 flex-1"><h3 className="font-semibold">The Rezalee take</h3><p className="mt-2 text-sm leading-6">{cheapest !== null ? `The lowest listed price is ${money(cheapest)} (${orderedProducts.find(product => product.id === summary?.lowestProductId)?.name}). ` : "Price comparison is unavailable. "}{sameKind && orderedProducts[0]?.kind === "Headphones" ? "For focus, look for ANC; passive isolation is not active cancellation. Longer battery life may come with more weight. Microphone quality has not been independently tested." : "Only numeric specifications with matching units and a known comparison direction are highlighted for same-type products. Unrecorded values remain unknown."}</p></div><Button onClick={onAskAI}>Ask AI about this comparison →</Button></div>
+    <section className="mt-5 rounded-xl border border-[var(--rz-border)] p-5"><h3 className="font-semibold">Best for whom?</h3><div className="mt-3 grid gap-3 md:grid-cols-2">{orderedProducts.map(product => <div key={product.id} className="rounded-lg bg-[var(--rz-bg)] p-3"><p className="text-sm font-semibold">{product.name}</p><p className="mt-1 text-xs leading-5 text-[var(--rz-muted)]">Catalog-listed strengths: {product.strengths.length ? product.strengths.slice(0, 2).join(" · ") : "Not recorded"}. Trade-off: {product.limitation || "Not recorded"}</p></div>)}</div><p className="mt-3 text-[10px] text-[var(--rz-muted)]">These are catalog descriptions, not independent product tests.</p></section>
   </Modal>
 }
-export function ProductDetail({ product: p, products, onClose, onAddToCart, onOpen }: {
+export function ProductDetail({ product: p, products, publishedBundles = [], onClose, onAddToCart, onOpen, onAskAI, cartPending = false }: {
   product: PublicProduct
   products: PublicProduct[]
+  publishedBundles?: Proposal[]
   onClose: () => void
   onAddToCart: (id: string) => void
   onOpen: (p: PublicProduct) => void
+  onAskAI: (product: PublicProduct, question?: string) => void
+  cartPending?: boolean
 }) {
   const [device, setDevice] = useState("")
   const [question, setQuestion] = useState("")
-  const [answer, setAnswer] = useState("")
+  const [zoomOpen, setZoomOpen] = useState(false)
+  const [alertIds, setAlertIds] = usePersistedState<string[]>("productAlerts", [], isStringArray)
+  const alertEnabled = alertIds.includes(p.id)
+  const toggleAlert = () => setAlertIds(current => current.includes(p.id) ? current.filter(id => id !== p.id) : [...current, p.id])
   const target = products.find(p => p.id === device)
   const matched = target ? compatibility(p, target) : false
-  const alternatives = products.filter(i => i.id !== p.id && i.kind === p.kind && i.stock > 0)
-  const complements = products.filter(i => p.complementaryWith.includes(i.id) && i.stock > 0)
-  return <Modal title={p.name} onClose={onClose}><div className="grid gap-6 md:grid-cols-2"><Photo src={p.imageUrl} alt={`${p.name}, representative product photography`} className="aspect-square w-full rounded-2xl" /><div><p className="text-xs tracking-wider text-orange-800">{p.brand} / {p.kind}</p><p className="my-4 text-3xl font-semibold">{money(p.priceCents)}</p><p className="text-sm text-emerald-800">{p.stock ? `${p.stock} available in this demo` : "Currently out of stock"}</p><ul className="my-5 space-y-2 text-sm">{p.strengths.map(s => <li key={s}>✓ {s}</li>)}</ul><p className="mb-5 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Know the trade-off: {p.limitation}</p><Button disabled={!p.stock} onClick={() => onAddToCart(p.id)}>Add to bag →</Button></div></div>
-    <p className="my-4 text-xs text-slate-600">Fictional demo model and specifications. Photograph is illustrative, not a verified product image.</p>
-    <h3 className="mb-3 mt-7 text-xl">Specifications that matter</h3><table className="w-full text-sm"><tbody>{Object.entries(p.specs).map(([k, v]) => <tr key={k} className="border-b border-slate-200"><th className="py-3 pr-4 text-left font-medium">{k}</th><td className="py-3">{v}</td></tr>)}</tbody></table>
-    <section className="my-6 rounded-xl border border-orange-200 bg-orange-50 p-5"><h3 className="text-xl">Will they work together?</h3><select aria-label="Product to check compatibility" value={device} onChange={e => setDevice(e.target.value)} className="my-4 min-h-11 w-full rounded-lg border border-orange-200 bg-white px-3 text-sm"><option value="">Choose another product</option>{products.filter(i => i.id !== p.id).map(i => <option key={i.id} value={i.id}>{i.name}</option>)}</select>{target && <p role="status" className="text-sm">{matched ? "✓ Confirmed in demo compatibility data." : "Not confirmed. No explicit relationship is recorded; do not assume compatibility."} Always check your host requirements and connectors.</p>}</section>
-    <form onSubmit={e => {
-      e.preventDefault()
-      const entry = Object.entries(p.specs).find(([k]) => question.toLowerCase().split(/\s+/).some(word => word.length > 2 && k.toLowerCase().includes(word)))
-      setAnswer(entry ? `${entry[0]}: ${entry[1]}. Source: declared demo specification.` : "This information is not recorded. I cannot verify it from this catalog.")
-    }} className="rounded-xl border border-slate-200 p-5"><label htmlFor="product-question" className="block text-lg">Ask about this product</label><div className="mt-3 flex gap-2"><input id="product-question" value={question} onChange={e => setQuestion(e.target.value)} placeholder="What is the battery life?" className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-200 px-3 text-sm" /><Button disabled={!question.trim()}>Ask</Button></div>{answer && <p role="status" className="mt-4 text-sm text-slate-600">{answer}</p>}</form>
-    {[["Complementary products", complements], ["In-stock alternatives", alternatives]].map(([title, list]) => <section key={title as string} className="mt-7"><h3 className="mb-3 text-xl">{title as string}</h3>{!(list as PublicProduct[]).length && <p className="text-sm text-slate-600">No recorded matches in this demo catalog.</p>}<div className="grid gap-3 md:grid-cols-3">{(list as PublicProduct[]).slice(0, 3).map(i => <button key={i.id} onClick={() => { setDevice(""); setAnswer(""); onOpen(i) }} className="rounded-xl border border-slate-200 p-3 text-left"><Photo src={i.imageUrl} alt={i.name} className="mb-3 aspect-video w-full rounded-lg" /><span className="block text-sm font-medium">{i.name}</span><span className="mt-1 block text-sm text-slate-600">{money(i.priceCents)} ↗</span></button>)}</div></section>)}
+  const alternatives = products.filter(i => i.id !== p.id && i.kind === p.kind && (i.isSynthetic || i.stock > 0))
+  const complements = products.filter(i => p.complementaryWith.includes(i.id) && (i.isSynthetic || i.stock > 0))
+  const productReviews = seedReviews.filter(review => review.productId === p.id)
+  const averageRating = productReviews.length ? productReviews.reduce((sum, review) => sum + review.rating, 0) / productReviews.length : 0
+  const ratingBreakdown = [5,4,3,2,1].map(rating => ({ rating, count: productReviews.filter(review => review.rating === rating).length }))
+  return <><Modal title={p.name} onClose={onClose}><nav aria-label="Breadcrumb" className="mb-5 text-xs text-[var(--rz-muted)]"><ol className="flex flex-wrap items-center gap-2"><li>Store</li><li aria-hidden="true">/</li><li>{p.category}</li><li aria-hidden="true">/</li><li aria-current="page" className="font-medium text-[var(--rz-text)]">{p.name}</li></ol></nav><div className="mb-4"><CopyButton label="Copy product link" text={() => `${window.location.origin}/product/${encodeURIComponent(p.id)}`} /></div><div className="grid gap-6 md:grid-cols-2"><figure className="rz-image-zoom m-0 overflow-hidden rounded-2xl" role="group" aria-label={`Product image for ${p.name}`}><button type="button" onClick={()=>setZoomOpen(true)} aria-label={`Zoom image of ${p.name}`} className="block w-full cursor-zoom-in"><Photo src={p.imageUrl} alt={`${p.name} by ${p.brand}, representative ${p.kind.toLowerCase()} photography`} fallbackSrc={productFallback(p.category)} className="aspect-square w-full rounded-2xl" /></button><figcaption className="sr-only">{p.name} · illustrative product image. Select to enlarge.</figcaption></figure><div><p className="text-xs tracking-wider text-[var(--rz-orange)]">{p.brand} / {p.kind}</p><p className="my-4 text-3xl font-semibold">{money(p.priceCents)}</p><p className={`text-sm ${p.isSynthetic ? "text-[var(--rz-muted)]" : "text-[var(--rz-success)]"}`}>{p.isSynthetic ? "Availability not verified" : p.stock ? `${p.stock} available` : "Currently out of stock"}</p><ul className="my-5 space-y-2 text-sm">{p.strengths.map(s => <li key={s}>✓ {s}</li>)}</ul><p className="mb-5 rounded-xl bg-[var(--rz-warning-soft)] p-3 text-sm text-[var(--rz-warning)]">Know the trade-off: {p.limitation}</p><div className="flex flex-wrap gap-2"><Button disabled={(!p.isSynthetic && !p.stock) || cartPending} onClick={() => onAddToCart(p.id)}>Add to bag →</Button><button type="button" className="min-h-11 rounded-xl border border-[var(--rz-border)] px-4 py-3 text-sm font-semibold text-[var(--rz-green)]" onClick={() => onAskAI(p)}>Ask AI about this product</button><button type="button" aria-pressed={alertEnabled} onClick={toggleAlert} className="min-h-11 rounded-xl border border-[var(--rz-border)] px-4 py-3 text-xs">{alertEnabled ? "✓ Alert saved" : p.isSynthetic || p.stock > 0 ? "Price-drop alert" : "Back-in-stock alert"}</button></div>{alertEnabled && <p className="mt-2 text-xs text-[var(--rz-muted)]">Alert preference saved on this device. Server push notifications are not connected.</p>}</div></div>
+    <p className="my-4 text-xs text-[var(--rz-muted)]">Catalog-declared product specifications. Photograph is illustrative, not a verified product image.</p>
+    <h3 className="mb-3 mt-7 text-xl">Specifications that matter</h3><table className="w-full text-sm"><tbody>{Object.entries(p.specs).map(([k, v]) => <tr key={k} className="border-b border-[var(--rz-border)]"><th className="py-3 pr-4 text-left font-medium">{k}</th><td className="py-3">{v}</td></tr>)}</tbody></table>
+    <div className="my-6 grid gap-3 md:grid-cols-2"><section className="rounded-xl border border-[var(--rz-border)] p-4"><h3 className="font-semibold">Delivery estimate</h3><p className="mt-2 text-xs leading-5 text-[var(--rz-muted)]">No verified delivery estimate is available for this product yet. Delivery options are shown only after a fulfillment service is connected.</p></section><section className="rounded-xl border border-[var(--rz-border)] p-4"><h3 className="font-semibold">Customer reviews</h3>{productReviews.length ? <><div className="mt-3 flex items-end gap-2"><strong className="text-3xl">{averageRating.toFixed(1)}</strong><span className="pb-1 text-xs text-[var(--rz-muted)]">/ 5 · {productReviews.length} reviews</span></div><div className="mt-3 space-y-2">{ratingBreakdown.map(item=><div key={item.rating} className="flex items-center gap-2 text-[10px]"><span className="w-5">{item.rating}★</span><div className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--rz-border)]"><div className="h-full rounded-full bg-[var(--rz-yellow)]" style={{width:`${item.count/productReviews.length*100}%`}}/></div><span className="w-4 text-right">{item.count}</span></div>)}</div></> : <p className="mt-2 text-xs leading-5 text-[var(--rz-muted)]">No reviews are available for this product.</p>}</section></div>
+    {productReviews.length > 0 && <section className="my-6"><div className="mb-3 flex items-center justify-between"><h3 className="text-xl">Recent reviews</h3><span className="text-xs text-[var(--rz-muted)]">{productReviews.length} records</span></div><div className="space-y-3">{productReviews.map(review=><article key={review.id} className="rounded-xl border border-[var(--rz-border)] p-4"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{review.title}</strong><span className="text-xs text-[var(--rz-yellow)]">{"★".repeat(review.rating)}{"☆".repeat(5-review.rating)}</span></div><p className="mt-2 text-sm leading-6">{review.body}</p><p className="mt-2 text-[10px] text-[var(--rz-muted)]">{review.customer} · {new Date(review.createdAt).toLocaleDateString()}</p></article>)}</div></section>}
+    <section className="my-6"><h3 className="mb-3 text-xl">Questions & answers</h3><EmptyState title="No product questions yet" description="Customer Q&A will appear here when the review and Q&A service is connected."/></section>
+    {publishedBundles.filter(item=>item.items.some(line=>line.productId===p.id)).length>0 && <section className="my-6"><h3 className="mb-3 text-xl">Published store bundles with this product</h3><div className="grid gap-3 md:grid-cols-2">{publishedBundles.filter(item=>item.items.some(line=>line.productId===p.id)).map(item=><article key={item.id??item.name} className="rounded-xl border border-[var(--rz-border)] p-4"><h4 className="font-semibold">{item.name}</h4><ul className="mt-2 space-y-1 text-xs text-[var(--rz-muted)]">{item.items.map(line=><li key={line.productId}>{line.qty} × {products.find(product=>product.id===line.productId)?.name??line.productId}</li>)}</ul><p className="mt-3 text-[10px] text-[var(--rz-muted)]">Published bundle · current quote is checked when added to cart.</p></article>)}</div></section>}
+    <section className="my-6 rounded-xl border border-[var(--rz-border)] bg-[var(--rz-orange-soft)] p-5"><h3 className="text-xl">Will they work together?</h3><select aria-label="Product to check compatibility" value={device} onChange={e => setDevice(e.target.value)} className="my-4 min-h-11 w-full rounded-lg border border-[var(--rz-border)] bg-[var(--rz-surface)] px-3 text-sm"><option value="">Choose another product</option>{products.filter(i => i.id !== p.id).map(i => <option key={i.id} value={i.id}>{i.name}</option>)}</select>{target && <p role="status" className="text-sm">{matched ? "✓ Confirmed in recorded catalog compatibility data." : "Not confirmed. No explicit relationship is recorded; do not assume compatibility."} Always check your host requirements and connectors.</p>}</section>
+    <form onSubmit={e => { e.preventDefault(); if (!question.trim()) return; onAskAI(p, question.trim()); onClose() }} className="rounded-xl border border-[var(--rz-border)] p-5"><label htmlFor="product-question" className="block text-lg">Ask AI about this product</label><div className="mt-3 flex gap-2"><input id="product-question" value={question} onChange={e => setQuestion(e.target.value)} placeholder="What is the battery life?" className="min-h-11 min-w-0 flex-1 rounded-lg border border-[var(--rz-border)] px-3 text-sm" /><Button disabled={!question.trim()}>Ask AI</Button></div><p className="mt-2 text-xs text-[var(--rz-muted)]">Questions are answered in AI Mode using available catalog facts.</p></form>
+    {[["Complementary products", complements], ["Alternatives", alternatives]].map(([title, list]) => <section key={title as string} className="mt-7"><h3 className="mb-3 text-xl">{title as string}</h3>{!(list as PublicProduct[]).length && <p className="text-sm text-[var(--rz-muted)]">No recorded matches in the catalog.</p>}<div className="grid gap-3 md:grid-cols-3">{(list as PublicProduct[]).slice(0, 3).map(i => <button key={i.id} onClick={() => { setDevice(""); onOpen(i) }} className="rounded-xl border border-[var(--rz-border)] p-3 text-left"><Photo src={i.imageUrl} alt={i.name} fallbackSrc={productFallback(i.category)} className="mb-3 aspect-video w-full rounded-lg" /><span className="block text-sm font-medium">{i.name}</span><span className="mt-1 block text-sm text-[var(--rz-muted)]">{money(i.priceCents)} ↗</span></button>)}</div></section>)}
+    <div className="sticky bottom-[-1.5rem] z-20 -mx-6 mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--rz-border)] bg-[var(--rz-surface)]/95 px-6 py-4 backdrop-blur md:-mx-9 md:px-9"><div><p className="text-xs text-[var(--rz-muted)]">Current listed price</p><p className="text-lg font-semibold">{money(p.priceCents)}</p></div><Button disabled={(!p.isSynthetic && !p.stock) || cartPending} onClick={() => onAddToCart(p.id)}>Add to bag →</Button></div>
   </Modal>
+    {zoomOpen && <Modal title={`${p.name} · enlarged image`} onClose={()=>setZoomOpen(false)}><Photo src={p.imageUrl} alt={`${p.name}, enlarged representative product photography`} fallbackSrc={productFallback(p.category)} className="mx-auto aspect-square max-h-[70vh] w-full max-w-2xl rounded-xl"/><p className="mt-3 text-xs text-[var(--rz-muted)]">One catalog image is available for this product. Photography is illustrative unless verified separately.</p></Modal>}
+  </>
 }

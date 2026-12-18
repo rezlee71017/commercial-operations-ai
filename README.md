@@ -1,4 +1,4 @@
-# Commercial Operations AI
+# Rezalee — AI-native commerce and operations
 
 An AI-assisted commerce platform with two connected experiences on one catalog and one rule set:
 
@@ -8,12 +8,11 @@ An AI-assisted commerce platform with two connected experiences on one catalog a
 > **Principle: the AI proposes and explains; deterministic code validates and executes.**
 > Prices, stock, margins, discount limits, approvals and execution results never come from a language model.
 
-Built as a university project (AI course and software analysis and design course). All demo data is synthetic and labeled `isSynthetic`.
+Built as a university project (AI course and software analysis and design course). Seeded catalog, customer profiles, sample reviews and historical examples are synthetic; their provenance is disclosed in the About panel. Live commercial KPIs exclude synthetic and simulated checkout records.
 
 ## Status
 
-A feature is marked done only when it is implemented **and** tested. Test counts are from the last run on this branch:
-web app 140 tests (Vitest), Python service 34 tests (pytest). All tests use mocks; no live provider call is part of the test suite.
+A feature is marked done only when it is implemented **and** tested. The repository owner reported a previous verified baseline of 236 Vitest tests and 52 pytest tests, with TypeScript clean, lint 0 errors / 5 warnings and a successful Next.js build. These counts are historical and must be rerun after applying any patch; no live provider call is part of the automated test suite.
 
 | Area | Status |
 |---|---|
@@ -28,16 +27,18 @@ web app 140 tests (Vitest), Python service 34 tests (pytest). All tests use mock
 | Python AI service: providers, router, read-only LangGraph shopping agent, FastAPI | Done, tested with mocks |
 | `POST /api/assistant`: web app to Python service to catalog tools (rate limited, token protected) | Done. Tested with mocks and once end to end locally with a scripted model. **Not yet run with a live model through the Python service** |
 | Agent evaluation harness (`npm run eval:agent`) | Done. Recorded runs: best 9 pass and 4 inconclusive, latest 3 pass and 9 inconclusive (free-tier limits). Inconclusive is never counted as a pass; reliability is **not** proven yet |
-| Website mounted at `/` (REZLEE UI: store, AI Mode chat, bundles, compare, merchant overview) | **Front-end demo, not connected to the backend**: synthetic catalog in `app/src/design/rezalee/data/demo.ts`, deterministic catalog matching in the chat (no live AI), no calls to the API routes. An optional `NEXT_PUBLIC_AI_ENDPOINT` hook exists in `chatAdapter.ts` but is not used by default |
+| Website mounted at `/` (Rezalee storefront, AI Mode, compare, simulated cart, merchant workspace) | Storefront reads `/api/products` with a local catalog fallback; AI Mode calls `/api/assistant` with deterministic fallback; seller copilot streams `/api/run`; seller order list and AI Hub use operator APIs; local quote/return previews and browser-local demand analytics are available. Full visual and runtime verification is still required after applying this delivery |
 | Supabase hosted database | Code path exists (`DATABASE_URL`); not connected to a real project |
-| Merchant and customer authentication, carts, checkout | Planned |
-| RAG (documents, policies), Ragas evaluation, comparison and compatibility features in the agent | Planned |
+| Merchant/customer authentication | Not implemented; the current merchant entry is a preview gate, not authentication |
+| Cart and checkout | Simulated cart and checkout flow; no real payment or fulfilment order |
+| Persisted demand events and customer-readable approved-bundle feed | Data needs documented in `app/src/design/rezalee/DATA_NEEDS.md` |
+| RAG (documents, policies), Ragas evaluation and full agent-side compatibility reasoning | Planned |
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  UI[REZLEE website with local demo data] -.->|not connected yet| API
+  UI[Rezalee website] --> API
   subgraph Web[Next.js app]
     API[API routes] --> RUN[Workflow runner]
     RUN --> AGENT[TS tool-using agent]
@@ -56,7 +57,7 @@ flowchart LR
   API -->|POST /api/assistant| FAPI
 ```
 
-Solid lines exist and are tested; the dotted line (website to API) is not built yet.
+The customer and seller UI use the existing API boundaries; provider and end-to-end runtime readiness still depend on environment configuration and local verification.
 
 Safety boundaries: customer data never contains purchase cost or margin (`core/public.ts`, `core/redact.ts`);
 stock and orders change only in `decideRun` after the rules are re-checked; model output is validated (zod, Pydantic);
@@ -66,7 +67,7 @@ the Python agent is read-only and enforces a customer's budget inside its tools.
 
 | Path | What is there |
 |---|---|
-| `app/` | Next.js web app: `src/core` (policy, agent, providers), `src/db` (Drizzle, execution), `src/app/api` (routes), `src/design/rezalee` (REZLEE UI) |
+| `app/` | Next.js web app: `src/core` (policy, agent, providers), `src/db` (Drizzle, execution), `src/app/api` (routes), `src/design/rezalee` (Rezalee UI) |
 | `ai-service/` | Python service (FastAPI, Pydantic, LangGraph): see its README |
 | `docs/` | API reference, decision records, Figma integration and Figma Make prompts, Supabase notes |
 | `eval/` | Recorded agent evaluation results and `eval_history.py` (summary across the recorded runs) |
@@ -84,7 +85,7 @@ npm ci
 cp ../.env.example .env.local        # then set LLM_MODE=mock to run without keys
 npm run db:setup                     # local database in app/.data
 npm run dev                          # http://localhost:3000
-npm test                             # 140 tests
+npm test                             # Vitest suite
 ```
 
 From the repo root the same commands are available as `npm run dev`, `build`, `lint`, `test` and `typecheck` (they delegate to `app/`); run `npm run install:app` once first. The canonical UI lives in `app/src/design/rezalee`; older exports are under `archive/` (see `archive/MANIFEST.md`).
@@ -134,7 +135,7 @@ The baseline and the B/C comparison are not built yet.
 ## Roadmap
 
 1. Define the API contract (typed endpoints and schemas) shared by the website, the Python service and the database.
-2. Connect the REZLEE website to the API (products first, then the chat, the run stream and approvals); the server owns catalog, price and stock.
+2. Connect the Rezalee website to the API (products first, then the chat, the run stream and approvals); the server owns catalog, price and stock.
 3. Run the Python service with a live model (Gemini, then OpenRouter) and measure it with an evaluation set.
 4. Authentication (merchant login first), then Supabase for real.
 5. Comparison, compatibility and bundle tools in the Python agent; RAG with pgvector; Ragas evaluation.
