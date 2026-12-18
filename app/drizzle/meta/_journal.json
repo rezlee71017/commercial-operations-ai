@@ -22,6 +22,13 @@
       "when": 1795991588819,
       "tag": "0002_calm_red_skull",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797606693293,
+      "tag": "0003_bundles_and_demand_events",
+      "breakpoints": true
     }
   ]
 }
