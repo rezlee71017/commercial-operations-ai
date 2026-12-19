@@ -78,6 +78,6 @@ No Figma project, remote repository, backend, or external service was accessed o
 
 ## Verification status
 
-- **تست نشده:** full application build, browser rendering, interaction/E2E flow, unit-test suite, and backend integration.
+- **Not tested:** full application build, browser rendering, interaction/E2E flow, unit-test suite, and backend integration.
 - A TypeScript check was attempted against the extracted source. It could not complete because this baseline archive does not include project dependencies or package manifests; React and `react/jsx-runtime` typings/modules were unavailable, and the pre-existing chat adapter's Node `process` typing was also unavailable. JSX-related diagnostics that depend on React typings therefore remain unverified.
 - No dependency was installed and no package manifest was changed.
