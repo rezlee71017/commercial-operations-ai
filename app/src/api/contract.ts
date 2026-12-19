@@ -22,3 +22,5 @@ export type AssistantSessionMemory = {
 }
 export type RunListItem = { id: string; request: string; status: string; mode: string; createdAt: string };
 export type ApiErrorBody = { error: string; code?: string };
+
+export type Category = { id: string; name: string };
