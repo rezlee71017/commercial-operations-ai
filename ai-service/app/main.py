@@ -14,12 +14,14 @@ from app.nlu.responder import answer_locally
 from app.providers.gemini import GeminiProvider
 from app.providers.openrouter import OpenRouterProvider
 from app.providers.router import ProviderRouter
+from app.context_policy import apply_session_refinement
 from app.schemas import (
     AgentRunRequest,
     AgentRunResponse,
     ChatRequest,
     ChatResponse,
     Message,
+    ServiceStatus,
     SessionCreateRequest,
     SessionMemory,
     SessionResponse,
@@ -50,6 +52,7 @@ def create_app(settings: Settings | None = None, router: ProviderRouter | None =
         app.state.router = router or build_router(settings, client)
         app.state.catalog = catalog or HttpCatalog(settings.next_api_url, client, settings.tool_timeout_s)
         app.state.sessions = SessionStore()
+        app.state.last_answer_path = None
         yield
         await client.aclose()
 
@@ -84,6 +87,14 @@ def create_app(settings: Settings | None = None, router: ProviderRouter | None =
     @app.get("/health")
     async def health():
         return {"status": "ok", "providers": [*app.state.router.names, *(["local-nlu"] if settings.local_nlu else [])], "environment": settings.environment}
+
+    @app.get("/v1/status", response_model=ServiceStatus)
+    async def service_status():
+        return ServiceStatus(
+            llm_providers=list(app.state.router.names),
+            deterministic_fallback=True,
+            last_answer_path=app.state.last_answer_path,
+        )
 
     @app.post("/v1/chat", response_model=ChatResponse, dependencies=[Depends(require_token)])
     async def chat(req: ChatRequest):
@@ -121,26 +132,67 @@ def create_app(settings: Settings | None = None, router: ProviderRouter | None =
         session_id = req.session_id or f"session-{uuid4().hex}"
         session, _ = app.state.sessions.get_or_create(session_id)
         context = req.context
+        memory = session.memory
         if "context" not in req.model_fields_set:
             context = req.context.model_copy(update={
-                "budget_cents": session.memory.budget_cents,
-                "preferred_categories": session.memory.preferred_categories,
-                "preferred_brands": session.memory.preferred_brands,
+                "budget_cents": memory.budget_cents,
+                "preferred_categories": memory.preferred_categories,
+                "preferred_brands": memory.preferred_brands,
             })
-        session.memory = SessionMemory(
-            budget_cents=context.budget_cents,
-            preferred_categories=context.preferred_categories,
-            preferred_brands=context.preferred_brands,
+        shown, rejected, budget_cents, terms, kind = apply_session_refinement(
+            req.message,
+            context.scenario,
+            list(context.shown_product_ids),
+            list(context.rejected_product_ids) + list(memory.excluded_product_ids),
+            context.budget_cents if context.budget_cents is not None else memory.budget_cents,
+            list(memory.last_proposal_ids),
+            memory.last_max_price_cents,
+            list(memory.excluded_terms),
         )
+        if terms:
+            try:
+                catalog_items = await app.state.catalog.products()
+            except Exception:
+                catalog_items = []
+            lowered = [term.lower() for term in terms]
+            for item in catalog_items:
+                blob = " ".join(str(item.get(key) or "") for key in ("name", "brand", "kind", "category")).lower()
+                if any(term in blob for term in lowered) and isinstance(item.get("id"), str) and item["id"] not in rejected:
+                    rejected.append(item["id"])
+        context = context.model_copy(update={
+            "budget_cents": budget_cents,
+            "shown_product_ids": shown[:20],
+            "rejected_product_ids": rejected[:20],
+            "preferred_categories": context.preferred_categories or memory.preferred_categories,
+            "preferred_brands": context.preferred_brands or memory.preferred_brands,
+        })
         if settings.local_nlu:
             budget = context.budget_cents / 100 if context.budget_cents is not None else req.max_budget_dollars
             local = await answer_locally(req.message, app.state.catalog, budget, session_id, bool(app.state.router.names))
             if local is not None:
+                app.state.last_answer_path = "deterministic"
+                _remember(session_id, context, terms, kind, local)
                 return local
             if not app.state.router.names:  # nothing else can answer: let the web app use its own fallback
                 raise HTTPException(503, "no language model is configured")
         agent = ShoppingAgent(app.state.router, app.state.catalog, settings.agent_max_steps, settings.tool_timeout_s)
-        return await agent.run(req.message, clean, req.max_budget_dollars, context, session_id)
+        result = await agent.run(req.message, clean, req.max_budget_dollars, context, session_id)
+        app.state.last_answer_path = result.answer_path
+        _remember(session_id, context, terms, kind, result)
+        return result
+
+    def _remember(session_id: str, context, terms: list[str], kind: str | None, result: AgentRunResponse) -> None:
+        prices = [card.price_cents for card in result.cards]
+        app.state.sessions.set_memory(session_id, SessionMemory(
+            budget_cents=context.budget_cents,
+            preferred_categories=context.preferred_categories,
+            preferred_brands=context.preferred_brands,
+            excluded_product_ids=context.rejected_product_ids,
+            excluded_terms=terms,
+            last_proposal_ids=result.recommended_product_ids[:20],
+            last_max_price_cents=max(prices) if prices else None,
+            last_refinement=kind if kind in ("cheaper", "without", "else", "bigger") else None,
+        ))
 
     return app
 

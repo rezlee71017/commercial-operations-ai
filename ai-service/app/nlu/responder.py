@@ -1,6 +1,6 @@
 """Answers the requests our own model understands well, using the same catalog tools as the LLM agent."""
 from app.nlu.model import parse
-from app.schemas import AgentRunResponse, AgentStep, ToolTrace
+from app.schemas import AgentRunResponse, AgentStep, ProductCard, ToolTrace
 from app.tools import CatalogClient, run_tool
 
 MIN_CONFIDENCE = 0.6
@@ -44,12 +44,18 @@ async def answer_locally(
         answer += f"\n\nI could not check these words against the catalog: {', '.join(parsed.unexplained)}."
 
     ids = [p["id"] for p in found]
+    cards = [
+        ProductCard(id=p["id"], name=p["name"], price_cents=int(p["price_cents"]), stock=int(p["stock"]), in_stock=bool(p["in_stock"]))
+        for p in found
+    ]
     return AgentRunResponse(
         status="answered",
         answer=answer,
         provider="local-nlu",
         session_id=session_id,
         recommended_product_ids=ids,
+        answer_path="deterministic",
+        cards=cards,
         steps=[AgentStep(kind="model", detail=f"local-nlu: {parsed.intent} {parsed.confidence:.0%}")],
         tool_trace=[ToolTrace(tool="search_products", inputs=args, result_summary=f"Returned {len(ids)} catalog product(s).", product_ids=ids)],
     )

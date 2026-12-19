@@ -32,8 +32,9 @@ _EN_COMPARE = re.compile(
 )
 _EN_REFINE = re.compile(
     r"\b(?:cheaper|lower\s+price|less\s+expensive|another|different|alternatives?|other\s+options?|"
-    r"more\s+options?|show\s+more|anything\s+else|similar\s+but|something\s+(?:else|better)|"
-    r"anything\s+better|(?:a\s+)?better\s+(?:one|option|alternative|version)s?)\b",
+    r"more\s+options?|show\s+more|anything\s+else|similar\s+but|something\s+(?:else|better|bigger|larger)|"
+    r"anything\s+better|(?:a\s+)?better\s+(?:one|option|alternative|version)s?|"
+    r"bigger|larger|higher\s+(?:tier|end)|without)\b",
     re.IGNORECASE,
 )
 
@@ -53,6 +54,61 @@ _FA_REFINE = re.compile(
 )
 
 _PRODUCT_REF_KEYS = ("id", "product_id", "productId", "a", "b")
+
+
+_WITHOUT = re.compile(r"\bwithout\s+([a-z0-9][a-z0-9 '&-]{0,40})", re.IGNORECASE)
+RefinementKind = str  # "cheaper" | "without" | "else" | "bigger"
+
+
+def classify_refinement(message: str, scenario: str | None = None) -> str | None:
+    """Map an explicit refinement onto a deterministic kind. Comparisons return None."""
+    if not is_refinement_request(message, scenario):
+        return None
+    text = normalize_text(message)
+    if _WITHOUT.search(text):
+        return "without"
+    if re.search(r"\b(?:bigger|larger|higher\s+(?:tier|end)|something\s+bigger)\b", text):
+        return "bigger"
+    if re.search(r"\b(?:cheaper|lower\s+price|less\s+expensive)\b", text):
+        return "cheaper"
+    return "else"
+
+
+def extract_without_term(message: str) -> str | None:
+    match = _WITHOUT.search(normalize_text(message))
+    if not match:
+        return None
+    term = match.group(1).strip(" -")
+    return term[:80] if term else None
+
+
+def apply_session_refinement(
+    message: str,
+    scenario: str | None,
+    shown_ids: list[str],
+    rejected_ids: list[str],
+    budget_cents: int | None,
+    last_proposal_ids: list[str],
+    last_max_price_cents: int | None,
+    excluded_terms: list[str],
+) -> tuple[list[str], list[str], int | None, list[str], str | None]:
+    """Fold session memory into the exclusion lists the recursive catalog filter already uses."""
+    kind = classify_refinement(message, scenario)
+    shown = list(shown_ids)
+    rejected = list(rejected_ids)
+    terms = list(excluded_terms)
+    budget = budget_cents
+    if kind in {"cheaper", "without", "else", "bigger"}:
+        for product_id in last_proposal_ids:
+            if product_id not in shown:
+                shown.append(product_id)
+    if kind == "cheaper" and last_max_price_cents is not None and (budget is None or budget > last_max_price_cents - 1):
+        budget = max(1, last_max_price_cents - 1)
+    if kind == "without":
+        term = extract_without_term(message)
+        if term and term not in terms:
+            terms.append(term)
+    return shown, rejected, budget, terms[:10], kind
 
 
 def is_refinement_request(message: str, scenario: str | None = None) -> bool:

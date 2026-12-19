@@ -37,10 +37,11 @@ class ProviderRouter:
                 except ProviderError as e:
                     last = e
                     attempts.append(Attempt(provider=provider.name, ok=False, error_kind=e.kind))
-                    # Wait and retry the same provider only when it told us a short wait is enough.
+                    # Timeout retries once even without Retry-After. Rate limits wait only when the wait is short.
                     wait = e.retry_after_s
-                    if e.kind in ("rate_limited", "unavailable") and wait is not None and wait <= self.max_wait_s and retry < self.max_retries:
-                        await self.sleep(wait + 1)
+                    retryable = e.kind == "timeout" or (e.kind in ("rate_limited", "unavailable") and wait is not None and wait <= self.max_wait_s)
+                    if retryable and retry < self.max_retries:
+                        await self.sleep(0 if wait is None else wait + 1)
                         continue
                     if e.kind not in FALLBACK_KINDS:
                         raise  # auth / bad_request: another provider would not fix this request

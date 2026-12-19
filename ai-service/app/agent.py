@@ -12,7 +12,7 @@ from langgraph.graph import END, START, StateGraph
 
 from app.errors import ProviderError
 from app.providers.router import ProviderRouter
-from app.schemas import AgentRunResponse, AgentStep, AssistantContext, ChatRequest, Message, ToolTrace
+from app.schemas import AgentRunResponse, AgentStep, AssistantContext, ChatRequest, Message, ProductCard, ToolTrace
 from app.tools import CatalogClient, run_tool, tool_result_text, tool_specs
 
 SYSTEM_PROMPT = "\n".join(
@@ -217,4 +217,36 @@ class ShoppingAgent:
             "recommended_product_ids": [],
         })
         final = await self.graph.ainvoke(init, {"recursion_limit": 4 * self.max_steps + 10})
-        return AgentRunResponse(status=final["status"] or "failed", answer=final["answer"] or "", steps=final["steps"], provider=final["provider"], session_id=session_id, tool_trace=final["tool_trace"], recommended_product_ids=[pid for pid in final["recommended_product_ids"] if pid not in context.rejected_product_ids and pid not in shown_exclusions])
+        kept = [pid for pid in final["recommended_product_ids"] if pid not in context.rejected_product_ids and pid not in shown_exclusions]
+        cards = await self._cards(kept)
+        answer = final["answer"] or ""
+        if _contains_persian_script(answer):
+            answer = _ENGLISH_FALLBACK
+        return AgentRunResponse(
+            status=final["status"] or "failed",
+            answer=answer,
+            steps=final["steps"],
+            provider=final["provider"],
+            session_id=session_id,
+            tool_trace=final["tool_trace"],
+            recommended_product_ids=kept,
+            answer_path="llm",
+            cards=cards,
+        )
+
+    async def _cards(self, product_ids: list[str]) -> list[ProductCard]:
+        if not product_ids:
+            return []
+        try:
+            catalog = await self.catalog.products()
+        except Exception:
+            return []
+        by_id = {item.get("id"): item for item in catalog if isinstance(item, dict)}
+        cards: list[ProductCard] = []
+        for product_id in product_ids:
+            item = by_id.get(product_id)
+            if not item or not isinstance(item.get("name"), str) or not isinstance(item.get("priceCents"), int):
+                continue
+            stock = int(item.get("stock") or 0)
+            cards.append(ProductCard(id=product_id, name=item["name"], price_cents=int(item["priceCents"]), stock=stock, in_stock=stock > 0))
+        return cards

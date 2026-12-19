@@ -88,11 +88,26 @@ class AssistantContext(BaseModel):
         return self
 
 
+class ProductCard(BaseModel):
+    """Real catalog facts only. Prices are integer cents from the server catalog."""
+    model_config = ConfigDict(extra="forbid")
+    id: CatalogId
+    name: str = Field(min_length=1, max_length=200)
+    price_cents: int = Field(ge=0, le=100_000_000)
+    stock: int = Field(ge=0, le=1_000_000)
+    in_stock: bool
+
+
 class SessionMemory(BaseModel):
     model_config = ConfigDict(extra="forbid")
     budget_cents: int | None = Field(default=None, ge=1, le=100_000_000)
     preferred_categories: list[PreferenceText] = Field(default_factory=list, max_length=10)
     preferred_brands: list[PreferenceText] = Field(default_factory=list, max_length=10)
+    excluded_product_ids: list[CatalogId] = Field(default_factory=list, max_length=20)
+    excluded_terms: list[PreferenceText] = Field(default_factory=list, max_length=10)
+    last_proposal_ids: list[CatalogId] = Field(default_factory=list, max_length=20)
+    last_max_price_cents: int | None = Field(default=None, ge=1, le=100_000_000)
+    last_refinement: Literal["cheaper", "without", "else", "bigger"] | None = None
 
 
 class SessionCreateRequest(BaseModel):
@@ -136,3 +151,13 @@ class AgentRunResponse(BaseModel):
     session_id: str | None = None
     tool_trace: list[ToolTrace] = Field(default_factory=list)
     recommended_product_ids: list[str] = Field(default_factory=list)
+    # llm = a configured provider answered; deterministic = local catalog rules, no model call.
+    answer_path: Literal["llm", "deterministic"] = "llm"
+    cards: list[ProductCard] = Field(default_factory=list)
+
+
+class ServiceStatus(BaseModel):
+    status: Literal["ok"] = "ok"
+    llm_providers: list[str] = Field(default_factory=list)
+    deterministic_fallback: bool = True
+    last_answer_path: Literal["llm", "deterministic"] | None = None

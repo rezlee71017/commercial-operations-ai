@@ -85,7 +85,16 @@ def test_session_create_read_update_and_clear_memory():
         read = c.get("/v1/sessions/customer-1")
         assert read.json()["memory"]["preferred_categories"] == ["Audio"]
         cleared = c.delete("/v1/sessions/customer-1/memory")
-        assert cleared.json()["memory"] == {"budget_cents": None, "preferred_categories": [], "preferred_brands": []}
+        assert cleared.json()["memory"] == {
+            "budget_cents": None,
+            "preferred_categories": [],
+            "preferred_brands": [],
+            "excluded_product_ids": [],
+            "excluded_terms": [],
+            "last_proposal_ids": [],
+            "last_max_price_cents": None,
+            "last_refinement": None,
+        }
 
 
 def test_session_memory_rejects_untrusted_catalog_fields():

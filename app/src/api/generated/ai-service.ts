@@ -46,10 +46,23 @@ export type AssistantContext = {
   scenario?: string | null;
 }
 
+export type ProductCard = {
+  id: string;
+  name: string;
+  price_cents: number;
+  stock: number;
+  in_stock: boolean;
+}
+
 export type SessionMemory = {
   budget_cents?: number | null;
   preferred_categories?: Array<string>;
   preferred_brands?: Array<string>;
+  excluded_product_ids?: Array<string>;
+  excluded_terms?: Array<string>;
+  last_proposal_ids?: Array<string>;
+  last_max_price_cents?: number | null;
+  last_refinement?: "cheaper" | "without" | "else" | "bigger" | null;
 }
 
 export type SessionCreateRequest = {
@@ -86,4 +99,6 @@ export type AgentRunResponse = {
   session_id?: string | null;
   tool_trace?: Array<ToolTrace>;
   recommended_product_ids?: Array<string>;
+  answer_path?: "llm" | "deterministic";
+  cards?: Array<ProductCard>;
 }

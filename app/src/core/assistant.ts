@@ -1,5 +1,6 @@
 // Server-side bridge to the Python AI service. The browser never sees service credentials or its URL.
 import type { AgentRunRequest, AssistantContext as ServiceContext } from "@/api/generated/ai-service"
+import { guardEnglishAnswer, type AssistantCard } from "./assistant-cards"
 
 export type AssistantTurn = { role: "user" | "assistant"; content: string }
 export type AssistantContext = {
@@ -32,7 +33,7 @@ export type AssistantToolTrace = {
 export type AssistantApiError = { error: string; code: AssistantErrorCode }
 export type AssistantErrorCode = "bad_request" | "assistant_not_configured" | "assistant_busy" | "assistant_timeout" | "assistant_unavailable" | "assistant_error"
 export type AssistantResult =
-  | { ok: true; status: "answered" | "step_limit" | "failed"; answer: string; toolTrace: AssistantToolTrace[]; recommendedProductIds: string[] }
+  | { ok: true; status: "answered" | "step_limit" | "failed"; answer: string; toolTrace: AssistantToolTrace[]; recommendedProductIds: string[]; answerPath?: "llm" | "deterministic"; sessionId?: string; cards?: AssistantCard[] }
   | { ok: false; code: AssistantErrorCode; message: string; httpStatus: number }
 
 const MAX_MESSAGE = 2000
@@ -197,5 +198,20 @@ export async function askAssistant(
     ok: item.ok !== false,
   })) : []
   const recommendedProductIds = Array.isArray(data.recommended_product_ids) ? data.recommended_product_ids.filter((id): id is string => typeof id === "string") : []
-  return { ok: true, status: data.status, answer: data.answer, toolTrace: trace, recommendedProductIds }
+  const cards = Array.isArray(data.cards) ? data.cards.flatMap((card): AssistantCard[] => {
+    if (!isRecord(card) || typeof card.id !== "string" || typeof card.name !== "string" || typeof card.price_cents !== "number" || typeof card.stock !== "number") return []
+    return [{ id: card.id, name: card.name, priceCents: card.price_cents, stock: card.stock, inStock: card.in_stock !== false && card.stock > 0 }]
+  }) : []
+  const answerPath = data.answer_path === "llm" || data.answer_path === "deterministic" ? data.answer_path : undefined
+  const sessionId = typeof data.session_id === "string" ? data.session_id : undefined
+  return {
+    ok: true,
+    status: data.status,
+    answer: guardEnglishAnswer(data.answer),
+    toolTrace: trace,
+    recommendedProductIds,
+    ...(answerPath ? { answerPath } : {}),
+    ...(sessionId ? { sessionId } : {}),
+    ...(cards.length ? { cards } : {}),
+  }
 }
