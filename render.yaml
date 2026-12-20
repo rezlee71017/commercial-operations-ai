@@ -20,8 +20,14 @@ services:
         value: gemini-3.5-flash-lite
       - key: OPENROUTER_API_KEY
         sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: CEREBRAS_API_KEY
+        sync: false
+      - key: MISTRAL_API_KEY
+        sync: false
       - key: LLM_PROVIDERS
-        value: gemini,openrouter
+        value: gemini,groq,cerebras,mistral,openrouter
       - key: NEXT_API_URL
         sync: false
       - key: AI_SERVICE_CORS_ORIGINS

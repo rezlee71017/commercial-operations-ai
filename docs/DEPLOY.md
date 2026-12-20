@@ -31,7 +31,7 @@ The last check should show the catalog products. Then open Supabase -> Advisors 
 ## 2. Render (AI service)
 1. render.com -> sign in with GitHub -> **New +** -> **Blueprint** -> choose the repo and the branch that contains `render.yaml` -> **Apply**.
 2. When asked, or later under the service's **Environment** tab, fill in:
-   - `GEMINI_API_KEY` (your Google AI Studio key). Optional second provider: `OPENROUTER_API_KEY`.
+   - `GEMINI_API_KEY` (your Google AI Studio key). Add at least one more key as a backup, so the AI keeps answering when one free tier is rate limited: `GROQ_API_KEY` (console.groq.com), `CEREBRAS_API_KEY`, `MISTRAL_API_KEY` or `OPENROUTER_API_KEY`. Every provider with a key is used, in the order of `LLM_PROVIDERS`; one that fails rests for 45 seconds and the next takes over.
    - `NEXT_API_URL`: type `https://example.com` for now, you will correct it in step 4.
    - `AI_SERVICE_CORS_ORIGINS`: also `https://example.com` for now.
 3. `AI_SERVICE_TOKEN` is generated for you. Open the Environment tab and copy it (you need it in step 3).
@@ -71,7 +71,8 @@ Seller side: open the seller workspace, paste your `OPERATOR_TOKEN` into the "Op
 ## Known limits (honest list)
 - Render free: 0.1 CPU and 512 MB; the first request after a sleep is slow. The keep-warm workflow reduces this but GitHub may delay scheduled runs.
 - Chat memory per session lives in the AI service's RAM. A redeploy or crash clears it (the site still sends the conversation context with each question).
-- Without a Gemini or OpenRouter key the AI service answers only simple product searches with its own NLU; follow-up and comparison questions return 503. That is why the key matters.
-- Gemini and OpenRouter free tiers have rate limits; the site already limits 12 questions per minute per visitor.
+- Without any provider key the AI service answers only simple product searches with its own NLU; follow-up and comparison questions return 503. That is why the key matters.
+- Free tiers have rate limits and their model names change; with several keys configured the service switches provider by itself, but check `GROQ_MODEL`, `CEREBRAS_MODEL` and `MISTRAL_MODEL` in each console if a provider keeps failing. Failover was tested only with simulated providers, never against the real APIs.
+- The site limits each visitor to 12 questions per minute, to protect the free tiers.
 - The seller token is one shared secret, not a real login. Fine for a course demo, not for real customers.
 - Free-tier terms change; check the dashboards before the presentation.

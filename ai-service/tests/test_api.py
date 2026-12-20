@@ -17,7 +17,7 @@ def test_health_lists_configured_providers_and_no_secrets():
     app, _ = make([])
     with TestClient(app) as c:
         body = c.get("/health").json()
-    assert body == {"status": "ok", "providers": ["gemini"], "environment": "development"}
+    assert body == {"status": "ok", "providers": ["gemini"], "cooling_down": [], "environment": "development"}
 
 
 def test_token_is_required_when_set_and_in_production():

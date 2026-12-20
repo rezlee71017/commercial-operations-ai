@@ -21,8 +21,18 @@ class Settings(BaseSettings):
     # Comma separated list of extra OpenRouter models to try if the first is unavailable.
     openrouter_fallback_models: str = Field(default="", alias="OPENROUTER_FALLBACK_MODELS")
 
-    # Order in which providers are tried, e.g. "gemini,openrouter".
-    llm_providers: str = Field(default="gemini,openrouter", alias="LLM_PROVIDERS")
+    # Extra OpenAI-compatible providers (all have free tiers). A provider without a key is simply skipped.
+    groq_api_key: str = Field(default="", alias="GROQ_API_KEY")
+    groq_model: str = Field(default="llama-3.3-70b-versatile", alias="GROQ_MODEL")
+    cerebras_api_key: str = Field(default="", alias="CEREBRAS_API_KEY")
+    cerebras_model: str = Field(default="llama-3.3-70b", alias="CEREBRAS_MODEL")
+    mistral_api_key: str = Field(default="", alias="MISTRAL_API_KEY")
+    mistral_model: str = Field(default="mistral-small-latest", alias="MISTRAL_MODEL")
+
+    # Order in which providers are tried, e.g. "gemini,groq,cerebras,mistral,openrouter".
+    llm_providers: str = Field(default="gemini,groq,cerebras,mistral,openrouter", alias="LLM_PROVIDERS")
+    # After a provider is rate limited or down, skip it this many seconds so users do not wait for it again.
+    provider_cooldown_s: float = Field(default=45.0, alias="LLM_COOLDOWN_S")
 
     # Where the Next.js app (catalog, rules, orders) lives.
     next_api_url: str = Field(default="http://localhost:3000", alias="NEXT_API_URL")

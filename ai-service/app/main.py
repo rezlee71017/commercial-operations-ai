@@ -12,6 +12,7 @@ from app.agent import ShoppingAgent
 from app.errors import ProviderError
 from app.nlu.responder import answer_locally
 from app.providers.gemini import GeminiProvider
+from app.providers.openai_compat import OpenAICompatProvider
 from app.providers.openrouter import OpenRouterProvider
 from app.providers.router import ProviderRouter
 from app.context_policy import apply_session_refinement
@@ -33,6 +34,14 @@ from app.tools import CatalogClient, HttpCatalog
 HTTP_STATUS = {"rate_limited": 429, "timeout": 504, "unavailable": 503, "auth": 500, "bad_request": 502}
 
 
+# name -> (base URL, settings attribute with the key, settings attribute with the model)
+OPENAI_COMPATIBLE = {
+    "groq": ("https://api.groq.com/openai/v1", "groq_api_key", "groq_model"),
+    "cerebras": ("https://api.cerebras.ai/v1", "cerebras_api_key", "cerebras_model"),
+    "mistral": ("https://api.mistral.ai/v1", "mistral_api_key", "mistral_model"),
+}
+
+
 def build_router(settings: Settings, client: httpx.AsyncClient) -> ProviderRouter:
     providers = []
     for name in settings.provider_order:
@@ -40,7 +49,12 @@ def build_router(settings: Settings, client: httpx.AsyncClient) -> ProviderRoute
             providers.append(GeminiProvider(settings.gemini_api_key, settings.gemini_model, client, settings.request_timeout_s))
         elif name == "openrouter" and settings.openrouter_api_key:
             providers.append(OpenRouterProvider(settings.openrouter_api_key, settings.openrouter_model, client, settings.openrouter_fallbacks, settings.request_timeout_s))
-    return ProviderRouter(providers, max_wait_s=settings.max_retry_wait_s)
+        elif name in OPENAI_COMPATIBLE:
+            base_url, key_attr, model_attr = OPENAI_COMPATIBLE[name]
+            key = getattr(settings, key_attr)
+            if key:
+                providers.append(OpenAICompatProvider(name, key, getattr(settings, model_attr), client, base_url, settings.request_timeout_s))
+    return ProviderRouter(providers, max_wait_s=settings.max_retry_wait_s, cooldown_s=settings.provider_cooldown_s)
 
 
 def create_app(settings: Settings | None = None, router: ProviderRouter | None = None, catalog: CatalogClient | None = None) -> FastAPI:
@@ -86,7 +100,7 @@ def create_app(settings: Settings | None = None, router: ProviderRouter | None =
 
     @app.get("/health")
     async def health():
-        return {"status": "ok", "providers": [*app.state.router.names, *(["local-nlu"] if settings.local_nlu else [])], "environment": settings.environment}
+        return {"status": "ok", "providers": [*app.state.router.names, *(["local-nlu"] if settings.local_nlu else [])], "cooling_down": app.state.router.cooling_down, "environment": settings.environment}
 
     @app.get("/v1/status", response_model=ServiceStatus)
     async def service_status():

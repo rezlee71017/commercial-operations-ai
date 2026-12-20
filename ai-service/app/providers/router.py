@@ -1,5 +1,6 @@
 """Tries providers in order with bounded, polite retries. Business logic never sees provider details."""
 import asyncio
+import time
 from collections.abc import Awaitable, Callable
 
 from app.errors import FALLBACK_KINDS, ProviderError
@@ -14,11 +15,22 @@ class ProviderRouter:
         max_retries: int = 1,
         max_wait_s: float = 20.0,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        cooldown_s: float = 0.0,
+        clock: Callable[[], float] = time.monotonic,
     ):
         self.providers = providers
         self.max_retries = max_retries
         self.max_wait_s = max_wait_s
         self.sleep = sleep
+        # A provider that is rate limited or down is skipped for a while, so later questions do not wait for it again.
+        self.cooldown_s = cooldown_s
+        self.clock = clock
+        self._cool_until: dict[str, float] = {}
+
+    @property
+    def cooling_down(self) -> list[str]:
+        now = self.clock()
+        return [name for name, until in self._cool_until.items() if until > now]
 
     @property
     def names(self) -> list[str]:
@@ -28,9 +40,14 @@ class ProviderRouter:
         candidates = [p for p in self.providers if req.provider in (None, p.name)]
         if not candidates:
             raise ProviderError("auth", req.provider or "none", None, "no provider is configured")
+        # Skip providers that are cooling down, unless that would leave nothing to try or the caller forced one.
+        resting = set(self.cooling_down)
+        active = [p for p in candidates if p.name not in resting]
+        if req.provider is not None or not active:
+            active = candidates
         attempts: list[Attempt] = []
         last: ProviderError | None = None
-        for provider in candidates:
+        for provider in active:
             for retry in range(self.max_retries + 1):
                 try:
                     res = await provider.chat(req)
@@ -45,8 +62,12 @@ class ProviderRouter:
                         continue
                     if e.kind not in FALLBACK_KINDS:
                         raise  # auth / bad_request: another provider would not fix this request
+                    if self.cooldown_s > 0:
+                        rest = max(self.cooldown_s, wait or 0.0)
+                        self._cool_until[provider.name] = self.clock() + min(rest, 300.0)
                     break  # try the next provider
                 else:
+                    self._cool_until.pop(provider.name, None)
                     res.attempts = [*attempts, Attempt(provider=provider.name, ok=True)]
                     return res
         assert last is not None
