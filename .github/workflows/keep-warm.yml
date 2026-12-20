@@ -1,14 +1,14 @@
-# Keeps the free services awake: Render sleeps after 15 idle minutes, and a free Supabase project pauses
-# after a period of inactivity. Every 10 minutes this pings the AI service and the site (the site call reads the database).
+# Wakes the free services twice a day. Hugging Face Spaces sleep after about 48 hours without traffic and a free
+# Supabase project pauses after about a week of inactivity; the site call below reads the database, which counts as activity.
 # Setup: GitHub repo -> Settings -> Secrets and variables -> Actions -> Variables -> New repository variable
-#   AI_SERVICE_URL = https://<your-service>.onrender.com   (no trailing slash)
-#   APP_URL        = https://<your-site>.vercel.app        (no trailing slash)
-# A missing variable just skips that ping.
+#   AI_SERVICE_URL = https://<user>-rezalee-ai.hf.space      (no trailing slash)
+#   APP_URL        = https://<user>-rezalee-store.hf.space   (no trailing slash)
+# A missing variable just skips that ping. You can also run it by hand from the Actions tab before a demo.
 name: keep-warm
 
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "0 */12 * * *"
   workflow_dispatch:
 
 permissions: {}
@@ -19,7 +19,7 @@ jobs:
     steps:
       - name: Ping AI service
         if: ${{ vars.AI_SERVICE_URL != '' }}
-        run: curl -fsS --max-time 90 "${{ vars.AI_SERVICE_URL }}/health" || echo "AI service ping failed (it may be waking up)"
+        run: curl -fsS --max-time 120 "${{ vars.AI_SERVICE_URL }}/health" || echo "AI service ping failed (it may be waking up)"
       - name: Ping site and database
         if: ${{ vars.APP_URL != '' }}
-        run: curl -fsS --max-time 60 -o /dev/null "${{ vars.APP_URL }}/api/products" || echo "site ping failed"
+        run: curl -fsS --max-time 120 -o /dev/null "${{ vars.APP_URL }}/api/products" || echo "site ping failed"

@@ -57,7 +57,7 @@ Advice: for the demo, pick 3-4 of the PLANNED items that reuse the same engine (
 |---|---|---|---|
 | Migration 0003 (bundles, bundle_items, demand_events, orders.bundle_id) | feat/db-prep 7256982 | IMPLEMENTED (tsc clean, 289 vitest on that branch); not confirmed merged into the R6 branch | |
 | Live Supabase connection (DATABASE_URL) | Claude track | PLANNED: project is paused, steps in docs/DEPLOY.md | |
-| One hosted live demo (site + ai-service + DB) | Claude track | PARTIALLY IMPLEMENTED: Dockerfile, render.yaml, keep-warm workflow, deploy-check; hosting steps NOT RUN (need your accounts) | |
+| One hosted live demo (site + ai-service + DB) | Claude track | PARTIALLY IMPLEMENTED: Dockerfiles, Hugging Face deploy script (dry run tested), keep-warm workflow, deploy-check; hosting NOT RUN. Vercel blocked (phone code), Render API needs a card | |
 | AI answer rules (grounding, trade-offs, exact prices) in the agent prompt | Claude | IMPLEMENTED (tests pass); effect on live answers NOT MEASURED | |
 | Multi-provider LLM (Gemini, Groq, Cerebras, Mistral, OpenRouter) with automatic failover and cooldown | Claude | IMPLEMENTED + TESTED offline (132 pytest, simulated providers); NOT TESTED against the real APIs | |
 
