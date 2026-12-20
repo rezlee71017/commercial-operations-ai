@@ -1,0 +1,28 @@
+# Render Blueprint: the Python AI service only. The website runs on Vercel (see docs/DEPLOY.md).
+services:
+  - type: web
+    name: rezalee-ai-service
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./ai-service/Dockerfile
+    dockerContext: ./ai-service
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: AI_SERVICE_TOKEN
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: LLM_PROVIDERS
+        value: gemini,openrouter
+      - key: NEXT_API_URL
+        sync: false
+      - key: AI_SERVICE_CORS_ORIGINS
+        sync: false

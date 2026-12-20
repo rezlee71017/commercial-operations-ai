@@ -5,8 +5,9 @@ Status labels: IMPLEMENTED + TESTED, IMPLEMENTED - NOT TESTED, PARTIALLY IMPLEME
 "UNVERIFIED" means a worker AI claims it, but nobody has run it yet. Update the last column only after `scripts/r6/check-all.ps1` and a manual look.
 
 ## Known open issues (from the last reports)
-- tsc failed after Grok batch A: `contract.ts` lost `export type Category = { id: string; name: string };` (reported 2026-12-19). Confirm fixed.
-- Grok batch B: app `tsc`, lint and vitest were NOT TESTED by Grok (no node_modules there).
+- tsc after Grok batch A (`Category` export): FIXED in 6adc1c1; your check-all run on 2026-12-20 shows 120 pytest, tsc, lint and 293 vitest all PASS (build not run).
+- Grok batch B: already applied on feat/r6-gemini; Grok did not run app tests, yours passed on 2026-12-20.
+- Supabase project "Commercial Operations AI" is PAUSED (INACTIVE) as of 2026-12-20; restore it before connecting (docs/DEPLOY.md step 1).
 - Product photos: only 7 of 100 fetched (Pixabay attempt). Images are the top visible problem.
 
 ## Customer side
@@ -32,7 +33,7 @@ Advice: for the demo, pick 3-4 of the PLANNED items that reuse the same engine (
 |---|---|---|---|
 | NLU intent model (96% on 26 sentences) | done on feat/nlu | IMPLEMENTED + TESTED (your run) | |
 | AI Mode as a full workspace (Alibaba-style, switch in and out) | not clearly assigned | UNVERIFIED | |
-| Site chat calling the live assistant API (not only deterministic matching) | not clearly assigned | UNVERIFIED (run probe.ps1 to see where chatAdapter is wired) | |
+| Site chat calling the live assistant API (not only deterministic matching) | wired: chatAdapter -> /api/assistant -> ai-service /v1/agent/run | IMPLEMENTED + TESTED locally without an LLM key (deterministic path, 2026-12-20); LLM answers NOT TESTED live | |
 | Memory & Context panel redesign | not assigned | PLANNED | |
 | Bundles proposed through the chat | not clearly assigned | UNVERIFIED | |
 
@@ -47,16 +48,17 @@ Advice: for the demo, pick 3-4 of the PLANNED items that reuse the same engine (
 ## Data, images, logo
 | Item | Owner | Status | Checked by you |
 |---|---|---|---|
-| 100 products with prices, specs, stock | done (unified catalog) | IMPLEMENTED + TESTED (API returned 100) | |
-| Every product has its own real-looking image | Grok C writes manifest only | BLOCKED: no working image source yet | |
+| Catalog with prices, specs, stock | done | IMPLEMENTED + TESTED (local API returned 160 products in 12 categories) | |
+| Every product has its own image (160 products, 9 have one) | Claude: Gemini workflow + importer | IMPLEMENTED (importer tested on synthetic images); real images PLANNED, see docs/IMAGE_PLAYBOOK.md | |
 | Logo | accepted 2026-12-14 | IMPLEMENTED | |
 
 ## Database and live demo
 | Item | Owner | Status | Checked by you |
 |---|---|---|---|
 | Migration 0003 (bundles, bundle_items, demand_events, orders.bundle_id) | feat/db-prep 7256982 | IMPLEMENTED (tsc clean, 289 vitest on that branch); not confirmed merged into the R6 branch | |
-| Live Supabase connection (DATABASE_URL) | Claude track | PLANNED | |
-| One hosted live demo (site + ai-service + DB) | Claude track | PLANNED, biggest delivery risk | |
+| Live Supabase connection (DATABASE_URL) | Claude track | PLANNED: project is paused, steps in docs/DEPLOY.md | |
+| One hosted live demo (site + ai-service + DB) | Claude track | PARTIALLY IMPLEMENTED: Dockerfile, render.yaml, keep-warm workflow, deploy-check; hosting steps NOT RUN (need your accounts) | |
+| AI answer rules (grounding, trade-offs, exact prices) in the agent prompt | Claude | IMPLEMENTED (123 pytest pass); effect on live answers NOT MEASURED | |
 
 ## Delivery
 | Item | Owner | Status | Checked by you |
