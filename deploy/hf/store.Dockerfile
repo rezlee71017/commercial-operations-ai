@@ -14,4 +14,5 @@ RUN mkdir -p .data && chown -R node:node /srv/app
 USER node
 ENV NODE_ENV=production
 EXPOSE 3000
-CMD ["npx", "next", "start", "-p", "3000", "-H", "0.0.0.0"]
+# Hugging Face uses 3000; Render and most hosts set PORT.
+CMD ["sh", "-c", "npx next start -p ${PORT:-3000} -H 0.0.0.0"]

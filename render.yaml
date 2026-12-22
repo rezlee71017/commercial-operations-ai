@@ -1,5 +1,22 @@
-# Render Blueprint: the Python AI service only. The website runs on Vercel (see docs/DEPLOY.md).
+# Render Blueprint (free plan): the website and the Python AI service.
+# The website uses the embedded database (PGlite) when DATABASE_URL is not set, so no database account is needed.
+# Free services sleep after 15 minutes idle and lose local files on restart; the demo catalog is re-created on boot.
 services:
+  - type: web
+    name: rezalee-web
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./deploy/hf/store.Dockerfile
+    dockerContext: ./app
+    autoDeploy: true
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: AI_SERVICE_URL
+        sync: false
+      - key: AI_SERVICE_TOKEN
+        sync: false
   - type: web
     name: rezalee-ai-service
     runtime: docker

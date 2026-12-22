@@ -15,16 +15,20 @@ Status labels: IMPLEMENTED + TESTED, IMPLEMENTED - NOT TESTED, PARTIALLY IMPLEME
 |---|---|---|---|
 | English-only site output, guard | Grok A / 60b331b | IMPLEMENTED + TESTED (your run: 120 pytest, 293 vitest, lint clean) | |
 | Refinement detection + exclusion filter (ai-service) | c1fc326 | IMPLEMENTED + TESTED (your run) | |
-| Scenario packs (e.g. gaming starter packs) | Grok B | UNVERIFIED | |
-| Budget Guard | Grok B | UNVERIFIED | |
-| quoteBundle with real cost/category/compatibility | Grok B | UNVERIFIED | |
-| Light theme tokens (tokens only, not a full light redesign) | Grok B | UNVERIFIED | |
+| Scenario packs / Shop by Need (7 needs) | Grok B + r7b | IMPLEMENTED + TESTED (data/needs.ts, builds Saver/Balanced/Pro on the 160-product catalog); UI not visually checked | |
+| Budget Guard (budget is a hard ceiling; over-budget quote blocks Add) | Grok B | EXISTS IN CODE (bundle-builder, BundleSection); builder budget limit covered by existing tests; UI not visually checked | |
+| Customer quote with real cost, seller tiers, margin rule | Grok B | EXISTS IN CODE (core/customer-quote.ts) with its own tests; part of the 324 passing | |
+| Light theme tokens (light is default, dark via data-theme) | Grok B | EXISTS IN CODE (rezalee.css); not visually checked | |
 | Bundle builder: customer never grants discounts, rules come from seller | verify after B | UNVERIFIED | |
 | Cart / checkout reliability, persistence of theme/cart/product state | verify after B | UNVERIFIED | |
 | Compare section | verify after B | UNVERIFIED | |
-| Shop by Need, Quick Start Quiz, Upgrade Finder, Gift Finder | not assigned | PLANNED | |
-| Decision Verdict, Good/Better/Best, Deal-breaker filters, spec glossary | not assigned | PLANNED | |
-| My Setup, Setup Gap Detector, price/stock alerts, setup guide | not assigned | PLANNED | |
+| Shop by Need, Quick Start Quiz, Upgrade Finder | r7b | IMPLEMENTED + TESTED (logic and server-render smoke); not clicked in a browser | |
+| Gift Finder | r7c | IMPLEMENTED + TESTED (logic and server-render smoke); not clicked in a browser | |
+| Decision Verdict, Good/Better/Best, Deal-breaker brands, spec glossary | r7b (+ existing Saver/Balanced/Pro) | IMPLEMENTED + TESTED (logic and server-render smoke); not clicked in a browser | |
+| Setup Gap Detector (conflicts + missing complements) | r7b | IMPLEMENTED + TESTED; shown inside the bundle builder | |
+| Price/stock alerts | existing | IMPLEMENTED on this device only (no server notifications) | |
+| My Setup (owned products kept on this device, gaps, upgrades) | r7c | IMPLEMENTED + TESTED (logic and server-render smoke); not clicked in a browser | |
+| Setup guide after purchase | not assigned | PLANNED | |
 
 Advice: for the demo, pick 3-4 of the PLANNED items that reuse the same engine (needs -> packs -> verdict) instead of all of them.
 
@@ -40,7 +44,7 @@ Advice: for the demo, pick 3-4 of the PLANNED items that reuse the same engine (
 ## Seller side
 | Item | Owner | Status | Checked by you |
 |---|---|---|---|
-| More charts / analytics, simpler console | Grok C | PLANNED (batch not delivered) | |
+| Charts / analytics (recharts dashboard, Analytics tab, AI Hub) | existing code | EXISTS IN CODE; not reviewed in this batch | |
 | Rules page with real effect on the storefront | Grok C | PLANNED | |
 | Merge Catalog + Inventory under one name | Grok C | PLANNED | |
 | Settings for seller and buyer | Grok C | PLANNED | |

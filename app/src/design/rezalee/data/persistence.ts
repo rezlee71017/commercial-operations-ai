@@ -24,6 +24,7 @@ export type PersistedKey =
   | "reducedMotion"
   | "density"
   | "productAlerts"
+  | "mySetup"
   | "sellerBundleDrafts"
   | "recentSearches"
   | "assistantMemoryEnabled"

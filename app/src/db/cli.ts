@@ -2,6 +2,32 @@ import { sql } from "drizzle-orm";
 import { openConfigured, seedCatalog } from "./client";
 import { loadCatalog, loadRules } from "./repo";
 
+// drizzle wraps the real driver error ("Failed query: ..."); the useful part is in `cause`.
+// Never prints the connection string, so output can be pasted into a chat safely.
+export function explain(e: unknown): string {
+  const lines: string[] = [];
+  let cur: unknown = e;
+  for (let i = 0; i < 4 && cur; i++) {
+    const err = cur as { message?: string; code?: string; cause?: unknown };
+    const msg = String(err.message ?? cur).split("\n")[0].replace(/postgres(ql)?:\/\/\S+/gi, "postgres://***");
+    lines.push(`${i === 0 ? "Error" : "Cause"}${err.code ? ` [${err.code}]` : ""}: ${msg}`);
+    cur = err.cause;
+  }
+  const all = lines.join(" ").toLowerCase();
+  const hint = all.includes("password authentication failed")
+    ? "Hint: wrong database password. Reset it in Supabase (Database settings) and use letters and digits only."
+    : all.includes("tenant or user not found")
+      ? "Hint: the user or region in the connection string is wrong. Copy it again from Supabase > Connect."
+      : all.includes("enotfound") || all.includes("getaddrinfo")
+        ? "Hint: the host name cannot be found. Check the address and your internet connection."
+        : all.includes("etimedout") || all.includes("econnrefused")
+          ? "Hint: cannot reach the server (network, firewall, or the Supabase project is paused)."
+          : all.includes("ssl") || all.includes("certificate")
+            ? "Hint: SSL problem between this computer and the server."
+            : "";
+  return hint ? `${lines.join("\n")}\n${hint}` : lines.join("\n");
+}
+
 // npm run db:check  -> read-only: shows where the app points and what is in the database
 // npm run db:setup  -> creates the tables (migrations) and loads the demo data if empty
 async function main() {
@@ -48,6 +74,6 @@ async function main() {
 main()
   .then(() => process.exit(process.exitCode ?? 0))
   .catch((e) => {
-    console.error(e instanceof Error ? e.message : e);
+    console.error(explain(e));
     process.exit(1);
   });
