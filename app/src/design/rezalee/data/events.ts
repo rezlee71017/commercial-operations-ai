@@ -24,6 +24,10 @@ export function trackEvent(event: { type: UIEventType | "view_product" | "ask" |
   const record: UIEvent = { ...event, type, id: `evt-${Date.now()}-${++sequence}`, sessionId, at: new Date().toISOString(), isSynthetic: false }
   events.push(record)
   persist([...readStored(), record])
+  // Anonymous copy for the seller's demand view; shopping never waits for it or fails because of it.
+  if (typeof window !== "undefined" && process.env.NODE_ENV !== "test") {
+    void fetch("/api/events", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type, productId: record.productId, query: record.query?.slice(0, 200), sessionId }) }).catch(() => undefined)
+  }
   if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") window.dispatchEvent(new CustomEvent("rezalee:events-updated"))
 }
 

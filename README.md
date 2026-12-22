@@ -22,7 +22,7 @@ Built as a university project (AI course and software analysis and design course
 | Needs engine (Shop by Need, quiz, verdict, setup check, upgrade finder), Gift Finder, My Setup | Done; full browser pass pending |
 | TypeScript agent and Python LangGraph service with provider failover | Done, tested with mocks; live reliability not measured yet |
 | Hosted database (Supabase Postgres) | Code and migrations ready; data not loaded yet |
-| Demand events | Tables exist; recording and dashboard not built |
+| Demand signals, seller demand view, bought-together pairs, starter packs, setup guide | Done, unit tested; browser pass pending |
 | Product images | A few photos; the rest to be generated (`notebooks/product_images_colab.ipynb`, not yet run) |
 | Merchant/customer accounts, real payments | Not built |
 | Public deployment | Not done |

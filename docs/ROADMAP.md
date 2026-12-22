@@ -13,6 +13,9 @@ Everything here is a PLAN unless marked done. Budget: $0. Each phase ends with t
 - Seller page: top searches, searches with no result, viewed-but-not-bought, low stock with high interest.
 - Done when a customer action shows up on the seller page.
 
+Status: demand signals, starter packs, setup guide and the bought-together report are built and unit tested; browser check pending. Still open from Phase 3: one-click approval from a suggestion, and the LLM comparison.
+
+
 ## Phase 3: Seller flow and "bought together"
 - One path: signal -> suggestion -> rule check -> approve -> bundle visible to customers.
 - Python: association rules (support, confidence, lift) over order history, labeled synthetic.

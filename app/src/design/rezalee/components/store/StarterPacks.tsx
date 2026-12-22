@@ -1,0 +1,21 @@
+import { useEffect, useState } from "react"
+import type { MerchantProduct, Proposal } from "../../types"
+import { money } from "../../data/api"
+
+type Data = { packs: { ids: string[]; orders: number }[]; orders: number; syntheticOrders: number }
+
+export function StarterPacks({ products, onAddSet }: { products: MerchantProduct[]; onAddSet: (proposal: Proposal) => unknown }) {
+  const [data, setData] = useState<Data | null>(null)
+  useEffect(() => { fetch("/api/starter-packs").then(r => r.ok ? r.json() : null).then(setData).catch(() => undefined) }, [])
+  const packs = (data?.packs ?? []).map(pack => ({ ...pack, items: pack.ids.map(id => products.find(p => p.id === id)).filter((p): p is MerchantProduct => Boolean(p && p.stock > 0)) })).filter(pack => pack.items.length === pack.ids.length)
+  if (!data || !packs.length) return null
+  return <section aria-label="Starter packs" className="mt-10">
+    <h2 className="font-display text-2xl font-medium tracking-tight">Starter packs</h2>
+    <p className="mt-1 text-xs text-[var(--rz-muted)]">{data.packs[0].orders ? `Products that often appear in the same order.${data.syntheticOrders ? ` Includes sample order history (${data.syntheticOrders} of ${data.orders} orders).` : ""}` : "Products that work with each other, from catalog compatibility data."}</p>
+    <div className="mt-4 grid gap-4 md:grid-cols-3">{packs.map(pack => <article key={pack.ids.join("-")} className="flex flex-col rounded-2xl border border-[var(--rz-border)] p-4">
+      <ul className="flex-1 space-y-2 text-sm">{pack.items.map(item => <li key={item.id} className="flex justify-between gap-3"><span>{item.name}</span><span className="text-[var(--rz-muted)]">{money(item.priceCents)}</span></li>)}</ul>
+      <p className="mt-3 text-xs text-[var(--rz-muted)]">{pack.orders > 0 && `Together in ${pack.orders} orders · `}{money(pack.items.reduce((sum, i) => sum + i.priceCents, 0))} before any store discount</p>
+      <button onClick={() => void onAddSet({ items: pack.items.map(i => ({ productId: i.id, qty: 1 })), discountPct: 0, explanation: "Starter pack from order history" })} className="mt-3 min-h-10 rounded-lg border border-[var(--rz-border)] text-sm">Add pack to bag</button>
+    </article>)}</div>
+  </section>
+}
