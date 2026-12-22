@@ -23,7 +23,7 @@ Status of features lives in README.md. Do not claim a feature works unless it is
 11. Database schema changes go through Drizzle migrations (`npm run db:generate`), never by editing tables by hand in the Supabase dashboard.
 12. `POST /api/runs/[id]/decision` must require a signed-in merchant before any public deployment.
 
-13. LLM providers are Gemini (Google AI Studio) and OpenRouter. Do not add Groq. Provider code stays separate from business logic, keys stay server-side, and every provider call has a timeout and bounded retries (`docs/decisions/0006-python-ai-service-and-providers.md`).
+13. LLM providers are configured by environment keys with failover (Gemini, OpenRouter, and optionally Groq, Cerebras, Mistral). Provider code stays separate from business logic, keys stay server-side, and every provider call has a timeout and bounded retries (`docs/decisions/0006-python-ai-service-and-providers.md`).
 14. The Python agent is advisory and read-only. It never changes prices, stock, rules or approvals; those go through the TypeScript policy engine and `decideRun`.
 
 ## Working style

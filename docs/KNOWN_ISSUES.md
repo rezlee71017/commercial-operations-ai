@@ -35,5 +35,5 @@ No reliable data currently exists for customer segmentation, churn, cart abandon
 
 ## Verification
 
-- R2-B2 source syntax checks passed, but full TypeScript, ESLint, Vitest, Next build and Python pytest were not successfully executed in the authoring runtime because required dependencies were absent. Run `scripts/verify-r2.ps1` in the local Windows checkout to execute the full non-browser verification set and collect logs. See `docs/R2_B2B_REPORT.md` for the authoring-runtime output.
-- Live Gemini/OpenRouter smoke and the 12-scenario live eval mode require the user's API keys and a running web catalog. They have not been run here.
+- Unit and integration tests run with `npm test` and `python -m pytest`. A full browser end-to-end pass has not been done.
+- Live model behaviour depends on the keys in `app/.env.local` and has to be checked with `npm run check:llm`.

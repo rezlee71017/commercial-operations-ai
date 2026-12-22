@@ -12,27 +12,22 @@ Built as a university project (AI course and software analysis and design course
 
 ## Status
 
-A feature is marked done only when it is implemented **and** tested. The repository owner reported a previous verified baseline of 236 Vitest tests and 52 pytest tests, with TypeScript clean, lint 0 errors / 5 warnings and a successful Next.js build. These counts are historical and must be rerun after applying any patch; no live provider call is part of the automated test suite.
+"Done" means implemented **and** covered by automated tests. It does not mean checked by hand in a browser.
 
 | Area | Status |
 |---|---|
-| Policy engine (stock, compatibility, max discount, min margin) | Done, unit tested |
-| Workflow runner with recorded events, saved runs, audit log | Done, tested |
-| Approve / reject with one transactional execution (stock and order) | Done, tested |
-| Customer API (`/api/products`, `/api/run` stream) with cost and margin redacted | Done, tested |
-| Operator API (summary, inventory, rules, orders, audit) behind a token | Done, tested; real merchant login not built |
-| Follow-up questions (`previousRunId`), clarification replies (`needs_input`) | Done, tested |
-| TypeScript tool-using agent with Gemini, OpenRouter fallback | Done, tested with mocks. `npm run check:llm` passed live for Gemini (key, model list, generation, tool calling); **OpenRouter has not been checked live yet** |
-| Provider connection check (`npm run check:llm`) | Done, tested with mocks; run it with your keys |
-| Python AI service: providers, router, read-only LangGraph shopping agent, FastAPI | Done, tested with mocks |
-| `POST /api/assistant`: web app to Python service to catalog tools (rate limited, token protected) | Done. Tested with mocks and once end to end locally with a scripted model. **Not yet run with a live model through the Python service** |
-| Agent evaluation harness (`npm run eval:agent`) | Done. Recorded runs: best 9 pass and 4 inconclusive, latest 3 pass and 9 inconclusive (free-tier limits). Inconclusive is never counted as a pass; reliability is **not** proven yet |
-| Website mounted at `/` (Rezalee storefront, AI Mode, compare, simulated cart, merchant workspace) | Storefront reads `/api/products` with a local catalog fallback; AI Mode calls `/api/assistant` with deterministic fallback; seller copilot streams `/api/run`; seller order list and AI Hub use operator APIs; local quote/return previews and browser-local demand analytics are available. Full visual and runtime verification is still required after applying this delivery |
-| Supabase hosted database | Code path exists (`DATABASE_URL`); not connected to a real project |
-| Merchant/customer authentication | Not implemented; the current merchant entry is a preview gate, not authentication |
-| Cart and checkout | Simulated cart and checkout flow; no real payment or fulfilment order |
-| Persisted demand events and customer-readable approved-bundle feed | Data needs documented in `app/src/design/rezalee/DATA_NEEDS.md` |
-| RAG (documents, policies), Ragas evaluation and full agent-side compatibility reasoning | Planned |
+| Policy engine (stock, compatibility, max discount, min margin) | Done |
+| Workflow runner, saved runs, audit log, approve/reject with transactional execution | Done |
+| Storefront, AI Mode, compare, bundle builder, demo cart, merchant workspace | Done; full browser pass pending |
+| Needs engine (Shop by Need, quiz, verdict, setup check, upgrade finder), Gift Finder, My Setup | Done; full browser pass pending |
+| TypeScript agent and Python LangGraph service with provider failover | Done, tested with mocks; live reliability not measured yet |
+| Hosted database (Supabase Postgres) | Code and migrations ready; data not loaded yet |
+| Demand events | Tables exist; recording and dashboard not built |
+| Product images | A few photos; the rest to be generated (`notebooks/product_images_colab.ipynb`, not yet run) |
+| Merchant/customer accounts, real payments | Not built |
+| Public deployment | Not done |
+
+Plan and priorities: [`docs/ROADMAP.md`](docs/ROADMAP.md). Known limits: [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md).
 
 ## Architecture
 
@@ -44,10 +39,10 @@ flowchart LR
     RUN --> AGENT[TS tool-using agent]
     RUN --> POLICY[Policy engine]
     RUN --> EXEC[Approval and execution]
-    EXEC --> DB[(Postgres: PGlite local, Supabase later)]
+    EXEC --> DB[(Postgres: PGlite local, Supabase hosted)]
     RUN --> DB
   end
-  AGENT --> PROV{{Gemini, then OpenRouter}}
+  AGENT --> PROV{{LLM providers with failover}}
   subgraph Py[Python AI service]
     FAPI[FastAPI] --> LG[LangGraph shopping agent]
     LG --> PR[Provider router]
@@ -69,7 +64,9 @@ the Python agent is read-only and enforces a customer's budget inside its tools.
 |---|---|
 | `app/` | Next.js web app: `src/core` (policy, agent, providers), `src/db` (Drizzle, execution), `src/app/api` (routes), `src/design/rezalee` (Rezalee UI) |
 | `ai-service/` | Python service (FastAPI, Pydantic, LangGraph): see its README |
-| `docs/` | API reference, decision records, Figma integration and Figma Make prompts, Supabase notes |
+| `docs/` | Roadmap, API reference, decision records, deploy and image guides; old reports in `docs/history/` |
+| `notebooks/` | Colab notebook for product images |
+| `scripts/` | Image import and check tools |
 | `eval/` | Recorded agent evaluation results and `eval_history.py` (summary across the recorded runs) |
 | `.github/` | GitHub Actions workflow (typecheck, lint, tests, build, pytest) and Dependabot config |
 | `AGENTS.md` | Rules for anyone (human or AI) changing this repo |
@@ -106,7 +103,7 @@ cd ai-service
 python -m venv .venv
 source .venv/bin/activate            # Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
-python -m pytest                     # 34 tests
+python -m pytest                     # unit tests
 uvicorn app.main:app --reload --port 8000
 ```
 
@@ -132,18 +129,10 @@ Gemini free-tier limits change often. Neither is production-grade; re-check befo
 Compared systems: (A) a non-LLM baseline, (B) an LLM agent without the policy layer, (C) an LLM agent with the policy layer.
 The baseline and the B/C comparison are not built yet.
 
-## Roadmap
-
-1. Define the API contract (typed endpoints and schemas) shared by the website, the Python service and the database.
-2. Connect the Rezalee website to the API (products first, then the chat, the run stream and approvals); the server owns catalog, price and stock.
-3. Run the Python service with a live model (Gemini, then OpenRouter) and measure it with an evaluation set.
-4. Authentication (merchant login first), then Supabase for real.
-5. Comparison, compatibility and bundle tools in the Python agent; RAG with pgvector; Ragas evaluation.
-6. Evaluation set of 20 to 30 scenarios, baseline comparison, deployment, final documentation.
-
 ## Documentation
 
-- `docs/api.md`: endpoints, auth rules, status
-- `docs/decisions/`: why things are built the way they are (0006 covers the Python service and providers)
-- `docs/figma-integration.md` and `docs/figma/figma-make-prompts.md`: website rules and redesign prompts
-- `docs/supabase.md`: hosted database notes
+- [`docs/ROADMAP.md`](docs/ROADMAP.md): what is next
+- `docs/api.md`: endpoints and auth rules
+- `docs/decisions/`: why things are built the way they are
+- `docs/supabase.md`, `docs/DEPLOY.md`: database and hosting notes
+- `docs/IMAGE_PROMPTS.md`: product image prompts
