@@ -141,6 +141,7 @@ export type AssistantMessage = {
   reasons?: Record<string, string>;
   noMatch?: boolean;
   comparisonIds?: string[];
+  cartReview?: boolean;
   answers?: string[];
   projectTitle?: string;
   budgetCents?: number;

@@ -13,6 +13,8 @@ import { Modal, Photo, Wordmark } from "../shared/UI"
 import { CompareView, ProductDetail } from "./ShoppingTools"
 import { CopyButton } from "./ShopExtras"
 import Icon from "../shared/Icon"
+import { CartReviewCard, CompareCard } from "./ActionCards"
+import { parseChatAction, type ChatAction } from "../../data/chat-actions"
 
 type Msg = AssistantMessage
 const EMPTY_MEMORY: AssistantMemory = { preferredCategories: [], preferredBrands: [] }
@@ -35,6 +37,8 @@ const INITIAL_ASSISTANT_STATE: AssistantState = {
 }
 
 const PROMPTS = [
+  "Compare 2 phones",
+  "Review my cart",
   "Find headphones for commuting",
   "Compare phones under $700",
   "Build a portable work setup",
@@ -79,6 +83,7 @@ export default function AIChat({
   initialProductId = "",
   initialContext,
   onAddToCart,
+  onRemoveFromCart,
   onAddBundle,
   onCompare,
   onShareCompare,
@@ -98,6 +103,7 @@ export default function AIChat({
   initialProductId?: string
   initialContext?: { comparedIds?: string[]; scenario?: string }
   onAddToCart: (id: string, openCart?: boolean) => Promise<boolean> | boolean
+  onRemoveFromCart: (id: string) => void
   onAddBundle: (proposal: { items: Array<{ productId: string; qty: number }>; discountPct: number; explanation: string }) => Promise<boolean> | boolean
   onCompare: (id: string) => void
   onShareCompare: () => Promise<boolean>
@@ -201,11 +207,49 @@ export default function AIChat({
 
   useEffect(() => { document.title = "AI Mode · Rezalee" }, [])
 
+  const runAction = useCallback(async (conversationId: string, text: string, action: ChatAction) => {
+    const stamp = Date.now()
+    const reply: Msg = { id: `a-${stamp}`, role: "assistant" }
+    const name = (id: string) => byId.get(id)?.name ?? id
+    busyRef.current = true
+    setBusy(true)
+    setInput("")
+    setError("")
+    updateConversation(conversationId, conversation => ({ ...conversation, title: conversation.title === "New shopping conversation" ? text.slice(0, 48) : conversation.title, updatedAt: stamp, messages: [...conversation.messages, { id: `u-${stamp}`, role: "user", text }] }))
+    try {
+      if (action.type === "add") {
+        const added = await onAddToCart(action.productId, false)
+        reply.text = added ? `Done. I added ${name(action.productId)} to your cart.` : `I could not add ${name(action.productId)}. Check its price and availability.`
+      } else if (action.type === "remove") {
+        onRemoveFromCart(action.productId)
+        reply.text = `Done. I removed ${name(action.productId)} from your cart.`
+      } else if (action.type === "compare") {
+        reply.text = "Here they are side by side. Rows that differ are shown in bold."
+        reply.comparisonIds = action.productIds
+      } else if (action.type === "review_cart") {
+        reply.text = cartLines.length ? "I checked your cart against the catalog." : "Your cart is empty. Add something and ask me again."
+        reply.cartReview = cartLines.length > 0
+      } else if (action.type === "choose") {
+        reply.text = `Several products match “${action.query}”. Which one do you mean? Use the button on its card.`
+        reply.productIds = action.productIds
+      } else {
+        reply.text = `I could not find “${action.query}” there. Try the product name as it is shown in the store.`
+      }
+      appendMessages(conversationId, [reply])
+    } finally {
+      busyRef.current = false
+      if (mountedRef.current) setBusy(false)
+    }
+  }, [byId, cartLines, onAddToCart, onRemoveFromCart, updateConversation, appendMessages])
+
   const send = useCallback(async (value = input, contextOverrides: { comparedIds?: string[]; scenario?: string } = {}) => {
     const text = value.trim()
     if (!text || busyRef.current || !activeConversation) return
     trackEvent({ type: "ai_query", query: text })
     const conversationId = activeConversation.id
+    const lastShown = [...activeConversation.messages].reverse().find(message => message.productIds?.length || message.comparisonIds?.length)
+    const action = parseChatAction(text, { products, shownIds: lastShown?.productIds ?? lastShown?.comparisonIds ?? [], selectedIds: selectedCompareIds, cartIds: cartLines.map(line => line.productId) })
+    if (action) { await runAction(conversationId, text, action); return }
     busyRef.current = true
     const controller = new AbortController()
     requestController.current = controller
@@ -289,7 +333,7 @@ export default function AIChat({
       busyRef.current = false
       if (mountedRef.current) setBusy(false)
     }
-  }, [input, activeConversation, activeMemory, initialProductId, cartLines, activeViewedIds, activeRejectedIds, selectedCompareIds, setAssistant, products, appendMessages, usedSuggestions])
+  }, [input, activeConversation, activeMemory, initialProductId, cartLines, activeViewedIds, activeRejectedIds, selectedCompareIds, setAssistant, products, appendMessages, usedSuggestions, runAction])
 
   const stop = () => requestController.current?.abort()
 
@@ -474,7 +518,7 @@ export default function AIChat({
             <button onClick={() => setHistoryOpen(value => !value)} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs lg:hidden" aria-expanded={historyOpen}>History</button>
             <button onClick={() => setContextOpen(value => !value)} aria-expanded={contextOpen} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs">Memory & Context</button><button type="button" onClick={() => onSetTheme(themeMode === "dark" ? "light" : "dark")} aria-label={themeMode === "dark" ? "Switch to light theme" : "Switch to dark theme"} title={themeMode === "dark" ? "Light theme" : "Dark theme"} className="grid min-h-10 min-w-10 place-items-center rounded-lg border border-[var(--rz-border)] bg-[var(--rz-surface)] text-lg">{themeMode === "dark" ? "☀" : "☾"}</button>
             <button onClick={() => setCompareOpen(true)} disabled={selectedCompareIds.length < 2} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs disabled:opacity-40">Compare {selectedCompareIds.length}</button>
-            <span className="relative grid h-10 w-10 place-items-center rounded-full border border-[var(--rz-border)] text-sm" aria-label={`${cartCount} items in cart`}>🛒{cartCount > 0 && <span className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-[var(--rz-orange)] text-xs text-[var(--rz-bg)]">{cartCount}</span>}</span>
+            <button type="button" onClick={onOpenCart} className="relative grid h-10 w-10 place-items-center rounded-full border border-[var(--rz-border)] text-sm" aria-label={`Open cart, ${cartCount} items`}>🛒{cartCount > 0 && <span className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-[var(--rz-orange)] text-xs text-[var(--rz-bg)]">{cartCount}</span>}</button>
           </div>
         </div>
       </header>
@@ -522,7 +566,8 @@ export default function AIChat({
                         <div className="flex flex-wrap gap-2 border-t border-[var(--rz-border)] p-2"><button onClick={() => onAddToCart(id)} disabled={(!product.isSynthetic && product.stock < 1) || cartPending} className="min-h-10 flex-1 rounded-lg bg-[var(--rz-green)] px-2 text-xs font-medium text-[var(--rz-bg)] disabled:opacity-40">Add to cart</button><button onClick={() => handleCompare(id)} aria-pressed={selectedCompareIds.includes(id)} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs">{selectedCompareIds.includes(id) ? "✓ Compared" : "Compare"}</button><button onClick={() => handleView(id)} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs">Details</button><button onClick={() => addProject(id)} aria-pressed={activeProjectIds.includes(id)} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs" aria-label="Add to my setup">{activeProjectIds.includes(id) ? "✓ In my setup" : "+ Add to my setup"}</button><button onClick={() => { if (activeRejectedIds.includes(id)) { allowProductAgain(id); setHiddenNotice("") } else { rejectProduct(id); setHiddenNotice(id) } }} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-2 text-[11px]" aria-label={activeRejectedIds.includes(id) ? "Undo hide product" : "Hide product"}>{activeRejectedIds.includes(id) ? "Hidden · Undo" : "Hide"}</button></div>
                       </div>
                     })}</div>}
-                    {message.comparisonIds && message.comparisonIds.length > 1 && <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[28rem] text-left text-xs"><thead><tr className="border-b border-[var(--rz-border)] text-[var(--rz-muted)]"><th className="py-2 pr-3">Feature</th>{message.comparisonIds.map(id => <th key={id} className="py-2 pr-3">{byId.get(id)?.name ?? "Unavailable product"}</th>)}</tr></thead><tbody>{["price", "stock", "brand", "kind"].map(key => <tr key={key} className="border-b border-[var(--rz-border)]/60"><td className="py-2 pr-3 capitalize text-[var(--rz-muted)]">{key}</td>{message.comparisonIds!.map(id => { const product = byId.get(id); if (!product) return <td key={id}>—</td>; const value = key === "price" ? money(product.priceCents) : key === "stock" ? (product.isSynthetic ? "Not verified" : `${product.stock}`) : key === "brand" ? product.brand : product.kind; return <td key={id} className="py-2 pr-3">{value}</td> })}</tr>)}</tbody></table></div>}
+                    {message.comparisonIds && message.comparisonIds.length > 1 && <CompareCard items={message.comparisonIds.map(id => byId.get(id)).filter((product): product is MerchantProduct => Boolean(product))} onAdd={id => void onAddToCart(id, false)} disabled={cartPending} />}
+                    {message.cartReview && <CartReviewCard lines={cartLines} products={products} onAdd={id => void onAddToCart(id, false)} disabled={cartPending} />}
                     {(message.answers?.length || message.suggestions?.length) && message.id === messages.at(-1)?.id && messages.at(-1)?.role === "assistant" && <div className="mt-3 flex flex-wrap gap-2">{[...new Set([...(message.answers ?? []), ...(message.suggestions ?? [])])].filter(answer => !usedSuggestions.has(answer.toLowerCase())).map(answer => <button key={answer} onClick={() => { setUsedSuggestions(previous => new Set(previous).add(answer.toLowerCase())); void send(answer) }} disabled={busy} className="min-h-9 rounded-full border border-[var(--rz-orange)]/40 px-3 py-1.5 text-xs text-[var(--rz-orange)] disabled:opacity-50">{answer}</button>)}</div>}{message.offlineFallback && <p className="mt-3 inline-flex rounded-full bg-[var(--rz-bg)] px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--rz-muted)]">AI unavailable · offline suggestions</p>}{message.toolTrace && message.toolTrace.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{message.toolTrace.map((trace, index) => <span key={`${trace.tool}-${index}`} className="rounded-full border border-[var(--rz-border)] px-2 py-1 text-[10px] text-[var(--rz-muted)]">{trace.ok ? "✓" : "!"} {trace.tool.replaceAll("_", " ")}</span>)}</div>}
                   </div>
                   {message.role === "user" && <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--rz-orange)] text-xs font-bold text-[var(--rz-bg)]">You</div>}

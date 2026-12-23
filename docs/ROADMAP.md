@@ -1,5 +1,7 @@
 # Rezalee roadmap
 
+Current plan: [PLAN.md](PLAN.md).
+
 Everything here is a PLAN unless marked done. Budget: $0. Each phase ends with tests, a browser check, commit and push.
 
 ## Phase 1: Real data and a clean look (now)
