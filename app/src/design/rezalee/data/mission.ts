@@ -68,7 +68,23 @@ const tier = (length: number, style: Style) => (style === "saver" ? 0 : style ==
  * Deterministic planner. Required items are secured at their lowest price first, then upgraded
  * towards the chosen tier while the budget allows. Optional extras use only what is left.
  */
-export function planMission(mission: Mission, products: MerchantProduct[]): Plan {
+export type Taste = { likes?: string[]; avoids?: string[] }
+
+const relation = (a: MerchantProduct, b: MerchantProduct) => a.compatibility?.[b.id] ?? b.compatibility?.[a.id] ?? "unknown"
+
+/** What the catalog actually records about the chosen items working together. */
+export function compatibilityNotes(lines: PlanLine[]) {
+  const confirmed: string[] = []
+  const conflicts: string[] = []
+  lines.forEach((a, i) => lines.slice(i + 1).forEach(b => {
+    const state = relation(a.product, b.product)
+    if (state === "unknown") return
+    ;(state === "confirmed" ? confirmed : conflicts).push(`${a.product.name} and ${b.product.name}`)
+  }))
+  return { confirmed, conflicts }
+}
+
+export function planMission(mission: Mission, products: MerchantProduct[], taste: Taste = {}): Plan {
   const budget = mission.budgetCents ?? Number.MAX_SAFE_INTEGER
   const lines: PlanLine[] = []
   const missing: Plan["missing"] = []
@@ -82,10 +98,16 @@ export function planMission(mission: Mission, products: MerchantProduct[]): Plan
   const ordered = [...mission.needs].sort((a, b) => Number(a.optional) - Number(b.optional))
   const pending: Array<{ need: Mission["needs"][number]; options: MerchantProduct[] }> = []
   for (const need of ordered) {
-    const options = ranked(need.slot, products)
-    const picked = options.find(p => p.id === mission.picks[need.slot])
+    const all = ranked(need.slot, products)
+    // Avoided brands are left out; preferred brands narrow the choice when they offer this item.
+    const allowed = all.filter(p => !taste.avoids?.includes(p.brand))
+    const liked = allowed.filter(p => taste.likes?.includes(p.brand))
+    const preferred = liked.length ? liked : allowed
+    const fits = preferred.filter(p => !lines.some(l => relation(l.product, p) === "conflict"))
+    const options = fits.length ? fits : preferred
+    const picked = all.find(p => p.id === mission.picks[need.slot])
     const label = slotById(need.slot)?.label ?? need.slot
-    if (picked) add(need, picked, options, "You chose this one.")
+    if (picked) add(need, picked, allowed, "You chose this one.")
     else if (!options.length) missing.push({ slot: need.slot, label, reason: "Nothing in stock for this." })
     else pending.push({ need, options })
   }
@@ -93,7 +115,9 @@ export function planMission(mission: Mission, products: MerchantProduct[]): Plan
   // Required items: reserve the cheapest of each so an expensive first item cannot starve the rest.
   const required = pending.filter(p => !p.need.optional)
   let reserve = required.reduce((sum, p) => sum + p.options[0].priceCents * p.need.qty, 0)
-  for (const { need, options } of required) {
+  for (const { need, options: listed } of required) {
+    const free = listed.filter(p => !lines.some(l => relation(l.product, p) === "conflict"))
+    const options = free.length ? free : listed
     const min = options[0].priceCents * need.qty
     reserve -= min
     if (total + min > budget) {

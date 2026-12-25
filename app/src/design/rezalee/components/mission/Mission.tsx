@@ -3,9 +3,10 @@
 import { useState } from "react"
 import type { MerchantProduct } from "../../types"
 import { money } from "../../data/api"
-import { createMission, missionTitle, planMission, withNeed, withOwned, withPick, withoutNeed, type Mission, type Style } from "../../data/mission"
+import { compatibilityNotes, createMission, missionTitle, planMission, withNeed, withOwned, withPick, withoutNeed, type Mission, type Style, type Taste } from "../../data/mission"
+import { applyOffers, type Offer } from "../../../../core/offers"
 import { productFallback } from "../../data/productImages"
-import { findSlots, normalize, SLOTS } from "../../data/taxonomy"
+import { findSlots, normalize, slotOfKind, SLOTS } from "../../data/taxonomy"
 import { parseBudgetCents, understand } from "../../data/understand"
 import { Photo } from "../shared/UI"
 
@@ -39,8 +40,14 @@ export function MissionStarter({ products, onChange }: { products: MerchantProdu
 }
 
 /** The plan itself: one component for the store, the drawer and the assistant. */
-export function MissionBoard({ mission, products, onChange, onAdd, onView, busy }: { mission: Mission; products: MerchantProduct[]; onChange: Change; onAdd: AddItems; onView?: (id: string) => void; busy?: boolean }) {
-  const plan = planMission(mission, products)
+export function MissionBoard({ mission, products, onChange, onAdd, onView, busy, taste, offers = [] }: { taste?: Taste; offers?: Offer[]; mission: Mission; products: MerchantProduct[]; onChange: Change; onAdd: AddItems; onView?: (id: string) => void; busy?: boolean }) {
+  const plan = planMission(mission, products, taste)
+  const price = (id: string) => products.find(p => p.id === id)?.priceCents
+  const chosen = plan.lines.map(l => ({ productId: l.product.id, qty: l.qty }))
+  const savings = applyOffers(chosen, offers, price)
+  // Offers that touch this plan but are not fully in it yet.
+  const suggested = offers.filter(o => !savings.applied.some(a => a.id === o.id) && o.items.some(i => { const p = products.find(x => x.id === i.productId); return p && plan.lines.some(l => l.slot === slotOfKind(p.kind)?.id) })).slice(0, 2)
+  const fit = compatibilityNotes(plan.lines)
   const [swapping, setSwapping] = useState("")
   const [added, setAdded] = useState<"" | "ok" | "no">("")
   const scale = Math.max(mission.budgetCents ?? plan.totalCents, plan.totalCents, 1)
@@ -60,6 +67,12 @@ export function MissionBoard({ mission, products, onChange, onAdd, onView, busy 
       {mission.owned.length > 0 && <p className="mt-3 text-xs opacity-80">Already yours: {mission.owned.map(slot => <button key={slot} type="button" title="Put it back in the plan" onClick={() => change(withNeed(mission, slot))} className="rz-owned">{SLOTS.find(s => s.id === slot)?.label ?? slot} ×</button>)}</p>}
     </header>
 
+    {savings.applied.length > 0 && <p className="rz-offer">Store offer applied at checkout: {savings.applied.map(a => a.name).join(", ")}. You save {money(savings.savedCents)}, so you pay {money(plan.totalCents - savings.savedCents)}.</p>}
+    {suggested.map(offer => <div key={offer.id} className="rz-offer flex flex-wrap items-center justify-between gap-2"><span>{offer.discountPct}% off {offer.items.map(i => products.find(p => p.id === i.productId)?.name).join(" + ")}</span><button type="button" className="rz-mini" onClick={() => change(offer.items.reduce((next, item) => withPick(next, item.productId, products), mission))}>Use this offer</button></div>)}
+    {plan.lines.length > 1 && <details className="px-4 pt-3 text-xs text-[var(--rz-muted)]">
+      <summary className="cursor-pointer font-semibold">{fit.conflicts.length ? `Check before buying: ${fit.conflicts.length} recorded conflict${fit.conflicts.length > 1 ? "s" : ""}` : fit.confirmed.length ? `${fit.confirmed.length} pairing${fit.confirmed.length > 1 ? "s" : ""} confirmed by the catalog` : "Compatibility between these items is not recorded"}</summary>
+      <ul className="mt-2 space-y-1">{fit.conflicts.map(pair => <li key={pair} className="text-[var(--rz-orange)]">Conflict: {pair}</li>)}{fit.confirmed.map(pair => <li key={pair}>Works together: {pair}</li>)}<li>Pairs not listed here are unknown, so check the connectors.</li></ul>
+    </details>}
     <ul className="rz-board-grid">
       {plan.lines.map((line, index) => <li key={line.product.id} className="rz-tile" style={{ animationDelay: `${index * 60}ms` }}>
         <button type="button" className="rz-tile-photo" onClick={() => onView?.(line.product.id)} aria-label={`View ${line.product.name}`}><Photo src={line.product.imageUrl} alt={line.product.name} fallbackSrc={productFallback(line.product.category)} className="aspect-square w-full" /></button>
@@ -89,8 +102,8 @@ export function MissionBoard({ mission, products, onChange, onAdd, onView, busy 
 }
 
 /** A small pill that follows the shopper through the store. */
-export function MissionPill({ mission, products, onOpen }: { mission: Mission; products: MerchantProduct[]; onOpen: () => void }) {
-  const plan = planMission(mission, products)
+export function MissionPill({ mission, products, onOpen, taste }: { mission: Mission; products: MerchantProduct[]; onOpen: () => void; taste?: Taste }) {
+  const plan = planMission(mission, products, taste)
   return <button type="button" onClick={onOpen} className="rz-pill" aria-label="Open your setup plan">
     <span className="font-semibold">{missionTitle(mission)}</span>
     <span className="tabular-nums">{money(plan.totalCents)}{mission.budgetCents !== undefined ? ` / ${money(mission.budgetCents)}` : ""}</span>

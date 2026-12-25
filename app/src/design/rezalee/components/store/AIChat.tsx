@@ -18,6 +18,10 @@ import { parseChatAction, type ChatAction } from "../../data/chat-actions"
 import { MissionBoard } from "../mission/Mission"
 import { withNeed, withOwned, withoutNeed, type Mission } from "../../data/mission"
 import { findSlots, normalize } from "../../data/taxonomy"
+import { answerQuestion } from "../../data/answers"
+import { describeMemory, type MemoryPatch, type ShopperMemory } from "../../data/memory"
+import { planMission } from "../../data/mission"
+import type { Offer } from "../../../../core/offers"
 
 type Msg = AssistantMessage
 const EMPTY_MEMORY: AssistantMemory = { preferredCategories: [], preferredBrands: [] }
@@ -91,6 +95,10 @@ export default function AIChat({
   onClearCart,
   mission,
   onMission,
+  shopper,
+  onRemember,
+  onOpenMemory,
+  offers,
   onAddBundle,
   onCompare,
   onShareCompare,
@@ -115,6 +123,10 @@ export default function AIChat({
   onClearCart: () => void
   mission: Mission | null
   onMission: (mission: Mission | null) => void
+  shopper: ShopperMemory
+  onRemember: (patch: MemoryPatch) => void
+  onOpenMemory: () => void
+  offers: Offer[]
   onAddBundle: (proposal: { items: Array<{ productId: string; qty: number }>; discountPct: number; explanation: string }) => Promise<boolean> | boolean
   onCompare: (id: string) => void
   onShareCompare: () => Promise<boolean>
@@ -186,17 +198,17 @@ export default function AIChat({
   }, [])
 
   useEffect(() => {
-    const controller = new AbortController()
+    // Not aborted on unmount: in Next dev an abort here surfaced as an unhandled AbortError overlay.
     let active = true
-    fetch("/api/assistant/status", { signal: controller.signal, cache: "no-store" })
+    fetch("/api/assistant/status", { cache: "no-store" })
       .then(async response => {
         if (!response.ok) throw new Error("status unavailable")
         const body: unknown = await response.json()
         const status = typeof body === "object" && body !== null && "status" in body ? body.status : null
         if (active) setAiServiceStatus(status === "online" || status === "offline" || status === "not_configured" ? status : "offline")
       })
-      .catch(() => { if (active && !controller.signal.aborted) setAiServiceStatus("offline") })
-    return () => { active = false; controller.abort() }
+      .catch(() => { if (active) setAiServiceStatus("offline") })
+    return () => { active = false }
   }, [])
 
   useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; requestController.current?.abort() } }, [])
@@ -280,6 +292,18 @@ export default function AIChat({
       } else if (action.type === "search") {
         reply.productIds = action.productIds
         reply.text = action.productIds.length ? "These match, from lowest to highest price." : `Nothing in the catalog matches${action.maxCents ? ` under ${money(action.maxCents)}` : ""}. Try a higher limit.`
+      } else if (action.type === "remember") {
+        onRemember(action.patch)
+        const { patch } = action
+        reply.text = patch.watch ? `I'm watching ${name(patch.watch[0].productId)}. You'll see an alert under “For you” when it ${patch.watch[0].kind === "stock" ? "is back in stock" : "gets cheaper"}.`
+          : patch.unwatch ? `I stopped watching ${name(patch.unwatch[0])}.`
+          : patch.like ? `Noted: you prefer ${patch.like.join(", ")}. Plans will use it where it makes the item.`
+          : patch.avoid ? `Noted: I will leave ${patch.avoid.join(", ")} out of plans.`
+          : patch.own ? "Noted. New plans will skip what you already have." : "Done."
+      } else if (action.type === "show_memory") {
+        const lines = describeMemory(shopper, products)
+        reply.text = lines.length ? `${lines.join("\n")}\nYou can edit or remove any of this.` : "I have not saved anything about you yet."
+        onOpenMemory()
       } else {
         reply.text = `I could not find “${action.query}” there. Try the product name as it is shown in the store.`
       }
@@ -288,7 +312,7 @@ export default function AIChat({
       busyRef.current = false
       if (mountedRef.current) setBusy(false)
     }
-  }, [byId, cartLines, mission, onAddItems, onSetQty, onClearCart, onOpenCart, onMission, updateConversation, appendMessages])
+  }, [byId, cartLines, mission, onAddItems, onSetQty, onClearCart, onOpenCart, onMission, onRemember, onOpenMemory, shopper, products, updateConversation, appendMessages])
 
   const send = useCallback(async (value = input, contextOverrides: { comparedIds?: string[]; scenario?: string } = {}) => {
     const text = value.trim()
@@ -298,6 +322,13 @@ export default function AIChat({
     const lastShown = [...activeConversation.messages].reverse().find(message => message.productIds?.length || message.comparisonIds?.length)
     const action = parseChatAction(text, { products, shownIds: lastShown?.productIds ?? lastShown?.comparisonIds ?? [], selectedIds: selectedCompareIds, cartIds: cartLines.map(line => line.productId), mission })
     if (action) { await runAction(conversationId, text, action); return }
+    const planIds = mission ? planMission(mission, products, shopper).lines.map(line => line.product.id) : []
+    const answer = answerQuestion(text, products, lastShown?.comparisonIds ?? lastShown?.productIds ?? (selectedCompareIds.length ? selectedCompareIds : planIds))
+    if (answer) {
+      setInput("")
+      appendMessages(conversationId, [{ id: `u-${Date.now()}`, role: "user", text }, { id: `a-${Date.now()}`, role: "assistant", ...answer }])
+      return
+    }
     busyRef.current = true
     const controller = new AbortController()
     requestController.current = controller
@@ -307,15 +338,17 @@ export default function AIChat({
     setRetryPrompt("")
     const history = activeConversation.messages
       .filter(message => message.text && (message.role === "user" || message.role === "assistant"))
-      .slice(-12)
+      .slice(-11)
       .map(message => ({ role: message.role, content: message.text ?? "" }))
+    // Tell the live model about the running plan so its answers stay consistent with the cards.
+    if (mission && planIds.length) history.push({ role: "assistant", content: `Current plan "${mission.goal}": ${planIds.map(id => byId.get(id)?.name).filter(Boolean).join(", ")}.`.slice(0, 500) })
     const shownIds = [...new Set(activeConversation.messages.flatMap(message => [...(message.productIds ?? []), ...(message.comparisonIds ?? [])]))].slice(-24)
     const statedBudgetCents = extractStatedBudgetCents(text)
     const effectiveBudgetCents = statedBudgetCents ?? activeMemory.budgetCents
     const context = {
       ...(effectiveBudgetCents !== undefined ? { budgetCents: effectiveBudgetCents } : {}),
       preferredCategories: activeMemory.preferredCategories,
-      preferredBrands: activeMemory.preferredBrands,
+      preferredBrands: [...new Set([...shopper.likes, ...activeMemory.preferredBrands])],
       ...(initialProductId ? { productId: initialProductId } : {}),
       cart: cartLines.map(line => ({ productId: line.productId, qty: line.qty })),
       viewedIds: activeViewedIds,
@@ -385,7 +418,7 @@ export default function AIChat({
       busyRef.current = false
       if (mountedRef.current) setBusy(false)
     }
-  }, [mission, input, activeConversation, activeMemory, initialProductId, cartLines, activeViewedIds, activeRejectedIds, selectedCompareIds, setAssistant, products, appendMessages, usedSuggestions, runAction])
+  }, [mission, shopper, byId, input, activeConversation, activeMemory, initialProductId, cartLines, activeViewedIds, activeRejectedIds, selectedCompareIds, setAssistant, products, appendMessages, usedSuggestions, runAction])
 
   const stop = () => requestController.current?.abort()
 
@@ -608,7 +641,7 @@ export default function AIChat({
                   <div className={`min-w-0 max-w-[min(100%,48rem)] ${message.missionCard ? "w-full" : ""} rounded-2xl p-4 sm:p-5 ${message.role === "user" ? "bg-[var(--rz-green)] text-[var(--rz-bg)]" : "border border-[var(--rz-border)] bg-[var(--rz-surface)]"}`}>
                     {message.role === "user" && <><p className="mb-1 text-xs opacity-70">You</p>{activeConversation?.messages.at(-1)?.id === message.id && <button type="button" onClick={() => editLastUserMessage(message.id, message.text ?? "")} className="mb-2 min-h-8 rounded-md border border-white/30 px-2 text-[11px] underline">Edit message</button>}</>}
                     {message.text && <p className={`whitespace-pre-line text-sm leading-6 ${message.errorBlock ? "text-[var(--rz-danger)]" : ""}`}>{message.text}</p>}{message.role === "assistant" && message.text && !message.errorBlock && <CopyButton label="Copy answer" text={() => message.text ?? ""} className="mt-1 min-h-8 text-[11px] text-[var(--rz-muted)] underline" />}
-                    {message.missionCard && mission && message.id === messages.filter(m => m.missionCard).at(-1)?.id && <div className="mt-3"><MissionBoard mission={mission} products={products} onChange={onMission} onAdd={onAddItems} onView={handleView} busy={cartPending} /></div>}{message.missionCard && message.id !== messages.filter(m => m.missionCard).at(-1)?.id && <p className="mt-2 text-xs text-[var(--rz-muted)]">The current plan is shown further down.</p>}{message.bundleProposal && <section className="mt-4 rounded-xl border border-[var(--rz-orange)]/40 rz-ai-soft p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--rz-orange)]">Goal-based setup</p><h3 className="mt-1 text-sm font-semibold">{message.bundleProposal.name}</h3></div><span className="rounded-full bg-[var(--rz-surface)] px-2 py-1 text-[10px]">{message.bundleProposal.items.length} products</span></div><div className="mt-3 space-y-2">{message.bundleProposal.items.map(line => { const product = byId.get(line.productId); return product ? <div key={line.productId} className="flex items-center gap-2 text-xs"><Photo src={product.imageUrl} alt={product.name} fallbackSrc={productFallback(product.category)} className="h-9 w-9 rounded-md"/><span className="min-w-0 flex-1">{product.name} × {line.qty}</span><strong>{money(product.priceCents * line.qty)}</strong></div> : null })}</div><p className="mt-3 text-[10px] leading-5 text-[var(--rz-muted)]">{message.bundleProposal.explanation} Listed catalog total only; the server must refresh the quote before adding.</p><button disabled={cartPending} onClick={() => void onAddBundle(message.bundleProposal!)} className="mt-3 min-h-10 rounded-lg bg-[var(--rz-orange-action)] px-4 text-xs font-semibold text-[var(--rz-bg)]">Quote and add setup →</button></section>}
+                    {message.missionCard && mission && message.id === messages.filter(m => m.missionCard).at(-1)?.id && <div className="mt-3"><MissionBoard taste={shopper} offers={offers} mission={mission} products={products} onChange={onMission} onAdd={onAddItems} onView={handleView} busy={cartPending} /></div>}{message.missionCard && message.id !== messages.filter(m => m.missionCard).at(-1)?.id && <p className="mt-2 text-xs text-[var(--rz-muted)]">The current plan is shown further down.</p>}{message.bundleProposal && <section className="mt-4 rounded-xl border border-[var(--rz-orange)]/40 rz-ai-soft p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--rz-orange)]">Goal-based setup</p><h3 className="mt-1 text-sm font-semibold">{message.bundleProposal.name}</h3></div><span className="rounded-full bg-[var(--rz-surface)] px-2 py-1 text-[10px]">{message.bundleProposal.items.length} products</span></div><div className="mt-3 space-y-2">{message.bundleProposal.items.map(line => { const product = byId.get(line.productId); return product ? <div key={line.productId} className="flex items-center gap-2 text-xs"><Photo src={product.imageUrl} alt={product.name} fallbackSrc={productFallback(product.category)} className="h-9 w-9 rounded-md"/><span className="min-w-0 flex-1">{product.name} × {line.qty}</span><strong>{money(product.priceCents * line.qty)}</strong></div> : null })}</div><p className="mt-3 text-[10px] leading-5 text-[var(--rz-muted)]">{message.bundleProposal.explanation} Listed catalog total only; the server must refresh the quote before adding.</p><button disabled={cartPending} onClick={() => void onAddBundle(message.bundleProposal!)} className="mt-3 min-h-10 rounded-lg bg-[var(--rz-orange-action)] px-4 text-xs font-semibold text-[var(--rz-bg)]">Quote and add setup →</button></section>}
                     {message.projectTitle && <div className="mb-2 rounded-xl border border-[var(--rz-border)] bg-[var(--rz-bg)] p-3"><p className="text-xs font-semibold uppercase tracking-wide text-[var(--rz-orange)]">Shopping project</p><p className="mt-1 font-semibold">{message.projectTitle}</p>{message.budgetCents !== undefined && <p className="mt-1 text-xs text-[var(--rz-muted)]">Target budget: {money(message.budgetCents)}</p>}</div>}
                     {message.productIds && message.productIds.length > 0 && <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{message.productIds.map(id => {
                       const product = byId.get(id)

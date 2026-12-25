@@ -96,7 +96,7 @@ export default function SellerOperations({ section, products, operatorToken, onS
       })
       .catch(error => { if (active && !controller.signal.aborted) setOrdersError(error instanceof Error ? error.message : "Orders could not be loaded.") })
       .finally(() => { if (active) setOrdersLoading(false) })
-    return () => { active = false; controller.abort() }
+    return () => { active = false }
   }, [section, operatorToken, reload])
 
   useEffect(() => {

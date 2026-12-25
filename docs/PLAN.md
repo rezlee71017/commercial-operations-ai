@@ -1,43 +1,48 @@
-# Rezalee delivery plan
+# Rezalee plan (updated 2026-12-26)
 
-Agreed 2026-12-24. This file is the current plan; where it differs from ROADMAP.md, this file wins.
+## Product decision
+Rezalee is an agentic shopping and seller-operations layer for **tech setups** (desk, gaming, creator, calls, travel). One narrow area done well beats a general store with a chat box. The catalog stays as it is.
 
-## Goal
-One connected store for a university submission: a customer has a shopping mission, one agent helps,
-and the seller gets proposals from real demand and approves them. AI proposes, code checks, a human approves.
+Rule for both sides: **the AI proposes, rules check, a person approves.**
 
-## Decisions
-- Phase order: preparation, 1, 0, 2, 3, 4.
-- One brain: Python handles understanding and proposals for both customer and seller. TypeScript keeps
-  rules, data and execution. The move happens in phase 0; today the seller agent is still TypeScript.
-- Out of scope: payments, gift cards, loyalty, returns, physical stores.
-- UI: warm and distinctive, animated but calm, not "AI-looking". No always-open cart panel.
+## Constraints
+No money, no payment card. Deadline is close. The site is finished and fixed first; database and deployment come last and may be skipped. Demo runs locally.
 
-## Phases
-| Phase | Deliverable | Check |
-|---|---|---|
-| Prep | Frozen catalog, product images (36 first), shared cards | Same image style and product card everywhere |
-| 1 | Shopping mission shared by store, product page, bundles and AI | "Desk setup under $1,500, I own a monitor" ends in a valid cart |
-| 0 | Live AI, Python brain, deployed online | The phase 1 story works from chat on the public URL |
-| 2 | Seller loop: unmet demand, proposal, approval | Customer sees the approved offer |
-| 3 | Price and stock watch, visible editable memory | A seller price change notifies the right customer |
-| 4 | Scenario page, demo reset, final UI pass | Full story in about five minutes |
-
-## Status on 2026-12-25
-| Item | Status |
+## Built and checked in a browser (no model key)
+| Part | Content |
 |---|---|
-| One app shell for all store routes (no reload or jump into AI Mode) | Done, browser tested |
-| Commands: quantities, budgets, several items, typos, cart edits, search | Done, unit and browser tested, no model needed |
-| Phase 1: shopping mission on home, bundles, product page, drawer and AI Mode | Done, browser tested |
-| Image Studio (/images), prompts, Colab notebook | Studio browser tested; notebook not run |
-| `npm run dev:all`, `npm run doctor` | Tested on Linux without a model key; Windows not tested |
-| Open questions answered by a live model | Not verified (needs a key) |
-| Hosted database and public deployment | Not done |
+| A. Shopping mission | Goal, budget, owned items, swaps, one shared plan across store, product page, bundles and AI |
+| B. Commands | Quantities, budgets, several items, typos, cart edits, search, compare |
+| C. Seller loop | Shopper demand, proposals, approve/reject/withdraw with rule check and audit, discount applied by the server at checkout |
+| D. Smarter answers | Battery, weight, price, compatibility, "which is better for travel" from recorded fields |
+| E. Memory and alerts | Editable preferences, owned items, price and stock watches |
+| F. Compatibility | Plans avoid recorded conflicts and show confirmed pairs |
 
-## Next
-1. Phase 0: deploy (web service first, then the AI service), Supabase session pooler with DB_AUTO_SETUP=true, live model check, move seller understanding to Python.
-2. Phase 2: unmet demand from missions (what did not fit or was missing) feeds seller proposals; approval publishes an offer the customer sees in the mission.
-3. Phase 3: price and stock watch, one visible editable memory (replaces per-screen preferences).
-4. Phase 4: scenario page, demo reset, UI pass.
+Not verified: a live model, Windows run of the latest version, the Colab notebook.
 
-Note: command understanding is deterministic TypeScript so the store works without any service; Python handles open language.
+## Next, one small part per delivery
+1. **Fixes from your test** plus a live model check (`npm run doctor`).
+2. **Seller results:** plans created, added to bag, ordered; how often each offer was used.
+3. **Product pictures:** fill the store through the Image Studio.
+4. **UI redesign:** home page, one product card, remove duplicated old sections (uses the pictures).
+5. **Demo:** scenario page, reset button, report and video material.
+6. **Optional:** read-only catalog for outside agents (schema.org product data).
+7. **Last, only if time:** online database, then deployment.
+
+## What the research changed
+Adopted: narrow positioning, compatibility inside recommendations, explainable suggestions, consent-based memory, seller approval, success measures (part 2).
+Deferred: external agent protocols, email or SMS, multi-tenant accounts, self-hosted models, A/B testing (needs real visitors).
+Not relied on: hosting and free-tier claims in the research, because they disagree with each other and with what happened on this project (Render asked for a card). Check on the provider's own page before using any of them.
+
+## Hosting (decide at the end)
+| Option | Use | Risk |
+|---|---|---|
+| Cloudflare quick tunnel | Demo day: whole system from the laptop | Laptop must stay on; reachability to be tested |
+| Render | Best technical fit for website plus Python | Asked for a card on this account |
+| Northflank | Both services in containers | Card requirement unclear |
+| Netlify | Website only | No Python service; needs the online database |
+
+Models: keep the Gemini free key already supported; other providers are optional fallbacks. The site works without any model.
+
+## Known issues
+- `npm audit`: 4 moderate, all from a development-only tool (drizzle-kit → esbuild). The forced fix would break it, so it stays.

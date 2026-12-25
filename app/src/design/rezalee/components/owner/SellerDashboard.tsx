@@ -32,7 +32,7 @@ export default function SellerDashboard({operatorToken,products,onOpenOrders}:{o
       .then(async response=>{const body:unknown=await response.json().catch(()=>null);if(!response.ok)throw new Error(typeof body==="object"&&body!==null&&"error" in body&&typeof body.error==="string"?body.error:`Orders unavailable (${response.status})`);return body})
       .then(body=>{if(!active)return;const rows=typeof body==="object"&&body!==null&&"orders" in body?parseOrderRows((body as {orders:unknown}).orders):[];setResult({key:requestKey,orders:rows,error:"",now:Date.now()})})
       .catch(cause=>{if(active&&!controller.signal.aborted)setResult(previous=>({key:requestKey,orders:previous.orders,error:cause instanceof Error?cause.message:"Could not load orders",now:Date.now()}))})
-    return()=>{active=false;controller.abort()}
+    return()=>{active=false}
   },[operatorToken,requestKey])
   const now=result.now;const dayMs=86400000
   const liveOrders=orders.filter(order=>!order.isSynthetic&&order.source!=="demo-customer-checkout"&&Number.isFinite(Date.parse(order.createdAt)))

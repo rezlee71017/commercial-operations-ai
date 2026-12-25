@@ -1,4 +1,5 @@
 import type { MerchantProduct } from "../types"
+import { watchFor, type MemoryPatch } from "./memory"
 import { createMission, scenarioFor, type Mission, type Style } from "./mission"
 import { findSlots, isAvailable, normalize, productsInSlot, slotById } from "./taxonomy"
 
@@ -18,6 +19,8 @@ export type Intent =
   | { type: "mission"; mission: Mission }
   | { type: "mission_update"; patch: MissionPatch }
   | { type: "search"; slot: string; productIds: string[]; maxCents?: number }
+  | { type: "remember"; patch: MemoryPatch }
+  | { type: "show_memory" }
 
 export type MissionPatch = { budgetCents?: number; style?: Style; own?: string[]; need?: Array<{ slot: string; qty: number }>; drop?: string[] }
 export type UnderstandContext = { products: MerchantProduct[]; shownIds: string[]; cartIds: string[]; mission?: Mission | null }
@@ -145,6 +148,34 @@ function ownedSlots(text: string): { owned: string[]; rest: string } {
   return { owned: [...new Set(owned)], rest: rest.replace(/\s+/g, " ").trim() }
 }
 
+/** "I prefer SONORA", "tell me when it gets cheaper", "what do you know about me". */
+function memoryIntent(text: string, context: UnderstandContext): Intent | null {
+  if (/^(?:what do you (?:know|remember) about me|show (?:me )?(?:my )?(?:memory|preferences|watch ?list|alerts)|what am i watching)$/.test(text)) return { type: "show_memory" }
+  const brands = [...new Set(context.products.map(p => p.brand))]
+  const named = brands.filter(b => new RegExp(`\\b${b.toLowerCase()}\\b`).test(text))
+  if (named.length) {
+    if (/^(?:forget|stop (?:avoiding|preferring))\b/.test(text)) return { type: "remember", patch: { forgetBrands: named } }
+    if (/\b(?:don't|do not|never) (?:like|want|show|buy)\b|^(?:no|avoid|exclude|skip|i hate|i dislike)\b/.test(text) && !findSlots(text).length) return { type: "remember", patch: { avoid: named } }
+    if (/^(?:i (?:prefer|like|love|trust)|prefer|my favou?rite(?: brand)? is)\b/.test(text)) return { type: "remember", patch: { like: named } }
+  }
+  const stop = text.match(/^(?:stop (?:watching|notifying me about)|unwatch)\s+(.+)$/)
+  const watch = stop ?? text.match(/^(?:watch|track|follow)\s+(?:the )?(?:price (?:of|for) )?(.+)$/) ?? text.match(/^(?:notify|tell|alert|ping) me (?:when|if)\s+(.+?)\s+(?:gets? cheaper|is cheaper|drops?(?: in price)?|goes on sale|(?:is )?back(?: in stock)?|restocks?)$/)
+  if (watch) {
+    const query = watch[1].replace(/\s+(?:price)$/, "")
+    const shown = fromShown(query, context.shownIds)
+    const matches = shown ? context.products.filter(p => p.id === shown) : findProducts(query, context.products)
+    if (matches.length === 1) return { type: "remember", patch: stop ? { unwatch: [matches[0].id] } : { watch: [watchFor(matches[0])] } }
+    if (matches.length > 1) return { type: "search", slot: "", productIds: matches.slice(0, 3).map(p => p.id) }
+  }
+  // A plain statement of ownership, with no goal attached.
+  const own = text.match(/^(?:remember (?:that )?)?(?:i (?:already )?(?:have|own|got)|i've got)\s+(.+)$/)
+  if (own && !context.mission && !scenarioFor(own[1]) && !/\b(?:need|want|budget|under)\b/.test(own[1])) {
+    const slots = findSlots(own[1]).map(s => s.slot)
+    if (slots.length) return { type: "remember", patch: { own: slots } }
+  }
+  return null
+}
+
 export function understand(input: string, context: UnderstandContext): Intent | null {
   const text = normalize(input)
     .replace(/[.!?]+$/, "")
@@ -153,6 +184,9 @@ export function understand(input: string, context: UnderstandContext): Intent | 
     .replace(/\s+(?:please|pls|thanks|thank you|for me)$/, "")
     .trim()
   if (!text) return null
+  const memory = memoryIntent(text, context)
+  if (memory) return memory
+
   // Questions and negations are conversation, not commands.
   if (/^(?:should|what|why|how|is|are|does|do|which|when|if)\b/.test(text) && !/\b(?:in|my) (?:cart|bag|basket)\b|^what'?s in/.test(text)) return null
   if (/\b(?:don't|do not|never)\s+(?:add|put|remove|buy)\b/.test(text)) return null

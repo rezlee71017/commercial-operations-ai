@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { applyOffers, type Offer } from "./offers"
 import { evaluateProposal } from "./policy"
 import type { Product, Rules } from "./types"
 
@@ -43,7 +44,7 @@ function eligibleTier(input: CustomerQuoteInput, catalog: Product[], rules: Rule
 }
 
 /** Server-only quote. Only seller-authored, stored tiers can create a discount. */
-export function buildCustomerQuote(input: CustomerQuoteInput, catalog: Product[], rules: Rules): CustomerQuote {
+export function buildCustomerQuote(input: CustomerQuoteInput, catalog: Product[], rules: Rules, offers: Offer[] = []): CustomerQuote {
   const byId = new Map(catalog.map(product => [product.id, product]))
   const requestedIds = input.items.map(item => item.productId)
   const missingProductIds = [...new Set(requestedIds.filter(id => !byId.has(id)))]
@@ -108,7 +109,17 @@ export function buildCustomerQuote(input: CustomerQuoteInput, catalog: Product[]
     reason = "No bundle discount: some items in this basket are not listed as compatible with each other."
   }
   const subtotalCents = evaluation?.subtotalCents ?? items.reduce((sum, item) => sum + item.lineTotalCents, 0)
-  const totalCents = appliedPct > 0 ? evaluation?.totalCents ?? subtotalCents : subtotalCents
+  let totalCents = appliedPct > 0 ? evaluation?.totalCents ?? subtotalCents : subtotalCents
+  // Seller-approved offers apply to their own items only; the shopper gets whichever saving is larger.
+  const offered = applyOffers(input.items, offers, id => byId.get(id)?.priceCents)
+  let ruleId = appliedPct > 0 ? tier?.id ?? null : null
+  if (offered.savedCents > subtotalCents - totalCents) {
+    totalCents = subtotalCents - offered.savedCents
+    appliedPct = Math.round((offered.savedCents / subtotalCents) * 10000) / 100
+    outcome = "applied"
+    ruleId = offered.applied[0].id
+    reason = `Seller offer applied: ${offered.applied.map(o => o.name).join(", ")}.`
+  }
   return {
     status: checks.every(check => check.passed || check.rule === "compatibility") ? "validated" : "blocked",
     items,
@@ -117,6 +128,6 @@ export function buildCustomerQuote(input: CustomerQuoteInput, catalog: Product[]
     missingProductIds,
     ...(input.budgetCents !== undefined ? { budgetCents: input.budgetCents } : {}),
     checks,
-    sellerDiscount: { appliedPct, maxAllowedPct: rules.maxDiscountPct, source: "seller_rules", outcome, ruleId: appliedPct > 0 ? tier?.id ?? null : null, reason },
+    sellerDiscount: { appliedPct, maxAllowedPct: rules.maxDiscountPct, source: "seller_rules", outcome, ruleId, reason },
   }
 }

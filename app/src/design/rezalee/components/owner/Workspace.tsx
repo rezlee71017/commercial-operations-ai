@@ -8,6 +8,7 @@ import SellerAIHelpers from "./SellerAIHelpers"
 import { catalogCsv, parseCatalogCsv, type CatalogCsvRow } from "../../data/catalog-csv"
 import LocalDemandAnalytics from "./LocalDemandAnalytics"
 import DemandInsights from "./DemandInsights"
+import SellerDemand from "./SellerDemand"
 import SellerDashboard from "./SellerDashboard"
 import RunDetail from "../ops/RunDetail"
 import ErrorBoundary from "../shared/ErrorBoundary"
@@ -19,7 +20,7 @@ import { deterministicCommandInterpreter, type CommandPreview, type CommandOrder
 import { withOperatorToken } from "@/core/operator-auth-client"
 import { productFallback } from "../../data/productImages"
 
-type WorkspaceTab = "Overview" | "Products" | "Orders" | "Customers" | "Feedback" | "Bundles" | "Promotions" | "Approvals" | "Analytics" | "Rules" | "Settings"
+type WorkspaceTab = "Overview" | "Products" | "Orders" | "Customers" | "Feedback" | "Demand" | "Bundles" | "Promotions" | "Approvals" | "Analytics" | "Rules" | "Settings"
 type SellerBundleDraft = { id: string; name: string; productIds: string[]; status: "draft" | "submitted"; updatedAt: string }
 const isSellerBundleDrafts = (value: unknown): value is SellerBundleDraft[] => Array.isArray(value) && value.every(item => item && typeof item.id === "string" && typeof item.name === "string" && Array.isArray(item.productIds) && item.productIds.every((id: unknown) => typeof id === "string") && (item.status === "draft" || item.status === "submitted") && typeof item.updatedAt === "string")
 
@@ -48,7 +49,7 @@ type Props = {
 
 const navigation: Array<[WorkspaceTab, IconName]> = [
   ["Overview", "grid"], ["Products", "search"], ["Orders", "bag"], ["Customers", "user"], ["Feedback", "timeline"],
-  ["Bundles", "package"], ["Promotions", "package"], ["Approvals", "shield"], ["Analytics", "compare"], ["Rules", "menu"], ["Settings", "settings"],
+  ["Demand", "spark"], ["Bundles", "package"], ["Promotions", "package"], ["Approvals", "shield"], ["Analytics", "compare"], ["Rules", "menu"], ["Settings", "settings"],
 ]
 
 
@@ -90,7 +91,7 @@ export default function Workspace(props: Props) {
   if (seenPath !== pathname) {
     setSeenPath(pathname)
     const slug = pathname.split("/").filter(Boolean)[1]
-    const routeTabs: Record<string, WorkspaceTab> = { products: "Products", orders: "Orders", customers: "Customers", feedback: "Feedback", bundles: "Bundles", promotions: "Promotions", approvals: "Approvals", analytics: "Analytics", rules: "Rules", settings: "Settings" }
+    const routeTabs: Record<string, WorkspaceTab> = { products: "Products", orders: "Orders", customers: "Customers", feedback: "Feedback", demand: "Demand", bundles: "Bundles", promotions: "Promotions", approvals: "Approvals", analytics: "Analytics", rules: "Rules", settings: "Settings" }
     setTab(routeTabs[slug] ?? "Overview")
   }
   const [sellerLowStockThreshold, setSellerLowStockThreshold] = usePersistedState<number>("sellerLowStockThreshold", 5, (value): value is number => typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 50)
@@ -403,6 +404,7 @@ export default function Workspace(props: Props) {
           <section className={panel}><h2 className="text-lg">What-if discount simulator</h2><p className="mt-1 text-xs text-[var(--rz-muted)]">Preview only. Uses the existing policy engine and does not change prices or publish a bundle.</p><div className="mt-4 grid gap-4 md:grid-cols-[1fr_2fr]"><label className="text-sm">Example scenario<select value={previewTemplate} onChange={event => setPreviewTemplate(event.target.value as "remote" | "creator")} className="mt-2 min-h-11 w-full rounded-lg border border-[var(--rz-border)] bg-[var(--rz-bg)] px-3"><option value="remote">Remote-work essentials</option><option value="creator">Creator starter kit</option></select></label><label className="text-sm">Discount preview: {whatIfDiscount}%<input type="range" min="0" max={rules.maxDiscountPct} value={whatIfDiscount} onChange={event => setWhatIfDiscount(Number(event.target.value))} className="mt-3 w-full accent-[var(--rz-orange)]"/></label></div><div className="mt-4 grid gap-2 sm:grid-cols-2">{previewDiscountChecks.map(check => <div key={check.rule} className="rounded-lg border border-[var(--rz-border)] p-3"><p className={`text-sm font-semibold ${check.passed ? "text-[var(--rz-success)]" : "text-[var(--rz-danger)]"}`}>{check.passed ? "PASS" : "BLOCKED"} · {check.rule}</p><p className="mt-1 text-xs text-[var(--rz-muted)]">{check.detail}</p></div>)}</div></section>
         </>}
 
+        {tab === "Demand" && <SellerDemand products={products} operatorToken={operatorToken} />}
         {tab === "Products" && <section className="space-y-5">
           <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-xl font-semibold">Products & stock</h2><p className="mt-1 text-sm text-[var(--rz-muted)]">One catalog view for customer-facing details, stock status and seller economics.</p></div><div className="flex flex-wrap gap-2"><Input aria-label="Search products" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search name, brand or type" className="min-w-0"/><select aria-label="Product category" value={category} onChange={event => setCategory(event.target.value)} className="min-h-11 max-w-full rounded-lg border border-[var(--rz-border)] bg-[var(--rz-surface)] px-3 text-sm"><option value="All">All categories</option>{categories.map(item => <option key={item}>{item}</option>)}</select><select aria-label="Stock status filter" disabled={!hasLiveInventory} value={stockFilter} onChange={event => setStockFilter(event.target.value as "all" | "low" | "out" | "healthy")} className="min-h-11 rounded-lg border border-[var(--rz-border)] bg-[var(--rz-surface)] px-3 text-sm"><option value="all">All stock</option><option value="low">Low stock</option><option value="out">Out of stock</option><option value="healthy">Healthy stock</option></select>{!hasLiveInventory && <span className="self-center text-[10px] text-[var(--rz-muted)]">Live stock filters unavailable</span>}<div className="flex rounded-lg border border-[var(--rz-border)] p-1"><button onClick={()=>setProductViewMode("table")} aria-pressed={productViewMode==="table"} className={`min-h-9 rounded-md px-3 text-xs ${productViewMode==="table"?"bg-[var(--rz-green-soft)] text-[var(--rz-green)]":"text-[var(--rz-muted)]"}`}>Table</button><button onClick={()=>setProductViewMode("grid")} aria-pressed={productViewMode==="grid"} className={`min-h-9 rounded-md px-3 text-xs ${productViewMode==="grid"?"bg-[var(--rz-green-soft)] text-[var(--rz-green)]":"text-[var(--rz-muted)]"}`}>Grid</button></div></div></div>
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--rz-border)] bg-[var(--rz-surface)] p-3"><span className="text-xs font-semibold">Saved views</span><select aria-label="Saved product views" value={activeSavedView} onChange={event=>{const view=savedViews.find(item=>item.id===event.target.value);setActiveSavedView(event.target.value);if(view){setCategory(view.category);setQuery(view.query);setStockFilter(view.stockFilter)}}} className="min-h-10 rounded-lg border border-[var(--rz-border)] bg-[var(--rz-bg)] px-3 text-xs"><option value="">Choose a saved view</option>{savedViews.map(view=><option key={view.id} value={view.id}>{view.name}</option>)}</select><Input value={viewName} onChange={event=>setViewName(event.target.value)} placeholder="Name current view" className="max-w-48"/><button onClick={saveProductView} disabled={!viewName.trim()} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs disabled:opacity-40">Save view</button>{activeSavedView&&<button onClick={()=>setSavedViews(current=>current.filter(view=>view.id!==activeSavedView))} className="min-h-10 rounded-lg px-2 text-xs text-[var(--rz-danger)]">Delete view</button>}</div>

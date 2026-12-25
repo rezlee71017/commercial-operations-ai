@@ -3,6 +3,7 @@ import { and, eq, gte, sql } from "drizzle-orm";
 import type { CustomerQuoteInput } from "../core/customer-quote";
 import { buildCustomerQuote } from "../core/customer-quote";
 import type { Db } from "./client";
+import { liveOffers } from "./offers";
 import { loadCatalog, loadRules } from "./repo";
 import { auditLog, inventory, orderItems, orders } from "./schema";
 
@@ -58,8 +59,8 @@ export async function createDemoCustomerOrder(
         return { ok: true, orderId, totalCents: existing.totalCents, discountPct: existing.discountPct, replay: true };
       }
 
-      const [catalog, rules] = await Promise.all([loadCatalog(tx), loadRules(tx)]);
-      const quote = buildCustomerQuote(input, catalog, rules);
+      const [catalog, rules, offers] = await Promise.all([loadCatalog(tx), loadRules(tx), liveOffers(tx)]);
+      const quote = buildCustomerQuote(input, catalog, rules, offers);
       if (quote.status !== "validated") {
         return { ok: false, code: "quote_blocked", message: "The current catalog, stock or seller rules no longer validate this checkout." };
       }

@@ -4,7 +4,13 @@ import type { Db } from "./client";
 import { demandEvents, orderItems, orders, products } from "./schema";
 
 export const DemandInput = z.object({
-  type: z.enum(["view", "search", "no_result", "add_to_cart", "compare", "bundle", "checkout", "ai_query"]),
+  type: z.enum(["view", "search", "no_result", "add_to_cart", "compare", "bundle", "checkout", "ai_query", "mission"]),
+  data: z.object({
+    scenario: z.string().max(30),
+    budgetCents: z.number().int().positive().max(100_000_000).optional(),
+    picks: z.array(z.object({ slot: z.string().max(30), productId: z.string().max(40) }).strict()).max(10),
+    gaps: z.array(z.object({ slot: z.string().max(30), reason: z.enum(["budget", "stock"]) }).strict()).max(10),
+  }).strict().optional(),
   productId: z.string().max(40).optional(),
   query: z.string().max(200).optional(),
   sessionId: z.string().max(60),
@@ -15,7 +21,7 @@ export const redact = (s: string) => s.replace(/\S+@\S+/g, "[email]").replace(/\
 
 export async function recordDemand(db: Db, e: z.infer<typeof DemandInput>) {
   const known = e.productId ? await db.select({ id: products.id }).from(products).where(eq(products.id, e.productId)) : [];
-  await db.insert(demandEvents).values({ type: e.type, sessionId: e.sessionId, productId: known[0]?.id ?? null, query: e.query ? redact(e.query) : null });
+  await db.insert(demandEvents).values({ type: e.type, sessionId: e.sessionId, productId: known[0]?.id ?? null, query: e.query ? redact(e.query) : null, data: e.data ?? null });
 }
 
 export async function demandSummary(db: Db) {

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 import { products } from "./demo"
-import { planMission } from "./mission"
+import { answerQuestion } from "./answers"
+import { checkWatches, EMPTY_MEMORY, remember } from "./memory"
+import { compatibilityNotes, createMission, planMission } from "./mission"
 import { findSlots, normalize, productsInSlot } from "./taxonomy"
 import { parseBudgetCents, understand, type Intent, type UnderstandContext } from "./understand"
 
@@ -86,5 +88,45 @@ describe("understand", () => {
     expect(is(understand("raise my budget to $900", context), "mission_update").patch).toEqual({ budgetCents: 90000 })
     expect(is(understand("I already have a webcam", context), "mission_update").patch).toEqual({ own: ["webcam"] })
     expect(is(understand("add a mouse to the setup", context), "mission_update").patch.need).toEqual([{ slot: "mouse", qty: 1 }])
+  })
+})
+
+describe("memory, watches and grounded answers", () => {
+  const brand = products[0].brand
+  it("remembers tastes and possessions", () => {
+    expect(is(understand(`I prefer ${brand}`, ctx()), "remember").patch).toEqual({ like: [brand] })
+    expect(is(understand(`I don't like ${brand}`, ctx()), "remember").patch).toEqual({ avoid: [brand] })
+    expect(is(understand("I already have a monitor", ctx()), "remember").patch).toEqual({ own: ["monitor"] })
+    is(understand("what do you know about me?", ctx()), "show_memory")
+  })
+  it("watches a price and alerts only when it drops", () => {
+    const item = products[0]
+    const { patch } = is(understand(`notify me when ${item.name} gets cheaper`, ctx()), "remember")
+    const memory = remember(EMPTY_MEMORY, patch)
+    expect(checkWatches(memory, products)).toEqual([])
+    expect(checkWatches(memory, [{ ...item, priceCents: item.priceCents - 100 }])).toHaveLength(1)
+  })
+  it("keeps avoided brands out of a plan", () => {
+    const { mission } = is(understand("desk setup under $1500", ctx()), "mission")
+    const avoided = planMission(mission, products).lines[0].product.brand
+    expect(planMission(mission, products, { avoids: [avoided] }).lines.some(l => l.product.brand === avoided)).toBe(false)
+  })
+  it("answers from recorded fields and admits what is not recorded", () => {
+    const phones = productsInSlot("headphones", products).slice(0, 3)
+    expect(answerQuestion(`what is the battery life of ${phones[0].name}?`, products, [])?.text).toMatch(/battery/i)
+    expect(answerQuestion("which one is better for travel?", products, phones.map(p => p.id))).not.toBeNull()
+    expect(answerQuestion("what is your return policy?", products, [])).toBeNull()
+  })
+})
+
+describe("compatibility inside a plan", () => {
+  const base = { ...products[0], stock: 5 }
+  const item = (id: string, kind: string, priceCents: number, compatibility: Record<string, "confirmed" | "conflict"> = {}) => ({ ...base, id, kind, priceCents, compatibility })
+  it("never adds a recorded conflict when another option exists, and reports confirmed pairs", () => {
+    const catalog = [item("k", "Keyboards", 5000), item("bad", "Mice", 1000, { k: "conflict" }), item("good", "Mice", 2000, { k: "confirmed" })]
+    const mission = createMission({ goal: "keyboard and mouse", wanted: [{ slot: "keyboard", qty: 1 }, { slot: "mouse", qty: 1 }], onlyWanted: true, style: "saver" })!
+    const plan = planMission(mission, catalog)
+    expect(plan.lines.map(l => l.product.id)).toEqual(["k", "good"])
+    expect(compatibilityNotes(plan.lines).confirmed).toHaveLength(1)
   })
 })

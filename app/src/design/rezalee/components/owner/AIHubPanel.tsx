@@ -67,7 +67,7 @@ export default function AIHubPanel({ operatorToken, onOperatorTokenChange: setOp
       })
       .then(data => { if (active) setSnapshot({ period, status: "ready", data }); })
       .catch(error => { if (active && !controller.signal.aborted) setSnapshot({ period, status: "error", message: error instanceof Error ? error.message : "Could not load AI Hub data." }); });
-    return () => { active = false; controller.abort(); };
+    return () => { active = false };
   }, [period, reloadTick, operatorToken]);
 
   const current = snapshot?.period === period ? snapshot : null;

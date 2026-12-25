@@ -22,21 +22,22 @@ function preparePython() {
   }
   if (!quiet(venvPython, ["-c", "import fastapi, uvicorn, langgraph, sklearn, app.main"], { cwd: service })) {
     console.log("[ai] installing Python packages (first run takes a few minutes)")
-    if (!run(venvPython, ["-m", "pip", "install", "-q", "-e", "."], { cwd: service })) return "package installation failed"
+    if (!run(venvPython, ["-m", "pip", "install", "--prefer-binary", "-e", "."], { cwd: service })) return "package installation failed"
   }
   return ""
 }
 
-const env = { ...process.env, NEXT_API_URL: "http://127.0.0.1:3000" }
-const children = []
-const problem = preparePython()
-if (problem) console.log(`[ai] not started: ${problem}. The store still works with its built-in assistant.`)
-else {
-  env.AI_SERVICE_URL = "http://127.0.0.1:8000"
+// The website starts first, so you never wait for Python to see the store.
+const env = { ...process.env, NEXT_API_URL: "http://127.0.0.1:3000", AI_SERVICE_URL: "http://127.0.0.1:8000" }
+const web = spawn(windows ? "npm.cmd" : "npm", ["--prefix", "app", "run", "dev", "--", "-p", "3000"], { cwd: root, env, stdio: "inherit", shell: windows })
+const children = [web]
+setTimeout(() => {
+  const problem = preparePython()
+  if (problem) return console.log(`[ai] not started: ${problem}. The store still works with its built-in assistant.`)
+  console.log("[ai] starting the AI service")
   children.push(spawn(venvPython, ["-m", "uvicorn", "app.main:app", "--port", "8000"], { cwd: service, env, stdio: "inherit" }))
-}
-children.push(spawn(windows ? "npm.cmd" : "npm", ["--prefix", "app", "run", "dev", "--", "-p", "3000"], { cwd: root, env, stdio: "inherit", shell: windows }))
+}, 500)
 const stop = () => { for (const child of children) child.kill(); process.exit(0) }
 process.on("SIGINT", stop)
 process.on("SIGTERM", stop)
-children.at(-1).on("exit", stop)
+web.on("exit", stop)

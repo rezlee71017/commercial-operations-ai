@@ -13,6 +13,7 @@ export type PersistedKey =
   | "cart"
   | "compare"
   | "mission"
+  | "shopper"
   | "storefront"
   | "workspace"
   | "assistant"
