@@ -54,13 +54,12 @@ def test_product_parser_retains_category_for_all_catalog_rows():
     assert next(item for item in products if item["id"] == "lp1")["category"] == "Laptops"
 
 
-def test_generated_image_manifest_keeps_category_fallbacks(tmp_path, monkeypatch):
-    monkeypatch.setattr(module, "TS_OUT", tmp_path / "productImages.ts")
+def test_generated_image_manifest_is_a_json_list(tmp_path, monkeypatch):
+    monkeypatch.setattr(module, "TS_OUT", tmp_path / "image-manifest.json")
     module.write_ts({"a1", "ph1"})
     text = module.TS_OUT.read_text(encoding="utf-8")
-    assert '"a1"' in text and '"ph1"' in text
-    assert "productFallback(category: string)" in text
-    assert "/products/fallback/phones.svg" in text
+    import json
+    assert json.loads((tmp_path / "image-manifest.json").read_text(encoding="utf-8")) == ["a1", "ph1"]
 
 def test_image_candidates_must_match_product_kind_when_alt_metadata_exists():
     product = {"id": "ph1", "name": "Novaq Phone 01", "kind": "Phones", "category": "Phones"}

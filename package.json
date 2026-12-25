@@ -1,6 +1,8 @@
 {
   "private": true,
   "scripts": {
+    "dev:all": "node scripts/dev-all.mjs",
+    "doctor": "node --env-file-if-exists=app/.env.local scripts/doctor.mjs",
     "dev": "npm --prefix app run dev",
     "build": "npm --prefix app run build",
     "start": "npm --prefix app run start",

@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import "@/design/rezalee/rezalee.css"
+import RezaleeApp from "@/design/rezalee/RezaleeApp"
 
 export const metadata: Metadata = {
   title: "Rezalee: shopping intelligence and commercial operations",
@@ -11,7 +12,8 @@ export const metadata: Metadata = {
 export default function StorefrontLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      {/* One app instance for every store route: moving between pages must not remount or reload it. */}
+      <body><RezaleeApp />{children}</body>
     </html>
   )
 }

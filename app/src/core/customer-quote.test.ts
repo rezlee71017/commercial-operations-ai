@@ -84,3 +84,22 @@ describe("seller-authored bundle discount tiers", () => {
     expect(quote.checks.some(check => check.rule === "min_margin")).toBe(false);
   });
 });
+
+describe("shopper baskets", () => {
+  it("sells unrelated accessories together and warns instead of blocking", () => {
+    const base = [
+      { id: "phone", name: "Phone", category: "Phones", priceCents: 50000, costCents: 30000, stock: 5, compatibleWith: [] },
+      { id: "charger", name: "Charger", category: "Power", priceCents: 3000, costCents: 1500, stock: 5, compatibleWith: ["phone"] },
+      { id: "mouse", name: "Mouse", category: "Desk", priceCents: 4000, costCents: 2000, stock: 5, compatibleWith: [] },
+    ]
+    const catalog = base.map(product => ({ ...product, isSynthetic: true }))
+    const quote = buildCustomerQuote(
+      { purpose: "bundle", items: [{ productId: "charger", qty: 2 }, { productId: "mouse", qty: 1 }] },
+      catalog, { minMarginPct: 10, maxDiscountPct: 20, bundleDiscountTiers: [{ id: "t", minItemCount: 2, minCategoryCount: 1, discountPct: 10 }] },
+    )
+    expect(quote.status).toBe("validated")
+    expect(quote.totalCents).toBe(10000)
+    expect(quote.sellerDiscount.appliedPct).toBe(0)
+    expect(quote.checks.find(check => check.rule === "compatibility")?.passed).toBe(false)
+  })
+})

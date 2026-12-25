@@ -15,6 +15,9 @@ import { CopyButton } from "./ShopExtras"
 import Icon from "../shared/Icon"
 import { CartReviewCard, CompareCard } from "./ActionCards"
 import { parseChatAction, type ChatAction } from "../../data/chat-actions"
+import { MissionBoard } from "../mission/Mission"
+import { withNeed, withOwned, withoutNeed, type Mission } from "../../data/mission"
+import { findSlots, normalize } from "../../data/taxonomy"
 
 type Msg = AssistantMessage
 const EMPTY_MEMORY: AssistantMemory = { preferredCategories: [], preferredBrands: [] }
@@ -83,7 +86,11 @@ export default function AIChat({
   initialProductId = "",
   initialContext,
   onAddToCart,
-  onRemoveFromCart,
+  onSetQty,
+  onAddItems,
+  onClearCart,
+  mission,
+  onMission,
   onAddBundle,
   onCompare,
   onShareCompare,
@@ -103,7 +110,11 @@ export default function AIChat({
   initialProductId?: string
   initialContext?: { comparedIds?: string[]; scenario?: string }
   onAddToCart: (id: string, openCart?: boolean) => Promise<boolean> | boolean
-  onRemoveFromCart: (id: string) => void
+  onSetQty: (id: string, qty: number) => Promise<boolean>
+  onAddItems: (items: Array<{ productId: string; qty: number }>) => Promise<boolean> | boolean
+  onClearCart: () => void
+  mission: Mission | null
+  onMission: (mission: Mission | null) => void
   onAddBundle: (proposal: { items: Array<{ productId: string; qty: number }>; discountPct: number; explanation: string }) => Promise<boolean> | boolean
   onCompare: (id: string) => void
   onShareCompare: () => Promise<boolean>
@@ -218,20 +229,57 @@ export default function AIChat({
     updateConversation(conversationId, conversation => ({ ...conversation, title: conversation.title === "New shopping conversation" ? text.slice(0, 48) : conversation.title, updatedAt: stamp, messages: [...conversation.messages, { id: `u-${stamp}`, role: "user", text }] }))
     try {
       if (action.type === "add") {
-        const added = await onAddToCart(action.productId, false)
-        reply.text = added ? `Done. I added ${name(action.productId)} to your cart.` : `I could not add ${name(action.productId)}. Check its price and availability.`
+        const lines: string[] = []
+        if (action.items.length) {
+          const added = await onAddItems(action.items)
+          const list = action.items.map(item => `${item.qty > 1 ? `${item.qty} × ` : ""}${name(item.productId)}`).join(", ")
+          lines.push(added ? `Done. I added ${list} to your cart.` : `I could not add ${list}. Check price and availability.`)
+        }
+        if (action.choose.length) {
+          lines.push(`Several products match ${action.choose.map(c => `“${c.label}”${c.qty > 1 ? ` (you asked for ${c.qty})` : ""}`).join(" and ")}. Pick one below, or say “add the cheapest …”.`)
+          reply.productIds = action.choose.flatMap(c => c.productIds).slice(0, 6)
+        }
+        if (action.notFound.length) lines.push(`I could not find ${action.notFound.map(q => `“${q}”`).join(", ")} in the catalog.`)
+        reply.text = lines.join("\n")
       } else if (action.type === "remove") {
-        onRemoveFromCart(action.productId)
-        reply.text = `Done. I removed ${name(action.productId)} from your cart.`
+        for (const item of action.items) {
+          const inCart = cartLines.filter(l => l.productId === item.productId).reduce((sum, l) => sum + l.qty, 0)
+          await onSetQty(item.productId, item.qty === 0 ? 0 : Math.max(0, inCart - item.qty))
+        }
+        reply.text = [action.items.length ? `Done. I removed ${action.items.map(i => name(i.productId)).join(", ")} from your cart.` : "", action.notFound.length ? `I could not find ${action.notFound.map(q => `“${q}”`).join(", ")} in your cart.` : ""].filter(Boolean).join("\n")
+      } else if (action.type === "set_qty") {
+        const ok = await onSetQty(action.productId, action.qty)
+        reply.text = ok ? `Done. ${name(action.productId)} is now ${action.qty} in your cart.` : "That quantity is not available."
+      } else if (action.type === "clear_cart") {
+        onClearCart()
+        reply.text = "Done. Your cart is empty."
+      } else if (action.type === "show_cart" || action.type === "checkout") {
+        reply.text = action.type === "checkout" ? "I opened your cart. Review it and continue to the simulated checkout there." : "Here is your cart."
+        onOpenCart()
       } else if (action.type === "compare") {
         reply.text = "Here they are side by side. Rows that differ are shown in bold."
         reply.comparisonIds = action.productIds
       } else if (action.type === "review_cart") {
         reply.text = cartLines.length ? "I checked your cart against the catalog." : "Your cart is empty. Add something and ask me again."
         reply.cartReview = cartLines.length > 0
-      } else if (action.type === "choose") {
-        reply.text = `Several products match “${action.query}”. Which one do you mean? Use the button on its card.`
+      } else if (action.type === "mission") {
+        onMission(action.mission)
+        reply.text = "Here is a plan built from the catalog. Change the budget, swap items or tell me what you already own."
+        reply.missionCard = true
+      } else if (action.type === "mission_update") {
+        if (mission) {
+          const { patch } = action
+          let next: Mission = { ...mission, ...(patch.budgetCents ? { budgetCents: patch.budgetCents } : {}), ...(patch.style ? { style: patch.style, picks: {} } : {}) }
+          for (const slot of patch.own ?? []) next = withOwned(next, slot)
+          for (const slot of patch.drop ?? []) next = withoutNeed(next, slot)
+          for (const need of patch.need ?? []) next = withNeed(next, need.slot, need.qty)
+          onMission(next)
+          reply.text = "Updated your plan."
+          reply.missionCard = true
+        }
+      } else if (action.type === "search") {
         reply.productIds = action.productIds
+        reply.text = action.productIds.length ? "These match, from lowest to highest price." : `Nothing in the catalog matches${action.maxCents ? ` under ${money(action.maxCents)}` : ""}. Try a higher limit.`
       } else {
         reply.text = `I could not find “${action.query}” there. Try the product name as it is shown in the store.`
       }
@@ -240,7 +288,7 @@ export default function AIChat({
       busyRef.current = false
       if (mountedRef.current) setBusy(false)
     }
-  }, [byId, cartLines, onAddToCart, onRemoveFromCart, updateConversation, appendMessages])
+  }, [byId, cartLines, mission, onAddItems, onSetQty, onClearCart, onOpenCart, onMission, updateConversation, appendMessages])
 
   const send = useCallback(async (value = input, contextOverrides: { comparedIds?: string[]; scenario?: string } = {}) => {
     const text = value.trim()
@@ -248,7 +296,7 @@ export default function AIChat({
     trackEvent({ type: "ai_query", query: text })
     const conversationId = activeConversation.id
     const lastShown = [...activeConversation.messages].reverse().find(message => message.productIds?.length || message.comparisonIds?.length)
-    const action = parseChatAction(text, { products, shownIds: lastShown?.productIds ?? lastShown?.comparisonIds ?? [], selectedIds: selectedCompareIds, cartIds: cartLines.map(line => line.productId) })
+    const action = parseChatAction(text, { products, shownIds: lastShown?.productIds ?? lastShown?.comparisonIds ?? [], selectedIds: selectedCompareIds, cartIds: cartLines.map(line => line.productId), mission })
     if (action) { await runAction(conversationId, text, action); return }
     busyRef.current = true
     const controller = new AbortController()
@@ -321,6 +369,10 @@ export default function AIChat({
         const latestReply = [...next].reverse().find(message => message.role === "assistant" && !message.errorBlock)
         if (goalProposal && latestReply) latestReply.bundleProposal = goalProposal
       }
+      // Without a live model, an open question must not be answered with random products.
+      if (response.offlineFallback && !findSlots(normalize(text)).length && /^(what|how|why|who|when|where|can|do|does|is|are|should|will)\b/i.test(text)) {
+        next.splice(0, next.length, { id: `a-${Date.now()}`, role: "assistant", offlineFallback: true, text: "I can't answer open questions right now because the live model is not connected. I can still plan a setup, search and compare products, and change your cart.", suggestions: ["Desk setup under $1,500", "Compare 2 phones", "Review my cart"] })
+      }
       if (next.length) appendMessages(conversationId, next)
     } catch {
       // Navigating away or pressing Stop is an intentional cancellation, not a user-facing failure.
@@ -333,7 +385,7 @@ export default function AIChat({
       busyRef.current = false
       if (mountedRef.current) setBusy(false)
     }
-  }, [input, activeConversation, activeMemory, initialProductId, cartLines, activeViewedIds, activeRejectedIds, selectedCompareIds, setAssistant, products, appendMessages, usedSuggestions, runAction])
+  }, [mission, input, activeConversation, activeMemory, initialProductId, cartLines, activeViewedIds, activeRejectedIds, selectedCompareIds, setAssistant, products, appendMessages, usedSuggestions, runAction])
 
   const stop = () => requestController.current?.abort()
 
@@ -512,7 +564,7 @@ export default function AIChat({
           <div className="flex min-w-0 items-center gap-3">
             <button onClick={onShop} aria-label="Return to Rezalee storefront" className="shrink-0"><Wordmark /></button>
             <span className="hidden rounded-full bg-[var(--rz-orange-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--rz-orange)] sm:inline-flex">AI Mode</span>
-            <span role="status" aria-live="polite" className="inline-flex rounded-full border border-[var(--rz-border)] px-2 py-1.5 text-[10px] sm:px-3 sm:text-xs">{aiServiceStatus === "checking" ? "AI checking" : aiServiceStatus === "online" ? "AI online" : aiServiceStatus === "not_configured" ? "AI setup needed" : "AI offline"}</span>
+            <span role="status" aria-live="polite" className="inline-flex rounded-full border border-[var(--rz-border)] px-2 py-1.5 text-[10px] sm:px-3 sm:text-xs">{aiServiceStatus === "checking" ? "AI checking" : aiServiceStatus === "online" ? "AI online" : aiServiceStatus === "not_configured" ? "Built-in mode" : "Built-in mode"}</span>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <button onClick={() => setHistoryOpen(value => !value)} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs lg:hidden" aria-expanded={historyOpen}>History</button>
@@ -553,10 +605,10 @@ export default function AIChat({
               {messages.map(message => (
                 <article key={message.id} className={`flex gap-3 ${message.role === "user" ? "justify-end" : "justify-start"}`}>
                   {message.role === "assistant" && <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--rz-green)] text-sm font-bold text-[var(--rz-bg)]">R</div>}
-                  <div className={`min-w-0 max-w-[min(100%,48rem)] rounded-2xl p-4 sm:p-5 ${message.role === "user" ? "bg-[var(--rz-green)] text-[var(--rz-bg)]" : "border border-[var(--rz-border)] bg-[var(--rz-surface)]"}`}>
+                  <div className={`min-w-0 max-w-[min(100%,48rem)] ${message.missionCard ? "w-full" : ""} rounded-2xl p-4 sm:p-5 ${message.role === "user" ? "bg-[var(--rz-green)] text-[var(--rz-bg)]" : "border border-[var(--rz-border)] bg-[var(--rz-surface)]"}`}>
                     {message.role === "user" && <><p className="mb-1 text-xs opacity-70">You</p>{activeConversation?.messages.at(-1)?.id === message.id && <button type="button" onClick={() => editLastUserMessage(message.id, message.text ?? "")} className="mb-2 min-h-8 rounded-md border border-white/30 px-2 text-[11px] underline">Edit message</button>}</>}
                     {message.text && <p className={`whitespace-pre-line text-sm leading-6 ${message.errorBlock ? "text-[var(--rz-danger)]" : ""}`}>{message.text}</p>}{message.role === "assistant" && message.text && !message.errorBlock && <CopyButton label="Copy answer" text={() => message.text ?? ""} className="mt-1 min-h-8 text-[11px] text-[var(--rz-muted)] underline" />}
-                    {message.bundleProposal && <section className="mt-4 rounded-xl border border-[var(--rz-orange)]/40 rz-ai-soft p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--rz-orange)]">Goal-based setup</p><h3 className="mt-1 text-sm font-semibold">{message.bundleProposal.name}</h3></div><span className="rounded-full bg-[var(--rz-surface)] px-2 py-1 text-[10px]">{message.bundleProposal.items.length} products</span></div><div className="mt-3 space-y-2">{message.bundleProposal.items.map(line => { const product = byId.get(line.productId); return product ? <div key={line.productId} className="flex items-center gap-2 text-xs"><Photo src={product.imageUrl} alt={product.name} fallbackSrc={productFallback(product.category)} className="h-9 w-9 rounded-md"/><span className="min-w-0 flex-1">{product.name} × {line.qty}</span><strong>{money(product.priceCents * line.qty)}</strong></div> : null })}</div><p className="mt-3 text-[10px] leading-5 text-[var(--rz-muted)]">{message.bundleProposal.explanation} Listed catalog total only; the server must refresh the quote before adding.</p><button disabled={cartPending} onClick={() => void onAddBundle(message.bundleProposal!)} className="mt-3 min-h-10 rounded-lg bg-[var(--rz-orange-action)] px-4 text-xs font-semibold text-[var(--rz-bg)]">Quote and add setup →</button></section>}
+                    {message.missionCard && mission && message.id === messages.filter(m => m.missionCard).at(-1)?.id && <div className="mt-3"><MissionBoard mission={mission} products={products} onChange={onMission} onAdd={onAddItems} onView={handleView} busy={cartPending} /></div>}{message.missionCard && message.id !== messages.filter(m => m.missionCard).at(-1)?.id && <p className="mt-2 text-xs text-[var(--rz-muted)]">The current plan is shown further down.</p>}{message.bundleProposal && <section className="mt-4 rounded-xl border border-[var(--rz-orange)]/40 rz-ai-soft p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--rz-orange)]">Goal-based setup</p><h3 className="mt-1 text-sm font-semibold">{message.bundleProposal.name}</h3></div><span className="rounded-full bg-[var(--rz-surface)] px-2 py-1 text-[10px]">{message.bundleProposal.items.length} products</span></div><div className="mt-3 space-y-2">{message.bundleProposal.items.map(line => { const product = byId.get(line.productId); return product ? <div key={line.productId} className="flex items-center gap-2 text-xs"><Photo src={product.imageUrl} alt={product.name} fallbackSrc={productFallback(product.category)} className="h-9 w-9 rounded-md"/><span className="min-w-0 flex-1">{product.name} × {line.qty}</span><strong>{money(product.priceCents * line.qty)}</strong></div> : null })}</div><p className="mt-3 text-[10px] leading-5 text-[var(--rz-muted)]">{message.bundleProposal.explanation} Listed catalog total only; the server must refresh the quote before adding.</p><button disabled={cartPending} onClick={() => void onAddBundle(message.bundleProposal!)} className="mt-3 min-h-10 rounded-lg bg-[var(--rz-orange-action)] px-4 text-xs font-semibold text-[var(--rz-bg)]">Quote and add setup →</button></section>}
                     {message.projectTitle && <div className="mb-2 rounded-xl border border-[var(--rz-border)] bg-[var(--rz-bg)] p-3"><p className="text-xs font-semibold uppercase tracking-wide text-[var(--rz-orange)]">Shopping project</p><p className="mt-1 font-semibold">{message.projectTitle}</p>{message.budgetCents !== undefined && <p className="mt-1 text-xs text-[var(--rz-muted)]">Target budget: {money(message.budgetCents)}</p>}</div>}
                     {message.productIds && message.productIds.length > 0 && <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{message.productIds.map(id => {
                       const product = byId.get(id)

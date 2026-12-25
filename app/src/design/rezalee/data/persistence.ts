@@ -12,6 +12,7 @@ export type PersistedKey =
   | "theme"
   | "cart"
   | "compare"
+  | "mission"
   | "storefront"
   | "workspace"
   | "assistant"
@@ -150,6 +151,7 @@ export type AssistantMessage = {
   toolTrace?: Array<{ tool: string; resultSummary: string; ok: boolean }>;
   suggestions?: string[];
   bundleProposal?: Proposal;
+  missionCard?: boolean;
 };
 
 export type AssistantConversation = {

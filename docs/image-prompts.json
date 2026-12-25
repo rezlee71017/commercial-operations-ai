@@ -1,0 +1,802 @@
+[
+ {
+  "id": "a1",
+  "name": "QuietForm H1",
+  "prompt": "Square 1:1 studio product photograph. Product type: Headphones (a fictional model called \"QuietForm H1\"). Visible features: weight: 250 g. Set on rough white plaster surface, peach-coloured wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "a2",
+  "name": "Studio Wireless 2",
+  "prompt": "Square 1:1 studio product photograph. Product type: Headphones (a fictional model called \"Studio Wireless 2\"). Visible features: weight: 235 g. Set on a pale travertine stone slab, warm beige wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "a3",
+  "name": "Space One Pro",
+  "prompt": "Square 1:1 studio product photograph. Product type: Headphones (a fictional model called \"Space One Pro\"). Visible features: weight: 275 g. Set on natural oatmeal linen fabric, soft folds. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "a4",
+  "name": "Pocket Buds",
+  "prompt": "Square 1:1 studio product photograph. Product type: Earbuds (a fictional model called \"Pocket Buds\"). Visible features: weight: 5 g per bud. Set on a matte terracotta plinth, terracotta backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "a5",
+  "name": "ClearCast Mini",
+  "prompt": "Square 1:1 studio product photograph. Product type: Earbuds (a fictional model called \"ClearCast Mini\"). Visible features: weight: 4.2 g per bud. Set on light oak wood with fine grain, cream wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "a6",
+  "name": "Reference Over-Ear",
+  "prompt": "Square 1:1 studio product photograph. Product type: Headphones (a fictional model called \"Reference Over-Ear\"). Visible features: weight: 290 g. Set on a pale powder-blue paper sweep. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "a7",
+  "name": "Commute Buds SE",
+  "prompt": "Square 1:1 studio product photograph. Product type: Earbuds (a fictional model called \"Commute Buds SE\"). Visible features: weight: 5.5 g per bud. Set on a sand-coloured concrete block, sage-grey wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "a8",
+  "name": "Desk Speaker Duo",
+  "prompt": "Square 1:1 studio product photograph. Product type: Speakers (a fictional model called \"Desk Speaker Duo\"). Visible features: finish: Matte black. Set on dark walnut wood, deep forest-green backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "a9",
+  "name": "Portable Boom 12",
+  "prompt": "Square 1:1 studio product photograph. Product type: Speakers (a fictional model called \"Portable Boom 12\"). Visible features: weight: 480 g. Set on rough white plaster surface, peach-coloured wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "a10",
+  "name": "Studio Monitor Pair",
+  "prompt": "Square 1:1 studio product photograph. Product type: Speakers (a fictional model called \"Studio Monitor Pair\"). Set on natural oatmeal linen fabric, soft folds. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "a11",
+  "name": "Neckband Sport",
+  "prompt": "Square 1:1 studio product photograph. Product type: Earbuds (a fictional model called \"Neckband Sport\"). Visible features: form: Neckband. Set on a matte terracotta plinth, terracotta backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "a12",
+  "name": "Open-Ear Clip",
+  "prompt": "Square 1:1 studio product photograph. Product type: Earbuds (a fictional model called \"Open-Ear Clip\"). Visible features: weight: 8 g per side. Set on light oak wood with fine grain, cream wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "a13",
+  "name": "Gaming Headset X",
+  "prompt": "Square 1:1 studio product photograph. Product type: Headphones (a fictional model called \"Gaming Headset X\"). Set on a pale powder-blue paper sweep. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "a14",
+  "name": "Soundbar Mini",
+  "prompt": "Square 1:1 studio product photograph. Product type: Speakers (a fictional model called \"Soundbar Mini\"). Visible features: channels: 2.1 virtual. Set on a sand-coloured concrete block, sage-grey wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "m1",
+  "name": "Nano 65 GaN",
+  "prompt": "Square 1:1 studio product photograph. Product type: Chargers (a fictional model called \"Nano 65 GaN\"). Set on light oak wood with fine grain, cream wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "m2",
+  "name": "Reserve 20K",
+  "prompt": "Square 1:1 studio product photograph. Product type: Power banks (a fictional model called \"Reserve 20K\"). Visible features: weight: 345 g. Set on a pale powder-blue paper sweep. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "m3",
+  "name": "Flex USB-C 100",
+  "prompt": "Square 1:1 studio product photograph. Product type: Cables (a fictional model called \"Flex USB-C 100\"). Visible features: length: 2 m. Set on a sand-coloured concrete block, sage-grey wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "m4",
+  "name": "GaN 100 Desk",
+  "prompt": "Square 1:1 studio product photograph. Product type: Chargers (a fictional model called \"GaN 100 Desk\"). Set on dark walnut wood, deep forest-green backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "m5",
+  "name": "Slim 10K Mag",
+  "prompt": "Square 1:1 studio product photograph. Product type: Power banks (a fictional model called \"Slim 10K Mag\"). Visible features: weight: 210 g. Set on rough white plaster surface, peach-coloured wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "m6",
+  "name": "Car PD 45",
+  "prompt": "Square 1:1 studio product photograph. Product type: Chargers (a fictional model called \"Car PD 45\"). Visible features: form: Car cigarette lighter. Set on a pale travertine stone slab, warm beige wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "m7",
+  "name": "Braided USB-C 1.5",
+  "prompt": "Square 1:1 studio product photograph. Product type: Cables (a fictional model called \"Braided USB-C 1.5\"). Visible features: length: 1.5 m. Set on natural oatmeal linen fabric, soft folds. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "m8",
+  "name": "Wall GaN 30",
+  "prompt": "Square 1:1 studio product photograph. Product type: Chargers (a fictional model called \"Wall GaN 30\"). Set on a matte terracotta plinth, terracotta backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "m9",
+  "name": "Reserve 27K",
+  "prompt": "Square 1:1 studio product photograph. Product type: Power banks (a fictional model called \"Reserve 27K\"). Visible features: weight: 420 g, display: Percentage display. Set on light oak wood with fine grain, cream wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "m10",
+  "name": "Lightning to USB-C",
+  "prompt": "Square 1:1 studio product photograph. Product type: Cables (a fictional model called \"Lightning to USB-C\"). Visible features: length: 1 m. Set on a sand-coloured concrete block, sage-grey wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "m11",
+  "name": "Multi-Port Hub Charger",
+  "prompt": "Square 1:1 studio product photograph. Product type: Chargers (a fictional model called \"Multi-Port Hub Charger\"). Visible features: form: Desktop brick. Set on dark walnut wood, deep forest-green backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "m12",
+  "name": "Wireless Pad 15W",
+  "prompt": "Square 1:1 studio product photograph. Product type: Chargers (a fictional model called \"Wireless Pad 15W\"). Set on rough white plaster surface, peach-coloured wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "m13",
+  "name": "Travel Adapter Universal",
+  "prompt": "Square 1:1 studio product photograph. Product type: Chargers (a fictional model called \"Travel Adapter Universal\"). Set on a pale travertine stone slab, warm beige wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "m14",
+  "name": "USB-C to HDMI 4K",
+  "prompt": "Square 1:1 studio product photograph. Product type: Cables (a fictional model called \"USB-C to HDMI 4K\"). Visible features: length: 1.8 m. Set on natural oatmeal linen fabric, soft folds. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "w1",
+  "name": "Type 75",
+  "prompt": "Square 1:1 studio product photograph. Product type: Keyboards (a fictional model called \"Type 75\"). Visible features: layout: 75% · 84 keys, platforms: Windows · macOS. Set on natural oatmeal linen fabric, soft folds. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "w2",
+  "name": "Glide Anywhere",
+  "prompt": "Square 1:1 studio product photograph. Product type: Mice (a fictional model called \"Glide Anywhere\"). Visible features: platforms: Windows · macOS. Set on a matte terracotta plinth, terracotta backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "w3",
+  "name": "Hub Pro 7",
+  "prompt": "Square 1:1 studio product photograph. Product type: Docks and hubs (a fictional model called \"Hub Pro 7\"). Visible features: form: Compact aluminum. Set on light oak wood with fine grain, cream wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "w4",
+  "name": "Laptop Lume 14",
+  "prompt": "Square 1:1 studio product photograph. Product type: Laptops (a fictional model called \"Laptop Lume 14\"). Visible features: display: 14-inch 2.2K, weight: 1.35 kg. Set on a pale powder-blue paper sweep. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "w5",
+  "name": "Laptop Lume 16",
+  "prompt": "Square 1:1 studio product photograph. Product type: Laptops (a fictional model called \"Laptop Lume 16\"). Visible features: display: 16-inch 3K, weight: 1.85 kg. Set on a sand-coloured concrete block, sage-grey wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "w6",
+  "name": "Laptop Nimbus Air 13",
+  "prompt": "Square 1:1 studio product photograph. Product type: Laptops (a fictional model called \"Laptop Nimbus Air 13\"). Visible features: display: 13.3-inch FHD, weight: 1.1 kg. Set on dark walnut wood, deep forest-green backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "w7",
+  "name": "Ergo Split Keys",
+  "prompt": "Square 1:1 studio product photograph. Product type: Keyboards (a fictional model called \"Ergo Split Keys\"). Visible features: layout: Split ergonomic, platforms: Windows · macOS · Linux. Set on rough white plaster surface, peach-coloured wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "w8",
+  "name": "Precision Trackball",
+  "prompt": "Square 1:1 studio product photograph. Product type: Mice (a fictional model called \"Precision Trackball\"). Visible features: platforms: Windows · macOS. Set on a pale travertine stone slab, warm beige wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "w9",
+  "name": "Laptop Sleeve 14",
+  "prompt": "Square 1:1 studio product photograph. Product type: Laptop sleeves (a fictional model called \"Laptop Sleeve 14\"). Visible features: material: Neoprene + felt. Set on natural oatmeal linen fabric, soft folds. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "w10",
+  "name": "Laptop Sleeve 16",
+  "prompt": "Square 1:1 studio product photograph. Product type: Laptop sleeves (a fictional model called \"Laptop Sleeve 16\"). Visible features: material: Neoprene + felt. Set on rough white plaster surface, peach-coloured wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "w11",
+  "name": "Monitor Arm Single",
+  "prompt": "Square 1:1 studio product photograph. Product type: Stands (a fictional model called \"Monitor Arm Single\"). Set on a pale travertine stone slab, warm beige wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "w12",
+  "name": "Laptop Stand Aluminum",
+  "prompt": "Square 1:1 studio product photograph. Product type: Stands (a fictional model called \"Laptop Stand Aluminum\"). Visible features: material: Aluminum. Set on natural oatmeal linen fabric, soft folds. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "w13",
+  "name": "Webcam 4K Pro",
+  "prompt": "Square 1:1 studio product photograph. Product type: Webcams (a fictional model called \"Webcam 4K Pro\"). Set on a matte terracotta plinth, terracotta backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "w14",
+  "name": "Webcam FHD Quiet",
+  "prompt": "Square 1:1 studio product photograph. Product type: Webcams (a fictional model called \"Webcam FHD Quiet\"). Set on light oak wood with fine grain, cream wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "w15",
+  "name": "USB-C Dock Mini",
+  "prompt": "Square 1:1 studio product photograph. Product type: Docks and hubs (a fictional model called \"USB-C Dock Mini\"). Visible features: form: Pocketable. Set on a pale powder-blue paper sweep. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "w16",
+  "name": "Mechanical Tenkeyless",
+  "prompt": "Square 1:1 studio product photograph. Product type: Keyboards (a fictional model called \"Mechanical Tenkeyless\"). Visible features: layout: TKL · 87 keys, platforms: Windows · macOS. Set on a sand-coloured concrete block, sage-grey wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "s1",
+  "name": "Sense Cam Indoor",
+  "prompt": "Square 1:1 studio product photograph. Product type: Smart cameras (a fictional model called \"Sense Cam Indoor\"). Set on a sand-coloured concrete block, sage-grey wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "s2",
+  "name": "Sense Cam Outdoor",
+  "prompt": "Square 1:1 studio product photograph. Product type: Smart cameras (a fictional model called \"Sense Cam Outdoor\"). Set on dark walnut wood, deep forest-green backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "s3",
+  "name": "Door Sense",
+  "prompt": "Square 1:1 studio product photograph. Product type: Smart sensors (a fictional model called \"Door Sense\"). Visible features: type: Contact sensor. Set on rough white plaster surface, peach-coloured wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "s4",
+  "name": "Smart Plug Duo",
+  "prompt": "Square 1:1 studio product photograph. Product type: Smart plugs (a fictional model called \"Smart Plug Duo\"). Set on a pale travertine stone slab, warm beige wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "s5",
+  "name": "Temp & Humidity Sense",
+  "prompt": "Square 1:1 studio product photograph. Product type: Smart sensors (a fictional model called \"Temp & Humidity Sense\"). Visible features: display: E-ink optional. Set on natural oatmeal linen fabric, soft folds. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "s6",
+  "name": "Motion Guard",
+  "prompt": "Square 1:1 studio product photograph. Product type: Smart sensors (a fictional model called \"Motion Guard\"). Visible features: type: PIR motion. Set on a matte terracotta plinth, terracotta backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "s7",
+  "name": "Smart Bulb Color 2-pack",
+  "prompt": "Square 1:1 studio product photograph. Product type: Smart lighting (a fictional model called \"Smart Bulb Color 2-pack\"). Visible features: type: A19 color. Set on light oak wood with fine grain, cream wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "s8",
+  "name": "Doorbell Cam",
+  "prompt": "Square 1:1 studio product photograph. Product type: Smart cameras (a fictional model called \"Doorbell Cam\"). Set on a pale powder-blue paper sweep. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "s9",
+  "name": "Leak Guard",
+  "prompt": "Square 1:1 studio product photograph. Product type: Smart sensors (a fictional model called \"Leak Guard\"). Visible features: type: Water leak. Set on a sand-coloured concrete block, sage-grey wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "s10",
+  "name": "Smart Switch Dimmer",
+  "prompt": "Square 1:1 studio product photograph. Product type: Smart lighting (a fictional model called \"Smart Switch Dimmer\"). Visible features: type: In-wall dimmer. Set on light oak wood with fine grain, cream wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "v1",
+  "name": "Dash Cam Dual",
+  "prompt": "Square 1:1 studio product photograph. Product type: Dash cams (a fictional model called \"Dash Cam Dual\"). Set on a matte terracotta plinth, terracotta backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "v2",
+  "name": "Phone Mount Mag",
+  "prompt": "Square 1:1 studio product photograph. Product type: Phone mounts (a fictional model called \"Phone Mount Mag\"). Visible features: type: Magnetic vent mount. Set on light oak wood with fine grain, cream wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "v3",
+  "name": "OBD Reader Basic",
+  "prompt": "Square 1:1 studio product photograph. Product type: OBD tools (a fictional model called \"OBD Reader Basic\"). Set on a pale powder-blue paper sweep. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "v4",
+  "name": "Car Vacuum Compact",
+  "prompt": "Square 1:1 studio product photograph. Product type: Car care (a fictional model called \"Car Vacuum Compact\"). Set on a sand-coloured concrete block, sage-grey wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "v5",
+  "name": "Tire Inflator Portable",
+  "prompt": "Square 1:1 studio product photograph. Product type: Car care (a fictional model called \"Tire Inflator Portable\"). Visible features: display: Digital. Set on dark walnut wood, deep forest-green backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "v6",
+  "name": "Dash Cam Single",
+  "prompt": "Square 1:1 studio product photograph. Product type: Dash cams (a fictional model called \"Dash Cam Single\"). Set on rough white plaster surface, peach-coloured wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "v7",
+  "name": "Seat Gap Organizer",
+  "prompt": "Square 1:1 studio product photograph. Product type: Car organizers (a fictional model called \"Seat Gap Organizer\"). Visible features: material: PU leather + felt. Set on a pale travertine stone slab, warm beige wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "v8",
+  "name": "Wireless Car Charger Mount",
+  "prompt": "Square 1:1 studio product photograph. Product type: Phone mounts (a fictional model called \"Wireless Car Charger Mount\"). Set on natural oatmeal linen fabric, soft folds. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "t1",
+  "name": "Travel Adapter Pro",
+  "prompt": "Square 1:1 studio product photograph. Product type: Travel adapters (a fictional model called \"Travel Adapter Pro\"). Visible features: form: Compact cube. Set on a pale powder-blue paper sweep. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "t2",
+  "name": "Mobile Wi-Fi Go",
+  "prompt": "Square 1:1 studio product photograph. Product type: Portable routers (a fictional model called \"Mobile Wi-Fi Go\"). Set on a sand-coloured concrete block, sage-grey wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "t3",
+  "name": "Packing Cubes Set",
+  "prompt": "Square 1:1 studio product photograph. Product type: Travel organizers (a fictional model called \"Packing Cubes Set\"). Visible features: material: Nylon, sizes: S · M · L · XL. Set on dark walnut wood, deep forest-green backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "t4",
+  "name": "Neck Pillow Memory",
+  "prompt": "Square 1:1 studio product photograph. Product type: Travel comfort (a fictional model called \"Neck Pillow Memory\"). Visible features: form: U-shape. Set on rough white plaster surface, peach-coloured wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "t5",
+  "name": "Portable SSD 1TB",
+  "prompt": "Square 1:1 studio product photograph. Product type: Storage (a fictional model called \"Portable SSD 1TB\"). Visible features: form: Pocket SSD. Set on a pale travertine stone slab, warm beige wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "t6",
+  "name": "Luggage Scale Digital",
+  "prompt": "Square 1:1 studio product photograph. Product type: Travel tools (a fictional model called \"Luggage Scale Digital\"). Visible features: display: LCD. Set on natural oatmeal linen fabric, soft folds. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "t7",
+  "name": "Universal SIM Adapter",
+  "prompt": "Square 1:1 studio product photograph. Product type: Travel tools (a fictional model called \"Universal SIM Adapter\"). Visible features: sizes: Nano · Micro · Standard, material: Metal + plastic. Set on a matte terracotta plinth, terracotta backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "t8",
+  "name": "Portable Monitor 15.6",
+  "prompt": "Square 1:1 studio product photograph. Product type: Monitors (a fictional model called \"Portable Monitor 15.6\"). Visible features: size: 15.6-inch FHD, weight: 780 g. Set on light oak wood with fine grain, cream wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "t9",
+  "name": "Noise Plug Set",
+  "prompt": "Square 1:1 studio product photograph. Product type: Travel comfort (a fictional model called \"Noise Plug Set\"). Visible features: type: Foam earplugs. Set on a pale powder-blue paper sweep. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "t10",
+  "name": "Cable Organizer Kit",
+  "prompt": "Square 1:1 studio product photograph. Product type: Travel organizers (a fictional model called \"Cable Organizer Kit\"). Visible features: material: Elastic + fabric. Set on a pale powder-blue paper sweep. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "c1",
+  "name": "Creator Mic USB",
+  "prompt": "Square 1:1 studio product photograph. Product type: Microphones (a fictional model called \"Creator Mic USB\"). Set on a sand-coloured concrete block, sage-grey wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "c2",
+  "name": "Softbox Light Mini",
+  "prompt": "Square 1:1 studio product photograph. Product type: Lighting (a fictional model called \"Softbox Light Mini\"). Set on dark walnut wood, deep forest-green backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "c3",
+  "name": "Desk Tripod Flex",
+  "prompt": "Square 1:1 studio product photograph. Product type: Tripods (a fictional model called \"Desk Tripod Flex\"). Set on rough white plaster surface, peach-coloured wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "c4",
+  "name": "Lav Mic Wireless",
+  "prompt": "Square 1:1 studio product photograph. Product type: Microphones (a fictional model called \"Lav Mic Wireless\"). Visible features: type: Wireless lavalier. Set on a pale travertine stone slab, warm beige wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "c5",
+  "name": "Ring Light 10-inch",
+  "prompt": "Square 1:1 studio product photograph. Product type: Lighting (a fictional model called \"Ring Light 10-inch\"). Visible features: size: 10-inch. Set on natural oatmeal linen fabric, soft folds. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "c6",
+  "name": "Action Mount Kit",
+  "prompt": "Square 1:1 studio product photograph. Product type: Mounts (a fictional model called \"Action Mount Kit\"). Visible features: material: Plastic + rubber. Set on a matte terracotta plinth, terracotta backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "c7",
+  "name": "SD Card 128GB V30",
+  "prompt": "Square 1:1 studio product photograph. Product type: Storage (a fictional model called \"SD Card 128GB V30\"). Visible features: type: microSDXC + adapter. Set on light oak wood with fine grain, cream wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "c8",
+  "name": "Gimbal Mini 3-axis",
+  "prompt": "Square 1:1 studio product photograph. Product type: Stabilizers (a fictional model called \"Gimbal Mini 3-axis\"). Visible features: axes: 3-axis. Set on a pale powder-blue paper sweep. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "c9",
+  "name": "Background Stand Kit",
+  "prompt": "Square 1:1 studio product photograph. Product type: Studio gear (a fictional model called \"Background Stand Kit\"). Visible features: material: Aluminum. Set on a sand-coloured concrete block, sage-grey wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "c10",
+  "name": "Shotgun Mic Compact",
+  "prompt": "Square 1:1 studio product photograph. Product type: Microphones (a fictional model called \"Shotgun Mic Compact\"). Set on light oak wood with fine grain, cream wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "c11",
+  "name": "LED Panel 12-inch",
+  "prompt": "Square 1:1 studio product photograph. Product type: Lighting (a fictional model called \"LED Panel 12-inch\"). Visible features: size: 12-inch panel. Set on a pale powder-blue paper sweep. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "c12",
+  "name": "Phone Cage Rig",
+  "prompt": "Square 1:1 studio product photograph. Product type: Mounts (a fictional model called \"Phone Cage Rig\"). Set on a sand-coloured concrete block, sage-grey wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "r1",
+  "name": "Pulse Band Pro",
+  "prompt": "Square 1:1 studio product photograph. Product type: Fitness bands (a fictional model called \"Pulse Band Pro\"). Visible features: display: AMOLED 1.4-inch. Set on dark walnut wood, deep forest-green backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "r2",
+  "name": "Watch Air Lite",
+  "prompt": "Square 1:1 studio product photograph. Product type: Smartwatches (a fictional model called \"Watch Air Lite\"). Visible features: display: 1.3-inch always-on. Set on rough white plaster surface, peach-coloured wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "r3",
+  "name": "Sleep Ring Sense",
+  "prompt": "Square 1:1 studio product photograph. Product type: Rings (a fictional model called \"Sleep Ring Sense\"). Visible features: sizes: Multiple. Set on a pale travertine stone slab, warm beige wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "r4",
+  "name": "Kids Tracker Clip",
+  "prompt": "Square 1:1 studio product photograph. Product type: Trackers (a fictional model called \"Kids Tracker Clip\"). Visible features: form: Clip-on. Set on natural oatmeal linen fabric, soft folds. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "r5",
+  "name": "Sport Watch Rugged",
+  "prompt": "Square 1:1 studio product photograph. Product type: Smartwatches (a fictional model called \"Sport Watch Rugged\"). Visible features: display: 1.4-inch MIP. Set on a matte terracotta plinth, terracotta backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "r6",
+  "name": "Posture Clip",
+  "prompt": "Square 1:1 studio product photograph. Product type: Trackers (a fictional model called \"Posture Clip\"). Visible features: type: Posture reminder, form: Clip. Set on light oak wood with fine grain, cream wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "r7",
+  "name": "Band Sport Colors",
+  "prompt": "Square 1:1 studio product photograph. Product type: Fitness bands (a fictional model called \"Band Sport Colors\"). Visible features: display: Color TFT. Set on a pale powder-blue paper sweep. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "r8",
+  "name": "Hybrid Watch Classic",
+  "prompt": "Square 1:1 studio product photograph. Product type: Smartwatches (a fictional model called \"Hybrid Watch Classic\"). Visible features: display: Analog + hidden digital. Set on a sand-coloured concrete block, sage-grey wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "n1",
+  "name": "Mesh Wi-Fi Duo",
+  "prompt": "Square 1:1 studio product photograph. Product type: Routers (a fictional model called \"Mesh Wi-Fi Duo\"). Set on a matte terracotta plinth, terracotta backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "n2",
+  "name": "USB-C SSD 2TB",
+  "prompt": "Square 1:1 studio product photograph. Product type: Storage (a fictional model called \"USB-C SSD 2TB\"). Visible features: form: Pocket. Set on light oak wood with fine grain, cream wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "n3",
+  "name": "NAS 2-Bay Starter",
+  "prompt": "Square 1:1 studio product photograph. Product type: NAS (a fictional model called \"NAS 2-Bay Starter\"). Set on a pale powder-blue paper sweep. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "n4",
+  "name": "Wi-Fi 6 Router",
+  "prompt": "Square 1:1 studio product photograph. Product type: Routers (a fictional model called \"Wi-Fi 6 Router\"). Set on a sand-coloured concrete block, sage-grey wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "n5",
+  "name": "USB Hub 7-port",
+  "prompt": "Square 1:1 studio product photograph. Product type: Hubs (a fictional model called \"USB Hub 7-port\"). Set on dark walnut wood, deep forest-green backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "n6",
+  "name": "Ethernet Adapter USB-C",
+  "prompt": "Square 1:1 studio product photograph. Product type: Adapters (a fictional model called \"Ethernet Adapter USB-C\"). Set on rough white plaster surface, peach-coloured wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "n7",
+  "name": "microSD 256GB V30",
+  "prompt": "Square 1:1 studio product photograph. Product type: Storage (a fictional model called \"microSD 256GB V30\"). Visible features: type: microSDXC + adapter. Set on a pale travertine stone slab, warm beige wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "n8",
+  "name": "Range Extender Wi-Fi 6",
+  "prompt": "Square 1:1 studio product photograph. Product type: Extenders (a fictional model called \"Range Extender Wi-Fi 6\"). Set on natural oatmeal linen fabric, soft folds. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "ph1",
+  "name": "Novaq Phone 01",
+  "prompt": "Square 1:1 studio product photograph. Product type: Phones (a fictional model called \"Novaq Phone 01\"). Visible features: display: 6.3-inch OLED, weight: 177 g. Set on a matte terracotta plinth, terracotta backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "ph2",
+  "name": "Vanta Phone 02",
+  "prompt": "Square 1:1 studio product photograph. Product type: Phones (a fictional model called \"Vanta Phone 02\"). Visible features: display: 6.6-inch AMOLED, weight: 186 g. Set on light oak wood with fine grain, cream wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "ph3",
+  "name": "Orbital Phone 03",
+  "prompt": "Square 1:1 studio product photograph. Product type: Phones (a fictional model called \"Orbital Phone 03\"). Visible features: display: 6.7-inch OLED, weight: 195 g. Set on a pale powder-blue paper sweep. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "ph4",
+  "name": "Kite Phone 04",
+  "prompt": "Square 1:1 studio product photograph. Product type: Phones (a fictional model called \"Kite Phone 04\"). Visible features: display: 6.4-inch AMOLED, weight: 204 g. Set on a sand-coloured concrete block, sage-grey wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "ph5",
+  "name": "Mira Phone 05",
+  "prompt": "Square 1:1 studio product photograph. Product type: Phones (a fictional model called \"Mira Phone 05\"). Visible features: display: 6.3-inch OLED, weight: 213 g. Set on dark walnut wood, deep forest-green backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "ph6",
+  "name": "Solstice Phone 06",
+  "prompt": "Square 1:1 studio product photograph. Product type: Phones (a fictional model called \"Solstice Phone 06\"). Visible features: display: 6.2-inch AMOLED, weight: 168 g. Set on rough white plaster surface, peach-coloured wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "ph7",
+  "name": "Novaq Phone 07",
+  "prompt": "Square 1:1 studio product photograph. Product type: Phones (a fictional model called \"Novaq Phone 07\"). Visible features: display: 6.7-inch OLED, weight: 177 g. Set on a pale travertine stone slab, warm beige wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "ph8",
+  "name": "Vanta Phone 08",
+  "prompt": "Square 1:1 studio product photograph. Product type: Phones (a fictional model called \"Vanta Phone 08\"). Visible features: display: 6.6-inch AMOLED, weight: 186 g. Set on natural oatmeal linen fabric, soft folds. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "ph9",
+  "name": "Orbital Phone 09",
+  "prompt": "Square 1:1 studio product photograph. Product type: Phones (a fictional model called \"Orbital Phone 09\"). Visible features: display: 6.3-inch OLED, weight: 195 g. Set on a matte terracotta plinth, terracotta backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "ph10",
+  "name": "Kite Phone 10",
+  "prompt": "Square 1:1 studio product photograph. Product type: Phones (a fictional model called \"Kite Phone 10\"). Visible features: display: 6.4-inch AMOLED, weight: 204 g. Set on dark walnut wood, deep forest-green backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "ph11",
+  "name": "Mira Phone 11",
+  "prompt": "Square 1:1 studio product photograph. Product type: Phones (a fictional model called \"Mira Phone 11\"). Visible features: display: 6.7-inch OLED, weight: 213 g. Set on rough white plaster surface, peach-coloured wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "ph12",
+  "name": "Solstice Phone 12",
+  "prompt": "Square 1:1 studio product photograph. Product type: Phones (a fictional model called \"Solstice Phone 12\"). Visible features: display: 6.2-inch AMOLED, weight: 168 g. Set on a pale travertine stone slab, warm beige wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "ph13",
+  "name": "Novaq Phone 13",
+  "prompt": "Square 1:1 studio product photograph. Product type: Phones (a fictional model called \"Novaq Phone 13\"). Visible features: display: 6.3-inch OLED, weight: 177 g. Set on natural oatmeal linen fabric, soft folds. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "ph14",
+  "name": "Vanta Phone 14",
+  "prompt": "Square 1:1 studio product photograph. Product type: Phones (a fictional model called \"Vanta Phone 14\"). Visible features: display: 6.6-inch AMOLED, weight: 186 g. Set on a matte terracotta plinth, terracotta backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "ph15",
+  "name": "Orbital Phone 15",
+  "prompt": "Square 1:1 studio product photograph. Product type: Phones (a fictional model called \"Orbital Phone 15\"). Visible features: display: 6.7-inch OLED, weight: 195 g. Set on light oak wood with fine grain, cream wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "ph16",
+  "name": "Kite Phone 16",
+  "prompt": "Square 1:1 studio product photograph. Product type: Phones (a fictional model called \"Kite Phone 16\"). Visible features: display: 6.4-inch AMOLED, weight: 204 g. Set on a pale powder-blue paper sweep. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "tb1",
+  "name": "Orbital Tablet 01",
+  "prompt": "Square 1:1 studio product photograph. Product type: Tablets (a fictional model called \"Orbital Tablet 01\"). Visible features: display: 11.3-inch IPS, weight: 495 g. Set on a pale powder-blue paper sweep. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "tb2",
+  "name": "Kite Tablet 02",
+  "prompt": "Square 1:1 studio product photograph. Product type: Tablets (a fictional model called \"Kite Tablet 02\"). Visible features: display: 11.0-inch OLED, weight: 550 g. Set on a sand-coloured concrete block, sage-grey wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "tb3",
+  "name": "Mira Tablet 03",
+  "prompt": "Square 1:1 studio product photograph. Product type: Tablets (a fictional model called \"Mira Tablet 03\"). Visible features: display: 10.1-inch IPS, weight: 605 g. Set on dark walnut wood, deep forest-green backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "tb4",
+  "name": "Solstice Tablet 04",
+  "prompt": "Square 1:1 studio product photograph. Product type: Tablets (a fictional model called \"Solstice Tablet 04\"). Visible features: display: 11.0-inch OLED, weight: 660 g. Set on rough white plaster surface, peach-coloured wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "tb5",
+  "name": "Novaq Tablet 05",
+  "prompt": "Square 1:1 studio product photograph. Product type: Tablets (a fictional model called \"Novaq Tablet 05\"). Visible features: display: 12.5-inch IPS, weight: 440 g. Set on a pale travertine stone slab, warm beige wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "tb6",
+  "name": "Vanta Tablet 06",
+  "prompt": "Square 1:1 studio product photograph. Product type: Tablets (a fictional model called \"Vanta Tablet 06\"). Visible features: display: 11.0-inch OLED, weight: 495 g. Set on natural oatmeal linen fabric, soft folds. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "tb7",
+  "name": "Orbital Tablet 07",
+  "prompt": "Square 1:1 studio product photograph. Product type: Tablets (a fictional model called \"Orbital Tablet 07\"). Visible features: display: 11.3-inch IPS, weight: 550 g. Set on a matte terracotta plinth, terracotta backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "tb8",
+  "name": "Kite Tablet 08",
+  "prompt": "Square 1:1 studio product photograph. Product type: Tablets (a fictional model called \"Kite Tablet 08\"). Visible features: display: 11.0-inch OLED, weight: 605 g. Set on light oak wood with fine grain, cream wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "tb9",
+  "name": "Mira Tablet 09",
+  "prompt": "Square 1:1 studio product photograph. Product type: Tablets (a fictional model called \"Mira Tablet 09\"). Visible features: display: 10.1-inch IPS, weight: 660 g. Set on a pale powder-blue paper sweep. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "tb10",
+  "name": "Solstice Tablet 10",
+  "prompt": "Square 1:1 studio product photograph. Product type: Tablets (a fictional model called \"Solstice Tablet 10\"). Visible features: display: 11.0-inch OLED, weight: 440 g. Set on a pale powder-blue paper sweep. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "lp1",
+  "name": "Kite Laptop 01",
+  "prompt": "Square 1:1 studio product photograph. Product type: Laptops (a fictional model called \"Kite Laptop 01\"). Visible features: display: 14-inch IPS, weight: 1.33 kg. Set on dark walnut wood, deep forest-green backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "lp2",
+  "name": "Mira Laptop 02",
+  "prompt": "Square 1:1 studio product photograph. Product type: Laptops (a fictional model called \"Mira Laptop 02\"). Visible features: display: 14-inch OLED, weight: 1.51 kg. Set on rough white plaster surface, peach-coloured wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "lp3",
+  "name": "Solstice Laptop 03",
+  "prompt": "Square 1:1 studio product photograph. Product type: Laptops (a fictional model called \"Solstice Laptop 03\"). Visible features: display: 13-inch IPS, weight: 1.69 kg. Set on a pale travertine stone slab, warm beige wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "lp4",
+  "name": "Novaq Laptop 04",
+  "prompt": "Square 1:1 studio product photograph. Product type: Laptops (a fictional model called \"Novaq Laptop 04\"). Visible features: display: 14-inch OLED, weight: 1.87 kg. Set on natural oatmeal linen fabric, soft folds. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "lp5",
+  "name": "Vanta Laptop 05",
+  "prompt": "Square 1:1 studio product photograph. Product type: Laptops (a fictional model called \"Vanta Laptop 05\"). Visible features: display: 15-inch IPS, weight: 2.05 kg. Set on a matte terracotta plinth, terracotta backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "lp6",
+  "name": "Orbital Laptop 06",
+  "prompt": "Square 1:1 studio product photograph. Product type: Laptops (a fictional model called \"Orbital Laptop 06\"). Visible features: display: 14-inch OLED, weight: 1.15 kg. Set on light oak wood with fine grain, cream wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "lp7",
+  "name": "Kite Laptop 07",
+  "prompt": "Square 1:1 studio product photograph. Product type: Laptops (a fictional model called \"Kite Laptop 07\"). Visible features: display: 14-inch IPS, weight: 1.33 kg. Set on a pale powder-blue paper sweep. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "lp8",
+  "name": "Mira Laptop 08",
+  "prompt": "Square 1:1 studio product photograph. Product type: Laptops (a fictional model called \"Mira Laptop 08\"). Visible features: display: 14-inch OLED, weight: 1.51 kg. Set on a sand-coloured concrete block, sage-grey wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "lp9",
+  "name": "Solstice Laptop 09",
+  "prompt": "Square 1:1 studio product photograph. Product type: Laptops (a fictional model called \"Solstice Laptop 09\"). Visible features: display: 13-inch IPS, weight: 1.69 kg. Set on dark walnut wood, deep forest-green backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "lp10",
+  "name": "Novaq Laptop 10",
+  "prompt": "Square 1:1 studio product photograph. Product type: Laptops (a fictional model called \"Novaq Laptop 10\"). Visible features: display: 14-inch OLED, weight: 1.87 kg. Set on a matte terracotta plinth, terracotta backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "lp11",
+  "name": "Vanta Laptop 11",
+  "prompt": "Square 1:1 studio product photograph. Product type: Laptops (a fictional model called \"Vanta Laptop 11\"). Visible features: display: 15-inch IPS, weight: 2.05 kg. Set on light oak wood with fine grain, cream wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "lp12",
+  "name": "Orbital Laptop 12",
+  "prompt": "Square 1:1 studio product photograph. Product type: Laptops (a fictional model called \"Orbital Laptop 12\"). Visible features: display: 14-inch OLED, weight: 1.15 kg. Set on a pale powder-blue paper sweep. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "mn1",
+  "name": "Mira Monitor 01",
+  "prompt": "Square 1:1 studio product photograph. Product type: Monitors (a fictional model called \"Mira Monitor 01\"). Visible features: size: 25.9-inch. Set on natural oatmeal linen fabric, soft folds. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "mn2",
+  "name": "Solstice Monitor 02",
+  "prompt": "Square 1:1 studio product photograph. Product type: Monitors (a fictional model called \"Solstice Monitor 02\"). Visible features: size: 28.0-inch. Set on a matte terracotta plinth, terracotta backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "mn3",
+  "name": "Novaq Monitor 03",
+  "prompt": "Square 1:1 studio product photograph. Product type: Monitors (a fictional model called \"Novaq Monitor 03\"). Visible features: size: 30.1-inch. Set on light oak wood with fine grain, cream wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "mn4",
+  "name": "Vanta Monitor 04",
+  "prompt": "Square 1:1 studio product photograph. Product type: Monitors (a fictional model called \"Vanta Monitor 04\"). Visible features: size: 23.8-inch. Set on a pale powder-blue paper sweep. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "mn5",
+  "name": "Orbital Monitor 05",
+  "prompt": "Square 1:1 studio product photograph. Product type: Monitors (a fictional model called \"Orbital Monitor 05\"). Visible features: size: 25.9-inch. Set on a sand-coloured concrete block, sage-grey wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "mn6",
+  "name": "Kite Monitor 06",
+  "prompt": "Square 1:1 studio product photograph. Product type: Monitors (a fictional model called \"Kite Monitor 06\"). Visible features: size: 28.0-inch. Set on dark walnut wood, deep forest-green backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "mn7",
+  "name": "Mira Monitor 07",
+  "prompt": "Square 1:1 studio product photograph. Product type: Monitors (a fictional model called \"Mira Monitor 07\"). Visible features: size: 30.1-inch. Set on rough white plaster surface, peach-coloured wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "mn8",
+  "name": "Solstice Monitor 08",
+  "prompt": "Square 1:1 studio product photograph. Product type: Monitors (a fictional model called \"Solstice Monitor 08\"). Visible features: size: 23.8-inch. Set on a pale travertine stone slab, warm beige wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "ac1",
+  "name": "Solstice Docking Station",
+  "prompt": "Square 1:1 studio product photograph. Product type: Docking Station (a fictional model called \"Solstice Docking Station\"). Set on a pale travertine stone slab, warm beige wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "ac2",
+  "name": "Novaq Mechanical Keyboard",
+  "prompt": "Square 1:1 studio product photograph. Product type: Mechanical Keyboard (a fictional model called \"Novaq Mechanical Keyboard\"). Visible features: layout: 75% compact. Set on natural oatmeal linen fabric, soft folds. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "ac3",
+  "name": "Vanta Wireless Mouse",
+  "prompt": "Square 1:1 studio product photograph. Product type: Wireless Mouse (a fictional model called \"Vanta Wireless Mouse\"). Set on a matte terracotta plinth, terracotta backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "ac4",
+  "name": "Orbital USB-C Monitor Cable",
+  "prompt": "Square 1:1 studio product photograph. Product type: USB-C Monitor Cable (a fictional model called \"Orbital USB-C Monitor Cable\"). Visible features: length: 1.8 m. Set on light oak wood with fine grain, cream wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "ac5",
+  "name": "Kite Laptop Stand",
+  "prompt": "Square 1:1 studio product photograph. Product type: Laptop Stand (a fictional model called \"Kite Laptop Stand\"). Visible features: material: Aluminum alloy. Set on a pale powder-blue paper sweep. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "ac6",
+  "name": "Mira Webcam 4K",
+  "prompt": "Square 1:1 studio product photograph. Product type: Webcam 4K (a fictional model called \"Mira Webcam 4K\"). Set on a sand-coloured concrete block, sage-grey wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "ac7",
+  "name": "Solstice USB-C Hub",
+  "prompt": "Square 1:1 studio product photograph. Product type: USB-C Hub (a fictional model called \"Solstice USB-C Hub\"). Set on dark walnut wood, deep forest-green backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "ac8",
+  "name": "Novaq Monitor Arm",
+  "prompt": "Square 1:1 studio product photograph. Product type: Monitor Arm (a fictional model called \"Novaq Monitor Arm\"). Set on rough white plaster surface, peach-coloured wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "ac9",
+  "name": "Vanta Laptop Sleeve",
+  "prompt": "Square 1:1 studio product photograph. Product type: Laptop Sleeve (a fictional model called \"Vanta Laptop Sleeve\"). Visible features: material: Recycled woven fabric. Set on a pale travertine stone slab, warm beige wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "ac10",
+  "name": "Orbital Wireless Presenter",
+  "prompt": "Square 1:1 studio product photograph. Product type: Wireless Presenter (a fictional model called \"Orbital Wireless Presenter\"). Set on a pale travertine stone slab, warm beige wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "ac11",
+  "name": "Kite Ethernet Dock",
+  "prompt": "Square 1:1 studio product photograph. Product type: Ethernet Dock (a fictional model called \"Kite Ethernet Dock\"). Set on natural oatmeal linen fabric, soft folds. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "ac12",
+  "name": "Mira Portable SSD",
+  "prompt": "Square 1:1 studio product photograph. Product type: Portable SSD (a fictional model called \"Mira Portable SSD\"). Set on a matte terracotta plinth, terracotta backdrop. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "ac13",
+  "name": "Solstice Laptop Charger 100W",
+  "prompt": "Square 1:1 studio product photograph. Product type: Laptop Charger 100W (a fictional model called \"Solstice Laptop Charger 100W\"). Set on light oak wood with fine grain, cream wall. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ },
+ {
+  "id": "ac14",
+  "name": "Novaq Tablet Keyboard Case",
+  "prompt": "Square 1:1 studio product photograph. Product type: Tablet Keyboard Case (a fictional model called \"Novaq Tablet Keyboard Case\"). Visible features: layout: Compact keyboard. Set on a pale powder-blue paper sweep. Soft directional window light, gentle natural shadow, photorealistic, one product centred and fully visible with margin around it. No logos, no brand marks, no text, no watermark, no people, no hands."
+ }
+]

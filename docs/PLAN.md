@@ -23,9 +23,21 @@ and the seller gets proposals from real demand and approves them. AI proposes, c
 | 3 | Price and stock watch, visible editable memory | A seller price change notifies the right customer |
 | 4 | Scenario page, demo reset, final UI pass | Full story in about five minutes |
 
-## AI Mode
+## Status on 2026-12-25
 | Item | Status |
 |---|---|
-| Add and remove by command, compare side by side, cart review, "Ask AI about this cart" | Done: unit tests and a local browser run, no model needed |
-| "What Rezalee knows about you" panel with reasons and forget | Partly (Memory & Context panel); redesign in phase 3 |
-| Open questions answered by a live model | Not verified |
+| One app shell for all store routes (no reload or jump into AI Mode) | Done, browser tested |
+| Commands: quantities, budgets, several items, typos, cart edits, search | Done, unit and browser tested, no model needed |
+| Phase 1: shopping mission on home, bundles, product page, drawer and AI Mode | Done, browser tested |
+| Image Studio (/images), prompts, Colab notebook | Studio browser tested; notebook not run |
+| `npm run dev:all`, `npm run doctor` | Tested on Linux without a model key; Windows not tested |
+| Open questions answered by a live model | Not verified (needs a key) |
+| Hosted database and public deployment | Not done |
+
+## Next
+1. Phase 0: deploy (web service first, then the AI service), Supabase session pooler with DB_AUTO_SETUP=true, live model check, move seller understanding to Python.
+2. Phase 2: unmet demand from missions (what did not fit or was missing) feeds seller proposals; approval publishes an offer the customer sees in the mission.
+3. Phase 3: price and stock watch, one visible editable memory (replaces per-screen preferences).
+4. Phase 4: scenario page, demo reset, UI pass.
+
+Note: command understanding is deterministic TypeScript so the store works without any service; Python handles open language.

@@ -99,10 +99,18 @@ export function buildCustomerQuote(input: CustomerQuoteInput, catalog: Product[]
     { rule: "products_exist", passed: missingProductIds.length === 0, detail: missingProductIds.length ? "One or more products are no longer in the catalog." : "All products exist in the current catalog." },
     { rule: "stock_available", passed: cartStockOk, detail: cartStockOk ? "All requested quantities are available." : "One or more requested quantities exceed current stock." },
   ]
+  // Compatibility is advice for a shopper's own basket, never a reason to refuse the sale.
+  // It does cancel a bundle discount, because seller tiers are meant for setups that work together.
+  const compatible = checks.every(check => check.rule !== "compatibility" || check.passed)
+  if (!compatible && appliedPct > 0) {
+    appliedPct = 0
+    outcome = "none_offered"
+    reason = "No bundle discount: some items in this basket are not listed as compatible with each other."
+  }
   const subtotalCents = evaluation?.subtotalCents ?? items.reduce((sum, item) => sum + item.lineTotalCents, 0)
-  const totalCents = evaluation?.totalCents ?? subtotalCents
+  const totalCents = appliedPct > 0 ? evaluation?.totalCents ?? subtotalCents : subtotalCents
   return {
-    status: checks.every(check => check.passed) ? "validated" : "blocked",
+    status: checks.every(check => check.passed || check.rule === "compatibility") ? "validated" : "blocked",
     items,
     subtotalCents,
     totalCents,

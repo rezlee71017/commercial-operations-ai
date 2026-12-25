@@ -65,7 +65,7 @@ export async function createDb(dataDir?: string): Promise<Db> {
 }
 
 // The app's database: hosted if DATABASE_URL is set, otherwise local.
-// Hosted databases are NOT changed automatically: run "npm run db:setup" once to create the tables.
+// Hosted databases are changed only on request: "npm run db:setup", or DB_AUTO_SETUP=true on a fresh deployment.
 export function openConfigured(): DbHandle {
   const url = process.env.DATABASE_URL;
   return url ? openHosted(url) : openLocal(process.env.DB_DIR ?? ".data/pgdata");
@@ -83,7 +83,7 @@ export function getDb(): Promise<Db> {
   if (!g.__commerceDb) {
     g.__commerceDb = (async () => {
       const handle = openConfigured();
-      if (handle.kind === "pglite") {
+      if (handle.kind === "pglite" || process.env.DB_AUTO_SETUP === "true") {
         await handle.migrate();
         await seedCatalog(handle.db);
       }

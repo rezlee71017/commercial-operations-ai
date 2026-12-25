@@ -1,43 +1,17 @@
 import type { MerchantProduct } from "../types"
+import type { Mission } from "./mission"
+import { isAvailable, normalize } from "./taxonomy"
+import { findProducts, fromShown, parseBudgetCents, understand, type Intent } from "./understand"
 import { comparableSpecKeys } from "./compare"
 import { findComplementaryProducts } from "./recommendations"
 
 /** Commands the assistant carries out itself. Deterministic: no model is involved. */
 export type ChatAction =
-  | { type: "add"; productId: string }
-  | { type: "remove"; productId: string }
+  | Intent
   | { type: "compare"; productIds: string[] }
-  | { type: "review_cart" }
-  | { type: "choose"; query: string; productIds: string[] }
   | { type: "not_found"; query: string }
 
-export type ActionContext = { products: MerchantProduct[]; shownIds: string[]; selectedIds: string[]; cartIds: string[] }
-
-const FILLER = new Set(["the", "a", "an", "of", "me", "some", "product", "products", "item", "items", "from", "your", "my", "please", "two", "2"])
-const ORDINALS: Record<string, number> = { first: 0, second: 1, third: 2, "1st": 0, "2nd": 1, "3rd": 2, last: -1 }
-
-const words = (value: string) => value.toLowerCase().replace(/[^a-z0-9.]+/g, " ").split(" ").filter(Boolean)
-const stem = (word: string) => (word.length > 3 && word.endsWith("s") ? word.slice(0, -1) : word)
-const haystack = (p: MerchantProduct) => new Set(words(`${p.name} ${p.brand} ${p.kind} ${p.category}`).map(stem))
-const available = (p: MerchantProduct) => p.isSynthetic === true || p.stock > 0
-
-export function findProducts(query: string, products: MerchantProduct[]): MerchantProduct[] {
-  const text = query.toLowerCase().trim()
-  const exact = products.filter(p => text === p.name.toLowerCase() || text === p.id.toLowerCase())
-  if (exact.length) return exact
-  const terms = words(text).filter(word => !FILLER.has(word)).map(stem)
-  if (!terms.length) return []
-  return products.filter(p => { const hay = haystack(p); return terms.every(term => hay.has(term)) })
-}
-
-/** "it", "the second one": refers to products the assistant has just shown. */
-function fromShown(query: string, shownIds: string[]): string | null {
-  const match = query.toLowerCase().trim().match(/^(?:the\s+)?(it|this|that|first|second|third|1st|2nd|3rd|last)(?:\s+(?:one|product|item))?$/)
-  if (!match) return null
-  const word = match[1]
-  if (word in ORDINALS) return shownIds.at(ORDINALS[word]) ?? null
-  return shownIds.length === 1 ? shownIds[0] : null
-}
+export type ActionContext = { products: MerchantProduct[]; shownIds: string[]; selectedIds: string[]; cartIds: string[]; mission?: Mission | null }
 
 function compareTarget(target: string, context: ActionContext): ChatAction | null {
   const { products, shownIds, selectedIds } = context
@@ -56,34 +30,20 @@ function compareTarget(target: string, context: ActionContext): ChatAction | nul
     return { type: "compare", productIds: ids }
   }
   // "compare 2 phones under $700": pick two of that kind, highest listed price first.
-  const budget = target.match(/\s+under\s+\$?(\d+(?:\.\d+)?)/i)
-  const kind = target.replace(/\s+under\s+\$?\d+(?:\.\d+)?/i, "")
+  const budget = parseBudgetCents(target)
+  const kind = target.replace(/\s*\b(?:under|below|less than|up to)\s+\$?\d+(?:\.\d+)?/i, "")
   const matches = findProducts(kind, products)
-    .filter(p => available(p) && (!budget || p.priceCents <= Number(budget[1]) * 100))
+    .filter(p => isAvailable(p) && (budget === undefined || p.priceCents <= budget))
     .sort((a, b) => b.priceCents - a.priceCents)
   const sameKind = matches.filter(p => p.kind === matches[0]?.kind)
   return sameKind.length >= 2 ? { type: "compare", productIds: sameKind.slice(0, 2).map(p => p.id) } : null
 }
 
 export function parseChatAction(input: string, context: ActionContext): ChatAction | null {
-  const text = input.trim().replace(/[.!?]+$/, "").replace(/^(?:please\s+|can you\s+|could you\s+)+/i, "").replace(/\s+please$/i, "")
-
-  if (/^(?:review|check|look (?:over|at)|ask about)\s+(?:my\s+|the\s+|this\s+)?(?:cart|bag|basket)\b/i.test(text)) return { type: "review_cart" }
-
-  const change = text.match(/^(add|put|remove|delete|take)\s+(.+?)\s+(?:to|in|into|from|out of)\s+(?:my\s+|the\s+)?(?:cart|bag|basket)$/i)
-  if (change) {
-    const removing = /^(remove|delete|take)$/i.test(change[1])
-    const query = change[2]
-    const pool = removing ? context.products.filter(p => context.cartIds.includes(p.id)) : context.products
-    const shown = fromShown(query, removing ? context.cartIds : context.shownIds)
-    const matches = shown ? pool.filter(p => p.id === shown) : findProducts(query, pool)
-    if (!matches.length) return { type: "not_found", query }
-    if (matches.length > 1) return { type: "choose", query, productIds: matches.slice(0, 3).map(p => p.id) }
-    return { type: removing ? "remove" : "add", productId: matches[0].id }
-  }
-
-  const compare = text.match(/^compare\s+(.+)$/i)
-  return compare ? compareTarget(compare[1], context) : null
+  const text = normalize(input).replace(/[.!?]+$/, "").replace(/^(?:please\s+|can you\s+|could you\s+)+/, "").replace(/\s+please$/, "")
+  const compare = text.match(/^compare\s+(.+)$/)
+  if (compare) return compareTarget(compare[1], context)
+  return understand(input, context)
 }
 
 export type CompareRow = { label: string; values: string[]; differs: boolean }
@@ -105,7 +65,7 @@ export function reviewCart(lines: Array<{ productId: string; qty: number; unitPr
     const product = byId.get(line.productId)
     if (!product) return []
     const cheaper = products
-      .filter(p => p.kind === product.kind && !inCart.has(p.id) && available(p) && p.priceCents < line.unitPriceCents)
+      .filter(p => p.kind === product.kind && !inCart.has(p.id) && isAvailable(p) && p.priceCents < line.unitPriceCents)
       .sort((a, b) => b.priceCents - a.priceCents)[0]
     return [{ product, qty: line.qty, unitPriceCents: line.unitPriceCents, cheaper }]
   })

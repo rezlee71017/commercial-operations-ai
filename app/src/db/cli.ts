@@ -14,7 +14,9 @@ export function explain(e: unknown): string {
     cur = err.cause;
   }
   const all = lines.join(" ").toLowerCase();
-  const hint = all.includes("password authentication failed")
+  const hint = /db\.[a-z0-9]+\.supabase\.co/.test(all) && /enotfound|enetunreach|econnrefused|etimedout/.test(all)
+    ? "Hint: the direct db.<project>.supabase.co address needs IPv6. In Supabase click Connect and copy the Session pooler string instead."
+    : all.includes("password authentication failed")
     ? "Hint: wrong database password. Reset it in Supabase (Database settings) and use letters and digits only."
     : all.includes("tenant or user not found")
       ? "Hint: the user or region in the connection string is wrong. Copy it again from Supabase > Connect."

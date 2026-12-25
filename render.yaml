@@ -11,6 +11,10 @@ services:
     dockerContext: ./app
     autoDeploy: true
     envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_AUTO_SETUP
+        value: "true"
       - key: GEMINI_API_KEY
         sync: false
       - key: AI_SERVICE_URL

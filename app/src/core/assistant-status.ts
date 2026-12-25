@@ -18,7 +18,7 @@ export async function checkAssistantService(
     if (!response.ok) return "offline"
     const body: unknown = await response.json().catch(() => null)
     return typeof body === "object" && body !== null && "status" in body && body.status === "ok" &&
-      "providers" in body && Array.isArray(body.providers) && body.providers.some(provider => typeof provider === "string")
+      "providers" in body && Array.isArray(body.providers) && body.providers.some(provider => typeof provider === "string" && provider !== "local-nlu")
       ? "online"
       : "offline"
   } catch {

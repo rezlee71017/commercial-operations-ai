@@ -9,16 +9,17 @@ const context: ActionContext = { products, shownIds: [first.id, second.id], sele
 
 describe("chat actions", () => {
   it("adds a named product and resolves 'the second one'", () => {
-    expect(parseChatAction(`Please add ${first.name} to my cart.`, context)).toEqual({ type: "add", productId: first.id })
-    expect(parseChatAction("add the second one to cart", context)).toEqual({ type: "add", productId: second.id })
+    expect(parseChatAction(`Please add ${first.name} to my cart.`, context)).toMatchObject({ type: "add", items: [{ productId: first.id, qty: 1 }] })
+    expect(parseChatAction("add the second one to cart", context)).toMatchObject({ type: "add", items: [{ productId: second.id, qty: 1 }] })
   })
   it("asks instead of guessing when several products match", () => {
     const action = parseChatAction(`add ${first.kind} to my cart`, context)
-    expect(action?.type).toBe("choose")
+    expect(action?.type === "add" && action.choose.length).toBe(1)
   })
   it("removes only from what is in the cart", () => {
-    expect(parseChatAction("remove it from my bag", context)).toEqual({ type: "remove", productId: first.id })
-    expect(parseChatAction(`remove ${second.name} from my cart`, context)?.type).toBe("not_found")
+    expect(parseChatAction("remove it from my bag", context)).toMatchObject({ type: "remove", items: [{ productId: first.id, qty: 0 }] })
+    const miss = parseChatAction(`remove ${second.name} from my cart`, context)
+    expect(miss?.type === "remove" && miss.items.length).toBe(0)
   })
   it("compares named products, shown products and a product kind", () => {
     expect(parseChatAction(`compare ${first.name} and ${second.name}`, context)).toEqual({ type: "compare", productIds: [first.id, second.id] })
@@ -27,7 +28,7 @@ describe("chat actions", () => {
     expect(byKind?.type === "compare" && byKind.productIds.length).toBe(2)
   })
   it("leaves open questions to the assistant", () => {
-    expect(parseChatAction("I need a setup for video calls under $500", context)).toBeNull()
+    expect(parseChatAction("why is this one better for video calls?", context)).toBeNull()
     expect(parseChatAction("add this to my setup", context)).toBeNull()
   })
   it("reviews the cart with real catalog prices", () => {
