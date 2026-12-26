@@ -20,14 +20,20 @@ No money, no payment card. Deadline is close. The site is finished and fixed fir
 
 Not verified: a live model, Windows run of the latest version, the Colab notebook.
 
-## Next, one small part per delivery
-1. **Fixes from your test** plus a live model check (`npm run doctor`).
-2. **Seller results:** plans created, added to bag, ordered; how often each offer was used.
-3. **Product pictures:** fill the store through the Image Studio.
-4. **UI redesign:** home page, one product card, remove duplicated old sections (uses the pictures).
-5. **Demo:** scenario page, reset button, report and video material.
-6. **Optional:** read-only catalog for outside agents (schema.org product data).
-7. **Last, only if time:** online database, then deployment.
+## Order of work (updated 2026-12-26)
+Customer side, then seller side with AI alongside both, then images, then UI redesign, then database, tests and deployment.
+
+| Step | Content | State |
+|---|---|---|
+| 1. Customer logic | Compatibility for every pair, gear memory, two distinct alerts (product price target, whole-setup total), list upload and download, shop filters, bulk price request | Delivered |
+| 2. Seller operations I | Products (Bulk CSV explained, file tools), overview periods (1d to 1y, applied on click) with insight charts, dismissible notices, command palette with common choices, labelled demo data so no screen is empty, fast Analytics | Next |
+| 3. Seller operations II | One flow for bundles, demand, promotions and approvals; CRM (customers, segments, follow-ups); clearer Rules and Settings; agent actions that wait for approval | Planned |
+| 4. AI for both sides | AI Mode shows the same tools, one memory, live model check, files and voice input, modular actions for later role-based access | Planned |
+| 5. Catalog and images | One catalog file to add, remove or replace products; then images | Planned |
+| 6. UI redesign | One setup flow instead of three, one floating button, rotating hero, account area | Planned |
+| 7. Release | Database if time allows, tests, deployment, repository tidy-up, report and demo | Planned |
+
+Rules for every step: no screen reloads or jumps, no empty demo screens (sample data is labelled), no control that does nothing.
 
 ## What the research changed
 Adopted: narrow positioning, compatibility inside recommendations, explainable suggestions, consent-based memory, seller approval, success measures (part 2).

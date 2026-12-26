@@ -5,6 +5,7 @@ import type { MerchantProduct } from "../../types"
 import { money } from "../../data/api"
 import { compatibilityNotes, createMission, missionTitle, planMission, withNeed, withOwned, withPick, withoutNeed, type Mission, type Style, type Taste } from "../../data/mission"
 import { applyOffers, type Offer } from "../../../../core/offers"
+import { downloadFile, readList, toCsv } from "../../data/files"
 import { productFallback } from "../../data/productImages"
 import { findSlots, normalize, slotOfKind, SLOTS } from "../../data/taxonomy"
 import { parseBudgetCents, understand } from "../../data/understand"
@@ -35,12 +36,22 @@ export function MissionStarter({ products, onChange }: { products: MerchantProdu
       <button type="submit" className="rz-btn-accent">Plan it</button>
     </form>
     <div className="mt-3 flex flex-wrap gap-2">{EXAMPLES.map(example => <button key={example} type="button" onClick={() => start(example)} className="rz-starter-chip">{example}</button>)}</div>
+    <label className="mt-3 inline-block cursor-pointer text-xs underline">Or upload a shopping list (.txt or .csv, one item per line)
+      <input type="file" accept=".txt,.csv,text/plain,text/csv" className="sr-only" onChange={async event => {
+        const file = event.target.files?.[0]; event.target.value = ""
+        if (!file) return
+        const list = readList((await file.text()).slice(0, 5000), products)
+        const mission = list.wanted.length ? createMission({ goal: `My list: ${file.name}`, wanted: list.wanted, onlyWanted: true }) : null
+        if (!mission) { setHint("I could not recognise any item in that file."); return }
+        setHint(list.unknown.length ? `Not recognised: ${list.unknown.slice(0, 5).join(", ")}` : ""); onChange(mission)
+      }} />
+    </label>
     {hint && <p role="status" className="mt-3 text-sm">{hint}</p>}
   </section>
 }
 
 /** The plan itself: one component for the store, the drawer and the assistant. */
-export function MissionBoard({ mission, products, onChange, onAdd, onView, busy, taste, offers = [] }: { taste?: Taste; offers?: Offer[]; mission: Mission; products: MerchantProduct[]; onChange: Change; onAdd: AddItems; onView?: (id: string) => void; busy?: boolean }) {
+export function MissionBoard({ mission, products, onChange, onAdd, onView, busy, taste, offers = [], onOwn }: { onOwn?: (slot: string) => void; taste?: Taste; offers?: Offer[]; mission: Mission; products: MerchantProduct[]; onChange: Change; onAdd: AddItems; onView?: (id: string) => void; busy?: boolean }) {
   const plan = planMission(mission, products, taste)
   const price = (id: string) => products.find(p => p.id === id)?.priceCents
   const chosen = plan.lines.map(l => ({ productId: l.product.id, qty: l.qty }))
@@ -70,8 +81,8 @@ export function MissionBoard({ mission, products, onChange, onAdd, onView, busy,
     {savings.applied.length > 0 && <p className="rz-offer">Store offer applied at checkout: {savings.applied.map(a => a.name).join(", ")}. You save {money(savings.savedCents)}, so you pay {money(plan.totalCents - savings.savedCents)}.</p>}
     {suggested.map(offer => <div key={offer.id} className="rz-offer flex flex-wrap items-center justify-between gap-2"><span>{offer.discountPct}% off {offer.items.map(i => products.find(p => p.id === i.productId)?.name).join(" + ")}</span><button type="button" className="rz-mini" onClick={() => change(offer.items.reduce((next, item) => withPick(next, item.productId, products), mission))}>Use this offer</button></div>)}
     {plan.lines.length > 1 && <details className="px-4 pt-3 text-xs text-[var(--rz-muted)]">
-      <summary className="cursor-pointer font-semibold">{fit.conflicts.length ? `Check before buying: ${fit.conflicts.length} recorded conflict${fit.conflicts.length > 1 ? "s" : ""}` : fit.confirmed.length ? `${fit.confirmed.length} pairing${fit.confirmed.length > 1 ? "s" : ""} confirmed by the catalog` : "Compatibility between these items is not recorded"}</summary>
-      <ul className="mt-2 space-y-1">{fit.conflicts.map(pair => <li key={pair} className="text-[var(--rz-orange)]">Conflict: {pair}</li>)}{fit.confirmed.map(pair => <li key={pair}>Works together: {pair}</li>)}<li>Pairs not listed here are unknown, so check the connectors.</li></ul>
+      <summary className="cursor-pointer font-semibold">{fit.conflicts.length ? `Check before buying: ${fit.conflicts.length} problem${fit.conflicts.length > 1 ? "s" : ""} found` : fit.conditions.length ? `Fits together, with ${fit.conditions.length} thing${fit.conditions.length > 1 ? "s" : ""} to check` : "No compatibility problems found"}</summary>
+      <ul className="mt-2 space-y-1">{fit.conflicts.map(t => <li key={t} className="text-[var(--rz-orange)]">{t}</li>)}{fit.works.map(t => <li key={t}>{t}</li>)}{fit.conditions.map(t => <li key={t}>{t}</li>)}<li>Worked out from listed specifications. Items not listed need no connection to each other.</li></ul>
     </details>}
     <ul className="rz-board-grid">
       {plan.lines.map((line, index) => <li key={line.product.id} className="rz-tile" style={{ animationDelay: `${index * 60}ms` }}>
@@ -83,7 +94,7 @@ export function MissionBoard({ mission, products, onChange, onAdd, onView, busy,
           <p className="mt-1 text-xs leading-5 text-[var(--rz-muted)]">{line.reason}</p>
           <div className="mt-auto flex flex-wrap gap-1 pt-3">
             <button type="button" className="rz-mini" disabled={!line.alternatives.length} aria-expanded={swapping === line.slot} onClick={() => setSwapping(swapping === line.slot ? "" : line.slot)}>Swap</button>
-            <button type="button" className="rz-mini" onClick={() => change(withOwned(mission, line.slot))}>I have one</button>
+            <button type="button" className="rz-mini" title="Saves it to your gear, so later plans skip it" onClick={() => { onOwn?.(line.slot); change(withOwned(mission, line.slot)) }}>I have one</button>
             <button type="button" className="rz-mini" onClick={() => change(withoutNeed(mission, line.slot))}>Remove</button>
           </div>
           {swapping === line.slot && <ul className="rz-swap">{line.alternatives.slice(0, 5).map(option => <li key={option.id}><button type="button" onClick={() => { setSwapping(""); change(withPick(mission, option.id, products)) }}><Photo src={option.imageUrl} alt="" fallbackSrc={productFallback(option.category)} className="h-9 w-9 shrink-0 rounded-md" /><span className="min-w-0 flex-1 truncate">{option.name}</span><strong className="tabular-nums">{money(option.priceCents)}</strong></button></li>)}</ul>}
@@ -95,6 +106,7 @@ export function MissionBoard({ mission, products, onChange, onAdd, onView, busy,
     <footer className="flex flex-wrap items-center gap-2 border-t border-[var(--rz-border)] p-4">
       <button type="button" className="rz-btn-accent" disabled={busy || !plan.lines.length} onClick={async () => setAdded(await onAdd(plan.lines.map(l => ({ productId: l.product.id, qty: l.qty }))) ? "ok" : "no")}>Add {plan.lines.length} items to bag</button>
       <select aria-label="Add something to the setup" value="" onChange={event => change(withNeed(mission, event.target.value))} className="rz-add-select"><option value="" disabled>Add an item…</option>{addable.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select>
+      <button type="button" className="rz-mini" onClick={() => downloadFile("rezalee-setup.csv", toCsv([["Item", "Product", "Qty", "Unit price (USD)"], ...plan.lines.map(l => [l.label, l.product.name, l.qty, l.product.priceCents / 100])]))}>Download list</button>
       <button type="button" className="ml-auto text-xs underline" onClick={() => onChange(null)}>Discard plan</button>
       {added && <p role="status" className="w-full text-xs">{added === "ok" ? "Added to your bag at current catalog prices." : "Could not add. Check stock and your bag."}</p>}
     </footer>

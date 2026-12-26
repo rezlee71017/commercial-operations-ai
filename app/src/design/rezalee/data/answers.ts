@@ -1,4 +1,5 @@
 import type { MerchantProduct } from "../types"
+import { checkFit, FIT_LABEL } from "./compatibility"
 import { normalize } from "./taxonomy"
 import { findProducts } from "./understand"
 
@@ -42,8 +43,8 @@ export function answerQuestion(input: string, products: MerchantProduct[], conte
 
   if (/compatible|work with|works with|fit with/.test(text) && items.length >= 2) {
     const [a, b] = items
-    const state = a.compatibility?.[b.id] ?? b.compatibility?.[a.id] ?? "unknown"
-    return { productIds: [a.id, b.id], text: state === "confirmed" ? `Yes. The catalog records ${a.name} and ${b.name} as compatible.` : state === "conflict" ? `No. The catalog records a conflict between ${a.name} and ${b.name}.` : `I don't know. The catalog has no compatibility record for ${a.name} with ${b.name}, so check the connectors before buying.` }
+    const fit = checkFit(a, b)
+    return { productIds: [a.id, b.id], text: `${a.name} and ${b.name}. ${FIT_LABEL[fit.state]}: ${fit.reason}` }
   }
   if (/difference|differ|versus|\bvs\b/.test(text) && items.length >= 2) return { comparisonIds: ids, text: "Here are the recorded differences. Rows that differ are in bold." }
 

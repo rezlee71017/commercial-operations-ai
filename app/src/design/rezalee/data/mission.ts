@@ -1,4 +1,5 @@
 import type { MerchantProduct } from "../types"
+import { checkFit } from "./compatibility"
 import { isAvailable, normalize, productsInSlot, slotById, slotOfKind } from "./taxonomy"
 
 /** A shopping mission: one goal shared by the store, product pages, bundles and the assistant. */
@@ -70,18 +71,21 @@ const tier = (length: number, style: Style) => (style === "saver" ? 0 : style ==
  */
 export type Taste = { likes?: string[]; avoids?: string[] }
 
-const relation = (a: MerchantProduct, b: MerchantProduct) => a.compatibility?.[b.id] ?? b.compatibility?.[a.id] ?? "unknown"
+const conflicting = (a: MerchantProduct, b: MerchantProduct) => checkFit(a, b).state === "no"
 
-/** What the catalog actually records about the chosen items working together. */
+/** How the chosen items fit each other. Pairs that need no connection are left out. */
 export function compatibilityNotes(lines: PlanLine[]) {
-  const confirmed: string[] = []
+  const works: string[] = []
+  const conditions: string[] = []
   const conflicts: string[] = []
   lines.forEach((a, i) => lines.slice(i + 1).forEach(b => {
-    const state = relation(a.product, b.product)
-    if (state === "unknown") return
-    ;(state === "confirmed" ? confirmed : conflicts).push(`${a.product.name} and ${b.product.name}`)
+    const fit = checkFit(a.product, b.product)
+    const pair = `${a.product.name} + ${b.product.name}`
+    if (fit.state === "works") works.push(`${pair}: ${fit.reason}`)
+    if (fit.state === "condition") conditions.push(`${pair}: if ${fit.reason}`)
+    if (fit.state === "no") conflicts.push(`${pair}: ${fit.reason}`)
   }))
-  return { confirmed, conflicts }
+  return { works, conditions, conflicts }
 }
 
 export function planMission(mission: Mission, products: MerchantProduct[], taste: Taste = {}): Plan {
@@ -103,7 +107,7 @@ export function planMission(mission: Mission, products: MerchantProduct[], taste
     const allowed = all.filter(p => !taste.avoids?.includes(p.brand))
     const liked = allowed.filter(p => taste.likes?.includes(p.brand))
     const preferred = liked.length ? liked : allowed
-    const fits = preferred.filter(p => !lines.some(l => relation(l.product, p) === "conflict"))
+    const fits = preferred.filter(p => !lines.some(l => conflicting(l.product, p)))
     const options = fits.length ? fits : preferred
     const picked = all.find(p => p.id === mission.picks[need.slot])
     const label = slotById(need.slot)?.label ?? need.slot
@@ -116,7 +120,7 @@ export function planMission(mission: Mission, products: MerchantProduct[], taste
   const required = pending.filter(p => !p.need.optional)
   let reserve = required.reduce((sum, p) => sum + p.options[0].priceCents * p.need.qty, 0)
   for (const { need, options: listed } of required) {
-    const free = listed.filter(p => !lines.some(l => relation(l.product, p) === "conflict"))
+    const free = listed.filter(p => !lines.some(l => conflicting(l.product, p)))
     const options = free.length ? free : listed
     const min = options[0].priceCents * need.qty
     reserve -= min

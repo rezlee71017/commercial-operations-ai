@@ -2,8 +2,10 @@ import type { MerchantProduct } from "../types"
 import { slotById } from "./taxonomy"
 
 /** What Rezalee remembers about the shopper: visible, editable, stored in this browser only. */
-export type Watch = { productId: string; kind: "price" | "stock"; priceCents: number }
-export type ShopperMemory = { budgetCents?: number; owned: string[]; likes: string[]; avoids: string[]; watches: Watch[] }
+export type Watch = { productId: string; kind: "price" | "stock"; priceCents: number; targetCents?: number }
+/** Watches the total of a whole plan, including seller offers. */
+export type SetupWatch = { totalCents: number }
+export type ShopperMemory = { budgetCents?: number; owned: string[]; likes: string[]; avoids: string[]; watches: Watch[]; setup?: SetupWatch }
 export const EMPTY_MEMORY: ShopperMemory = { owned: [], likes: [], avoids: [], watches: [] }
 
 export type MemoryPatch = { budgetCents?: number; own?: string[]; disown?: string[]; like?: string[]; avoid?: string[]; forgetBrands?: string[]; watch?: Watch[]; unwatch?: string[] }
@@ -14,6 +16,7 @@ export function remember(memory: ShopperMemory, patch: MemoryPatch): ShopperMemo
   const watched = new Set([...(patch.watch ?? []).map(w => w.productId), ...(patch.unwatch ?? [])])
   return {
     budgetCents: patch.budgetCents ?? memory.budgetCents,
+    setup: memory.setup,
     owned: union(memory.owned, patch.own).filter(s => !patch.disown?.includes(s)),
     likes: union(memory.likes, patch.like).filter(b => !drop.has(b) && !patch.avoid?.includes(b)),
     avoids: union(memory.avoids, patch.avoid).filter(b => !drop.has(b) && !patch.like?.includes(b)),
@@ -30,7 +33,7 @@ export function checkWatches(memory: ShopperMemory, products: MerchantProduct[])
     const product = products.find(p => p.id === watch.productId)
     if (!product) return []
     if (watch.kind === "stock") return product.stock > 0 ? [{ productId: product.id, text: `${product.name} is back in stock at ${money(product.priceCents)}.` }] : []
-    return product.priceCents < watch.priceCents ? [{ productId: product.id, text: `${product.name} dropped from ${money(watch.priceCents)} to ${money(product.priceCents)}.` }] : []
+    return (watch.targetCents ? product.priceCents <= watch.targetCents : product.priceCents < watch.priceCents) ? [{ productId: product.id, text: `${product.name} dropped from ${money(watch.priceCents)} to ${money(product.priceCents)}.` }] : []
   })
 }
 
