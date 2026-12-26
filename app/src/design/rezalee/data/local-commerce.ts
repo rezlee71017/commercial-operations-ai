@@ -25,7 +25,11 @@ export type LocalQuoteRequest = {
   productIds: string[]
   quantities: Record<string, number>
   notes: string
-  status: "submitted" | "reviewing" | "quoted" | "closed"
+  status: "submitted" | "reviewing" | "quoted" | "accepted" | "declined" | "closed"
+  /** Discount the buyer asks for, the seller's offer, and the seller's message. */
+  targetPct?: number
+  offerPct?: number
+  sellerNote?: string
   createdAt: string
   isSynthetic: false
 }

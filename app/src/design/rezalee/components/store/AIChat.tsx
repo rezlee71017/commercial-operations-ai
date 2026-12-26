@@ -19,6 +19,7 @@ import { MissionBoard } from "../mission/Mission"
 import { withNeed, withOwned, withoutNeed, type Mission } from "../../data/mission"
 import { findSlots, normalize } from "../../data/taxonomy"
 import { answerQuestion } from "../../data/answers"
+import { modelAction } from "../../data/intent-model"
 import { describeMemory, type MemoryPatch, type ShopperMemory } from "../../data/memory"
 import { planMission } from "../../data/mission"
 import type { Offer } from "../../../../core/offers"
@@ -232,7 +233,7 @@ export default function AIChat({
 
   useEffect(() => { document.title = "AI Mode · Rezalee" }, [])
 
-  const runAction = useCallback(async (conversationId: string, text: string, action: ChatAction) => {
+  const runAction = useCallback(async (conversationId: string, text: string, action: ChatAction, note?: string) => {
     const stamp = Date.now()
     const reply: Msg = { id: `a-${stamp}`, role: "assistant" }
     const name = (id: string) => byId.get(id)?.name ?? id
@@ -309,6 +310,7 @@ export default function AIChat({
       } else {
         reply.text = `I could not find “${action.query}” there. Try the product name as it is shown in the store.`
       }
+      if (note) reply.text = `${reply.text ?? ""}\n${note}`
       appendMessages(conversationId, [reply])
     } finally {
       busyRef.current = false
@@ -331,6 +333,9 @@ export default function AIChat({
       appendMessages(conversationId, [{ id: `u-${Date.now()}`, role: "user", text }, { id: `a-${Date.now()}`, role: "assistant", ...answer }])
       return
     }
+    // Free phrasing the rules missed: ask the locally trained model before the online assistant.
+    const guessed = modelAction(text, { products, shownIds: lastShown?.productIds ?? [], selectedIds: selectedCompareIds, cartIds: cartLines.map(line => line.productId), mission })
+    if (guessed) { await runAction(conversationId, text, guessed.action, `Understood by Rezalee's own intent model (${Math.round(guessed.confidence * 100)}% sure).`); return }
     busyRef.current = true
     const controller = new AbortController()
     requestController.current = controller

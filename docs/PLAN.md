@@ -20,6 +20,12 @@ No money, no payment card. Deadline is close. The site is finished and fixed fir
 
 Not verified: a live model, Windows run of the latest version, the Colab notebook.
 
+## Added 2026-12-26
+- Bundle builder rebuilt on the shared planner (goal, budget, tier, swap, owned items, live fit checks).
+- Bulk price: published volume tiers, seller offer checked against margin rules, buyer accepts or declines (browser-only demo; offer prices are not applied at checkout).
+- Own intent classifier (`ai-service/intent/train.py`): 23/28 on held-out phrasings, synthetic training text; runs in the browser when command rules miss.
+- Wishlist and account icons replaced.
+
 ## Order of work (updated 2026-12-26)
 Customer side, then seller side with AI alongside both, then images, then UI redesign, then database, tests and deployment.
 

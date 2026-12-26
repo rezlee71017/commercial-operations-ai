@@ -1,4 +1,4 @@
-export type IconName = "aperture" | "arrow" | "bag" | "check" | "chevron" | "close" | "compare" | "command" | "grid" | "inventory" | "package" | "menu" | "minus" | "plus" | "search" | "settings" | "shield" | "spark" | "timeline" | "user"
+export type IconName = "aperture" | "arrow" | "bag" | "check" | "chevron" | "close" | "compare" | "command" | "grid" | "inventory" | "package" | "menu" | "minus" | "plus" | "search" | "settings" | "shield" | "spark" | "timeline" | "user" | "heart"
 
 export default function Icon({
   name,
@@ -103,10 +103,12 @@ export default function Icon({
     ),
     user: (
       <>
-        <circle cx="12" cy="8" r="4" />
-        <path d="M4 21a8 8 0 0 1 16 0" />
+        <circle cx="12" cy="12" r="9.2" />
+        <circle cx="12" cy="9.6" r="3.1" />
+        <path d="M5.9 18.6a7 7 0 0 1 12.2 0" />
       </>
     ),
+    heart: <path d="M12 20.3S3.5 15.4 3.5 9.2A4.7 4.7 0 0 1 12 6.4a4.7 4.7 0 0 1 8.5 2.8c0 6.2-8.5 11.1-8.5 11.1Z" />,
   }
   return (
     <svg

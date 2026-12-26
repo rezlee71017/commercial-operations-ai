@@ -1,0 +1,28 @@
+show_cart	whats sitting in my basket right now
+show_cart	remind me what i put in there
+show_cart	can i peek at the stuff i chose
+show_cart	show the items i selected
+review_cart	sanity check the stuff in my basket
+review_cart	anything i overlooked before paying
+review_cart	is my order missing a cable or something
+review_cart	have a look over my bag for mistakes
+checkout	ok im done lets pay
+checkout	i would like to settle up
+checkout	time to purchase these
+checkout	get me to the payment page
+build_setup	i want to start a podcast what gear should i get
+build_setup	help me create a comfy workstation
+build_setup	set me up for flying a lot
+build_setup	my desk is empty plan something for coding
+find_product	id like to see some keyboards
+find_product	is there a decent webcam here
+find_product	hunting for wireless earbuds
+find_product	what monitors have you got
+watch	message me if this headset price falls
+watch	let me know once the laptop is cheaper
+watch	keep tabs on that speaker for me
+watch	alert me when the dock returns to stock
+show_memory	what info about me have you kept
+show_memory	what do you know about me
+show_memory	display the preferences you recorded
+show_memory	which gear did i tell you i have

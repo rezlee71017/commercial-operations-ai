@@ -34,8 +34,8 @@ describe("setup helper components (server render smoke test)", () => {
   })
   it("bundle section renders the quiz and the deal-breaker bar on first load", () => {
     const html = render(createElement(BundleSection, { products, proposal: bundle, rules: { minMarginPct: 20, maxDiscountPct: 15 }, onAddToCart: () => true }))
-    expect(html).toContain("Not sure where to start?")
-    expect(html).toContain("Deal-breakers")
+    expect(html).toContain("Pick a goal. Shape the setup.")
+    expect(html).toContain("Budget")
   })
   it("product detail shows a glossary hint for ANC and an upgrade section when a pricier same-kind product exists", () => {
     const headphone = products.find(product => product.id === "a1")!
