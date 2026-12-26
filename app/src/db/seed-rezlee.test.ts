@@ -3,7 +3,7 @@ import { toPublicProduct } from "../core/public";
 import { rezleeProducts } from "../data/rezlee-catalog";
 import { createDb } from "./client";
 import { loadCatalog, loadCategories } from "./repo";
-import { seedRezleeIfEmpty } from "./seed-rezlee";
+import { addNewCatalogProducts, seedRezleeIfEmpty } from "./seed-rezlee";
 import { orders } from "./schema";
 
 describe("Rezalee catalog seed", () => {
@@ -11,11 +11,12 @@ describe("Rezalee catalog seed", () => {
     const db = await createDb();
     expect(await seedRezleeIfEmpty(db)).toBe(true);
     expect(await seedRezleeIfEmpty(db)).toBe(false);
+    expect(await addNewCatalogProducts(db)).toBe(0);
 
     const catalog = await loadCatalog(db);
-    expect(catalog).toHaveLength(160);
+    expect(catalog).toHaveLength(180);
     expect(catalog).toHaveLength(rezleeProducts.length);
-    expect(await loadCategories(db)).toHaveLength(12);
+    expect(await loadCategories(db)).toHaveLength(13);
     expect(catalog.every((p) => p.imageUrl?.startsWith("https://") || p.imageUrl?.startsWith("/products/"))).toBe(true);
     expect(catalog.every((p) => p.isSynthetic)).toBe(true);
     expect(catalog.some((p) => (p.compatibleWith ?? []).length > 0)).toBe(true);

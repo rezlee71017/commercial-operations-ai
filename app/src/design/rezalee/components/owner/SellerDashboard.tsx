@@ -1,9 +1,10 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import type { MerchantProduct } from "../../types"
 import { money } from "../../data/api"
+import { sampleOrders } from "../../data/simulate"
 import { withOperatorToken } from "@/core/operator-auth-client"
 import { Card, EmptyState } from "../shared/UI"
 
@@ -21,7 +22,8 @@ function parseOrderRows(value:unknown):Order[]{
 }
 const chartColors=["var(--rz-chart-1)","var(--rz-chart-2)","var(--rz-chart-4)","var(--rz-chart-5)","var(--rz-chart-6)"]
 export default function SellerDashboard({operatorToken,products,onOpenOrders}:{operatorToken:string;products:MerchantProduct[];onOpenOrders:()=>void}){
-  const [period,setPeriod]=useState<7|30|90>(30)
+  const [period,setPeriod]=useState(30)
+  const [sample,setSample]=useState(true)
   const [reload,setReload]=useState(0)
   const requestKey=`${operatorToken}|${reload}`
   const [result,setResult]=useState<{key:string;orders:Order[];error:string;now:number}>(()=>({key:"",orders:[],error:"",now:Date.now()}))
@@ -35,7 +37,9 @@ export default function SellerDashboard({operatorToken,products,onOpenOrders}:{o
     return()=>{active=false}
   },[operatorToken,requestKey])
   const now=result.now;const dayMs=86400000
-  const liveOrders=orders.filter(order=>!order.isSynthetic&&order.source!=="demo-customer-checkout"&&Number.isFinite(Date.parse(order.createdAt)))
+  const recorded=orders.filter(order=>!order.isSynthetic&&order.source!=="demo-customer-checkout"&&Number.isFinite(Date.parse(order.createdAt)))
+  const simulated=useMemo(()=>sampleOrders(products,now),[products,now])
+  const liveOrders:Order[]=sample?simulated:recorded
   const current=liveOrders.filter(order=>now-Date.parse(order.createdAt)<period*dayMs&&Date.parse(order.createdAt)<=now)
   const previous=liveOrders.filter(order=>now-Date.parse(order.createdAt)>=period*dayMs&&now-Date.parse(order.createdAt)<period*2*dayMs)
   const sum=(rows:Order[])=>rows.reduce((total,order)=>total+order.totalCents,0)
@@ -46,9 +50,10 @@ export default function SellerDashboard({operatorToken,products,onOpenOrders}:{o
   const previousAverage=previous.length?Math.round(previousRevenue/previous.length):0
   const averageDelta=pct(currentAverage,previousAverage)
   const trend=(()=>{
-    const rows=Array.from({length:period},(_,index)=>{const date=new Date(now-(period-1-index)*dayMs);return{key:date.toISOString().slice(0,10),date:date.toLocaleDateString(undefined,{month:"short",day:"numeric"}),revenueCents:0,orders:0}})
-    const byKey=new Map(rows.map(row=>[row.key,row]))
-    for(const order of current){const key=new Date(order.createdAt).toISOString().slice(0,10);const item=byKey.get(key);if(item){item.revenueCents+=order.totalCents;item.orders++}}
+    const step=period===1?dayMs/24:period<=90?dayMs:dayMs*7
+    const count=Math.ceil(period*dayMs/step)
+    const rows=Array.from({length:count},(_,index)=>{const date=new Date(now-(count-1-index)*step);return{date:period===1?date.toLocaleTimeString(undefined,{hour:"numeric"}):date.toLocaleDateString(undefined,{month:"short",day:"numeric"}),revenueCents:0,orders:0}})
+    for(const order of current){const item=rows[count-1-Math.floor((now-Date.parse(order.createdAt))/step)];if(item){item.revenueCents+=order.totalCents;item.orders++}}
     return rows
   })()
   const productTotals=new Map<string,number>()
@@ -60,9 +65,9 @@ export default function SellerDashboard({operatorToken,products,onOpenOrders}:{o
   const pctText=(value:number|null)=>value===null?"No prior-period baseline":`${value>0?"+":""}${value.toFixed(1)}% vs previous ${period} days`
   const panel="rounded-2xl border border-[var(--rz-border)] bg-[var(--rz-surface)] p-4 md:p-5"
   return <section className="mb-6 space-y-4">
-    <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-xl font-semibold">Performance dashboard</h2><p className="mt-1 text-xs text-[var(--rz-muted)]">Verified order records only. Historical examples and preview checkout are excluded from revenue KPIs.</p></div><div className="flex items-center gap-2"><label className="text-xs text-[var(--rz-muted)]">Period<select value={period} onChange={event=>setPeriod(Number(event.target.value) as 7|30|90)} className="ml-2 min-h-10 rounded-lg border border-[var(--rz-border)] bg-[var(--rz-bg)] px-3 text-xs"><option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option></select></label><button onClick={()=>setReload(value=>value+1)} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs">Refresh</button></div></div>
+    <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-xl font-semibold">Performance dashboard</h2><p className="mt-1 text-xs text-[var(--rz-muted)]">{sample?"Simulated sample orders for demonstration. Switch to see recorded orders only.":"Verified order records only; preview checkout is excluded."}</p></div><div className="flex items-center gap-2"><div role="group" aria-label="Period" className="flex flex-wrap gap-1">{([[1,"1D"],[7,"1W"],[30,"1M"],[90,"3M"],[180,"6M"],[365,"1Y"]] as const).map(([days,label])=><button key={label} type="button" aria-pressed={period===days} onClick={()=>setPeriod(days)} className={`min-h-9 rounded-lg border px-3 text-xs ${period===days?"border-[var(--rz-orange)] bg-[var(--rz-orange-soft)] font-semibold":"border-[var(--rz-border)]"}`}>{label}</button>)}</div><button type="button" aria-pressed={sample} onClick={()=>setSample(value=>!value)} className="min-h-9 rounded-lg border border-[var(--rz-border)] px-3 text-xs">{sample?"Showing sample data":"Showing recorded orders"}</button><button onClick={()=>setReload(value=>value+1)} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs">Refresh</button></div></div>
     {loading?<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[1,2,3,4].map(item=><div key={item} className="h-28 animate-pulse rounded-2xl bg-[var(--rz-border)]/50"/>)}</div>:error?<EmptyState title="Dashboard data unavailable" description={error}/> : <>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[["Revenue",current.length?money(currentRevenue):"—",current.length?pctText(revenueDelta):"No verified orders in this period"],["Orders",current.length?String(current.length):"—",current.length?pctText(orderDelta):"No verified orders in this period"],["Average order",current.length?money(currentAverage):"—",current.length?pctText(averageDelta):"No verified orders in this period"],["Excluded records",String(orders.length-liveOrders.length),"Not included in commercial KPIs"]].map(([label,value,note])=><Card key={label} className="p-4"><p className="text-xs text-[var(--rz-muted)]">{label}</p><p className="my-3 font-display text-3xl font-semibold tabular-nums">{value}</p><p className="text-[10px] text-[var(--rz-muted)]">{note}</p></Card>)}</div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[["Revenue",current.length?money(currentRevenue):"—",current.length?pctText(revenueDelta):"No verified orders in this period"],["Orders",current.length?String(current.length):"—",current.length?pctText(orderDelta):"No verified orders in this period"],["Average order",current.length?money(currentAverage):"—",current.length?pctText(averageDelta):"No verified orders in this period"],["Units sold",String(current.reduce((t,o)=>t+o.items.reduce((n,l)=>n+l.qty,0),0)),sample?"Sample data":"Recorded orders"]].map(([label,value,note])=><Card key={label} className="p-4"><p className="text-xs text-[var(--rz-muted)]">{label}</p><p className="my-3 font-display text-3xl font-semibold tabular-nums">{value}</p><p className="text-[10px] text-[var(--rz-muted)]">{note}</p></Card>)}</div>
       {current.length===0?<EmptyState title="No verified orders in this period" description="Dashboard revenue and product rankings appear after verified orders are recorded. Historical examples and preview checkouts are intentionally excluded."/>:<div className="grid gap-4 xl:grid-cols-[1.4fr_1fr]"><Card className={panel}><h3 className="font-semibold">Revenue & order volume</h3><div className="mt-3 h-72"><ResponsiveContainer width="100%" height="100%"><ComposedChart data={trend}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="date" tick={{fontSize:10}}/><YAxis yAxisId="revenue" tick={{fontSize:10}} tickFormatter={value=>money(Number(value))}/><YAxis yAxisId="orders" orientation="right" allowDecimals={false} tick={{fontSize:10}}/><Tooltip/><Legend/><Area yAxisId="revenue" dataKey="revenueCents" name="Revenue" fill="var(--rz-chart-1)" fillOpacity={0.14} stroke="var(--rz-chart-1)"/><Bar yAxisId="orders" dataKey="orders" name="Orders" fill="var(--rz-chart-2)"/></ComposedChart></ResponsiveContainer></div></Card><Card className={panel}><h3 className="font-semibold">Category mix</h3><div className="mt-3 h-72"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={categoryMix} dataKey="units" nameKey="category" innerRadius={55} outerRadius={95} paddingAngle={2}>{categoryMix.map((item,index)=><Cell key={item.category} fill={chartColors[index%chartColors.length]}/>)}</Pie><Tooltip/><Legend/></PieChart></ResponsiveContainer></div></Card></div>}
       <div className="grid gap-4 xl:grid-cols-2"><Card className={panel}><h3 className="font-semibold">Top products by units</h3>{topProducts.length?<div className="mt-3 h-64"><ResponsiveContainer width="100%" height="100%"><BarChart data={topProducts} layout="vertical" margin={{left:10,right:16}}><CartesianGrid strokeDasharray="3 3" horizontal={false}/><XAxis type="number" allowDecimals={false}/><YAxis type="category" dataKey="name" width={130} tick={{fontSize:10}}/><Tooltip/><Bar dataKey="units" name="Units" fill="var(--rz-chart-1)" radius={[0,5,5,0]}/></BarChart></ResponsiveContainer></div>:<EmptyState>No product line data in this period.</EmptyState>}</Card><Card className={panel}><div className="flex items-center justify-between gap-3"><h3 className="font-semibold">Recent orders</h3><button onClick={onOpenOrders} className="min-h-9 text-xs text-[var(--rz-orange)]">All orders →</button></div>{recent.length?<div className="mt-3 space-y-3">{recent.map(order=><div key={order.id} className="flex items-center justify-between gap-3 border-b border-[var(--rz-border)] pb-2 last:border-0"><div className="min-w-0"><p className="truncate text-xs font-medium">{order.id}</p><p className="mt-1 text-[10px] text-[var(--rz-muted)]">{new Date(order.createdAt).toLocaleString()} · {order.status.replaceAll("_"," ")}</p></div><strong className="text-sm">{money(order.totalCents)}</strong></div>)}</div>:<EmptyState>No order history available.</EmptyState>}</Card></div>
     </>}

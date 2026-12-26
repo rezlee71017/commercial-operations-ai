@@ -1,31 +1,41 @@
 import { useMemo, useState } from "react"
 import type { MerchantProduct, Proposal, Rules } from "../../types"
 import { money } from "../../data/api"
+import { usePersistedState } from "../../hooks/usePersistedState"
+import { isSavedSetups, type SavedSetup } from "../../data/saved"
 import { productFallback } from "../../data/productImages"
-import { compatibilityNotes, createMission, planMission, SCENARIOS, withNeed, withoutNeed, withOwned, withPick, type Mission, type Style } from "../../data/mission"
+import { compatibilityNotes, createMission, planMission, SCENARIOS, withNeed, withoutNeed, withOwned, withPick, type Mission, type Style, type Taste } from "../../data/mission"
 import { SLOTS, slotById, productsInSlot } from "../../data/taxonomy"
 import { Button, Photo } from "../shared/UI"
+
+export type SharedPlan = { mission: Mission | null; setMission: (next: Mission) => void; taste: Taste; owned: string[]; own: (slot: string) => void }
 
 const STYLES: Array<{ id: Style; label: string }> = [{ id: "saver", label: "Saver" }, { id: "balanced", label: "Balanced" }, { id: "premium", label: "Pro" }]
 const card = "rounded-2xl border border-[var(--rz-border)] bg-[var(--rz-surface)]"
 const chip = (on: boolean) => `min-h-9 rounded-full border px-3 text-xs ${on ? "border-[var(--rz-green)] bg-[var(--rz-green-soft)] font-semibold text-[var(--rz-green)]" : "border-[var(--rz-border)] text-[var(--rz-muted)]"}`
 const start = (scenario: string, budget: number, style: Style, owned: string[] = []) => createMission({ goal: scenario, scenario, budgetCents: budget * 100, style, owned })
 
-export default function BundleSection({ products, proposal, onAddToCart }: {
+export default function BundleSection({ products, proposal, onAddToCart, plan: shared }: {
+  plan?: SharedPlan
   products: MerchantProduct[]
   proposal: Proposal
   rules: Rules
   onAddToCart: (proposal: Proposal) => Promise<boolean> | boolean
 }) {
-  const [mission, setMission] = useState<Mission | null>(() => start("desk", 600, "balanced"))
-  const [budget, setBudget] = useState(600)
+  const [local, setLocal] = useState<Mission | null>(() => start("desk", 600, "balanced"))
+  const mission = shared?.mission ?? local
+  const setMission = shared?.setMission ?? setLocal
+  const budget = Math.round((mission?.budgetCents ?? 60000) / 100)
+  const [saved, setSaved] = usePersistedState<SavedSetup[]>("savedSetups", [], isSavedSetups)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState("")
-  const plan = useMemo(() => mission ? planMission(mission, products) : null, [mission, products])
+  const taste = shared?.taste
+  const plan = useMemo(() => mission ? planMission(mission, products, taste) : null, [mission, products, taste])
   if (!mission || !plan) return null
 
   const change = (next: Mission) => { setMission(next); setNotice("") }
-  const changeBudget = (value: number) => { setBudget(value); change({ ...mission, budgetCents: Math.max(1, value) * 100 }) }
+  const changeBudget = (value: number) => change({ ...mission, budgetCents: Math.max(1, value) * 100 })
+  const save = () => { setSaved(current => [{ id: `setup-${current.length}-${plan.totalCents}`, name: `${title} · ${money(plan.totalCents)}`, items: plan.lines.map(l => ({ productId: l.product.id, qty: l.qty })) }, ...current].slice(0, 12)); setNotice("Saved. Open the heart icon to find it.") }
   const notes = compatibilityNotes(plan.lines)
   const used = budget > 0 ? Math.min(100, Math.round(plan.totalCents / (budget * 100) * 100)) : 100
   const title = SCENARIOS.find(s => s.id === mission.scenario)?.title ?? "Your setup"
@@ -43,10 +53,10 @@ export default function BundleSection({ products, proposal, onAddToCart }: {
       <p className="text-xs font-semibold uppercase tracking-[.18em] text-[var(--rz-orange)]">Bundle builder</p>
       <h2 className="mt-2 font-display text-3xl font-medium tracking-tight sm:text-4xl">Pick a goal. Shape the setup.</h2>
 
-      <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">{SCENARIOS.map(s => {
+      <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-9">{SCENARIOS.map(s => {
         const cover = productsInSlot(s.core[0], products)[0]
         const on = mission.scenario === s.id
-        return <button key={s.id} type="button" aria-pressed={on} onClick={() => { const next = start(s.id, budget, mission.style, mission.owned); if (next) change(next) }} className={`${card} overflow-hidden p-2 text-left transition ${on ? "!border-[var(--rz-orange)] ring-1 ring-[var(--rz-orange)]" : ""}`}>{cover && <Photo src={cover.imageUrl} alt="" fallbackSrc={productFallback(cover.category)} className="aspect-[4/3] w-full rounded-lg" />}<span className="mt-2 block text-xs font-semibold">{s.title}</span></button>
+        return <button key={s.id} type="button" aria-pressed={on} onClick={() => { const next = start(s.id, budget, mission.style, [...new Set([...mission.owned, ...(shared?.owned ?? [])])]); if (next) change(next) }} className={`${card} overflow-hidden p-2 text-left transition ${on ? "!border-[var(--rz-orange)] ring-1 ring-[var(--rz-orange)]" : ""}`}>{cover && <Photo src={cover.imageUrl} alt="" fallbackSrc={productFallback(cover.category)} className="aspect-[4/3] w-full rounded-lg" />}<span className="mt-2 block text-xs font-semibold">{s.title}</span></button>
       })}</div>
 
       <div className={`${card} mt-4 flex flex-wrap items-center gap-6 p-4`}>
@@ -57,7 +67,7 @@ export default function BundleSection({ products, proposal, onAddToCart }: {
       <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_340px]">
         <div className="min-w-0 space-y-3">
           {plan.lines.map(line => <article key={line.slot} className={`${card} p-4`}>
-            <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold">{line.label}{line.optional && <span className="ml-2 text-xs font-normal text-[var(--rz-muted)]">extra</span>}</p><div className="flex gap-3 text-xs"><button type="button" onClick={() => change(withOwned(mission, line.slot))} className="underline">I have one</button><button type="button" onClick={() => change(withoutNeed(mission, line.slot))} className="text-[var(--rz-danger)] underline">Remove</button></div></div>
+            <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold">{line.label}{line.optional && <span className="ml-2 text-xs font-normal text-[var(--rz-muted)]">extra</span>}</p><div className="flex gap-3 text-xs"><button type="button" onClick={() => { shared?.own(line.slot); change(withOwned(mission, line.slot)) }} className="underline">I have one</button><button type="button" onClick={() => change(withoutNeed(mission, line.slot))} className="text-[var(--rz-danger)] underline">Remove</button></div></div>
             <p className="mt-1 text-xs text-[var(--rz-muted)]">{line.reason}</p>
             <div className="rz-scrollbar-hidden mt-3 flex gap-2 overflow-x-auto pb-1">{[line.product, ...line.alternatives].sort((a, b) => a.priceCents - b.priceCents).map(p => <button key={p.id} type="button" aria-pressed={p.id === line.product.id} onClick={() => change(withPick(mission, p.id, products))} className={`w-40 shrink-0 rounded-xl border p-2 text-left ${p.id === line.product.id ? "border-[var(--rz-orange)] bg-[var(--rz-orange-soft)]" : "border-[var(--rz-border)] bg-[var(--rz-bg)]"}`}><Photo src={p.imageUrl} alt="" fallbackSrc={productFallback(p.category)} className="aspect-square w-full rounded-lg" /><span className="mt-2 line-clamp-2 block text-xs">{p.name}</span><strong className="mt-1 block text-sm">{money(p.priceCents)}</strong></button>)}</div>
           </article>)}
@@ -74,6 +84,7 @@ export default function BundleSection({ products, proposal, onAddToCart }: {
           {notes.conditions.slice(0, 3).map(n => <p key={n} className="mt-2 text-xs text-[var(--rz-muted)]">! {n}</p>)}
           {notes.works.slice(0, 3).map(n => <p key={n} className="mt-2 text-xs text-[var(--rz-green)]">✓ {n}</p>)}
           <Button block className="mt-4" disabled={busy || !plan.lines.length || plan.overByCents > 0 || notes.conflicts.length > 0} onClick={() => void add()}>{busy ? "Adding…" : `Add ${plan.lines.length} items to bag`}</Button>
+          <button type="button" disabled={!plan.lines.length || saved.some(x => x.name === `${title} · ${money(plan.totalCents)}`)} onClick={save} className="mt-2 min-h-10 w-full rounded-lg border border-[var(--rz-border)] text-xs disabled:opacity-40">Save setup</button>
           {notice && <p role="status" className="mt-3 text-xs">{notice}</p>}
           <p className="mt-2 text-[10px] text-[var(--rz-muted)]">Listed catalog prices. The store re-checks price and stock when you add.</p>
         </aside>

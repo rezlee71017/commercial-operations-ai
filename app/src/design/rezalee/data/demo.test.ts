@@ -39,8 +39,8 @@ describe("Rezalee catalog", () => {
     for (const product of products) for (const compatibleId of product.compatibleWith) expect(ids.has(compatibleId), `${product.id} -> ${compatibleId}`).toBe(true)
   })
 
-  it("contains the expanded 160-model electronics catalog", () => {
-    expect(products).toHaveLength(160)
+  it("contains 160 electronics models and 20 connected appliances", () => {
+    expect(products).toHaveLength(180)
     expect(products.filter(product => product.category === "Phones")).toHaveLength(16)
     expect(products.filter(product => product.category === "Tablets")).toHaveLength(10)
     expect(products.filter(product => product.category === "Laptops")).toHaveLength(12)

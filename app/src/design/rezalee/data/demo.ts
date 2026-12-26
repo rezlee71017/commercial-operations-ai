@@ -1,5 +1,6 @@
 import type { MerchantProduct, Proposal, Rules, RuleCheck, PublicProduct, Compatibility } from "../types"
 import { productImage } from "./productImages"
+import { homeTechProducts, HOME_TECH_CATEGORY } from "../../../data/home-tech"
 
 export const photo = (id: string, width = 900) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${width}&q=85`
 export const heroImage = "/products/a1.webp"
@@ -26,6 +27,7 @@ export const categories = [
   "Phones",
   "Tablets",
   "Laptops",
+  HOME_TECH_CATEGORY,
 ]
 
 type CatalogRow = {
@@ -249,7 +251,10 @@ function toProduct(row: CatalogRow): MerchantProduct {
   }
 }
 
-export const products: MerchantProduct[] = rows.map(toProduct)
+// Connected appliances have one definition, shared with the database seed.
+const homeTech: MerchantProduct[] = homeTechProducts.map(({ compatibleWith, ...p }) => ({ ...p, imageUrl: productImage(p.id) ?? p.imageUrl, isSynthetic: true, compatibleWith, complementaryWith: compatibleWith, compatibility: {} }))
+
+export const products: MerchantProduct[] = [...rows.map(toProduct), ...homeTech]
 
 export const defaultRules: Rules = { minMarginPct: 20, maxDiscountPct: 15 }
 

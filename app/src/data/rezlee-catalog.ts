@@ -1,5 +1,7 @@
 // Curated seed catalog for the Rezalee API. Sample catalog records are flagged isSynthetic by the seed loader. Money is integer cents.
 
+import { homeTechProducts, HOME_TECH_CATEGORY } from "./home-tech"
+
 export type RezleeProduct = {
   id: string;
   name: string;
@@ -28,10 +30,11 @@ export const rezleeCategories: string[] = [
   "Networking & Storage",
   "Phones",
   "Tablets",
-  "Laptops"
+  "Laptops",
+  HOME_TECH_CATEGORY
 ];
 
-export const rezleeProducts: RezleeProduct[] = [
+const coreProducts: RezleeProduct[] = [
   {
     "id": "a1",
     "name": "QuietForm H1",
@@ -4258,3 +4261,5 @@ export const rezleeProducts: RezleeProduct[] = [
     ]
   }
 ];
+
+export const rezleeProducts: RezleeProduct[] = [...coreProducts, ...homeTechProducts]

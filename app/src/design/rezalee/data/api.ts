@@ -65,7 +65,7 @@ export function mapApiProducts(payload: unknown, costById: Map<string, number>):
     const compat: Record<string, Compatibility> = {}
     for (const c of compatibleWith) compat[c] = "confirmed"
     out.push(deriveDynamicProductClaims({
-      id, name, brand, category, kind, priceCents, costCents, stock, imageUrl: productImage(id) ?? (imageUrl.startsWith("/products/") ? productFallback(category) : imageUrl),
+      id, name, brand, category, kind, priceCents, costCents, stock, imageUrl: productImage(id) ?? (imageUrl.startsWith("/products/kinds/") ? imageUrl : imageUrl.startsWith("/products/") ? productFallback(category) : imageUrl),
       isSynthetic: raw.isSynthetic === true,
       specs: specs as Record<string, string>,
       strengths, limitation, compatibleWith,

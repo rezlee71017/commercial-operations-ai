@@ -14,6 +14,8 @@ export type PersistedKey =
   | "compare"
   | "mission"
   | "shopper"
+  | "savedSetups"
+  | "savedPrices"
   | "storefront"
   | "workspace"
   | "assistant"

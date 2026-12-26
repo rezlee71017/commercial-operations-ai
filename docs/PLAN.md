@@ -26,6 +26,13 @@ Not verified: a live model, Windows run of the latest version, the Colab noteboo
 - Own intent classifier (`ai-service/intent/train.py`): 23/28 on held-out phrasings, synthetic training text; runs in the browser when command rules miss.
 - Wishlist and account icons replaced.
 
+## Stages (agreed 2026-12-26)
+1. Shared shopping context and shopper fixes. Done: shared plan between Bundles and the store, Saved vs Account, compare differences, out-of-stock buttons. Open: separate "For you" further.
+2. AI Mode: free chat (needs GEMINI_API_KEY in app/.env.local), rich outputs, eight distinct quick starts, memory.
+3. Seller. Done: periods 1D-1Y on labelled sample data, scenario-to-approval loop with simulated result, command shortcuts, dismissible notice, CSV help. Open: navigation regroup, CRM segments, analytics speed.
+4. Catalog. Done: 20 connected appliances with hub and power checks. Open: product photos, more networking and smart home.
+5. UI rebuild with a new light theme. 6. Release.
+
 ## Order of work (updated 2026-12-26)
 Customer side, then seller side with AI alongside both, then images, then UI redesign, then database, tests and deployment.
 

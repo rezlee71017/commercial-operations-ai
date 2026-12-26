@@ -11,6 +11,22 @@ export const FIT_LABEL: Record<Fit["state"], string> = { works: "Works together"
 const HOSTS = ["laptop", "phone", "tablet"]
 const specText = (p: MerchantProduct) => Object.entries(p.specs).map(([k, v]) => `${k}: ${v}`).join("; ")
 const slot = (p: MerchantProduct) => slotOfKind(p.kind)?.id ?? p.kind
+const ecosystems = (p: MerchantProduct) => (p.specs.Ecosystem ?? "").split("·").map(x => x.trim()).filter(x => x && !/^no smart/i.test(x))
+const mainsWatts = (p: MerchantProduct) => Number(p.specs.Power?.match(/(\d+)\s*W/)?.[1] ?? 0)
+
+/** Hub and ecosystem matching, plus the combined load of two heating appliances. */
+function homeFit(a: MerchantProduct, b: MerchantProduct): Fit | null {
+  const hub = slot(a) === "smart-hub" ? a : slot(b) === "smart-hub" ? b : null
+  if (hub) {
+    const device = hub === a ? b : a
+    if (!device.specs.Ecosystem) return null
+    const shared = ecosystems(device).filter(x => ecosystems(hub).includes(x))
+    return shared.length ? { state: "works", reason: `Both support ${shared.join(" and ")}.` } : { state: "no", reason: `${device.name} shares no smart-home ecosystem with ${hub.name}.` }
+  }
+  const load = mainsWatts(a) + mainsWatts(b)
+  if (mainsWatts(a) >= 800 && mainsWatts(b) >= 800 && load > 2990) return { state: "condition", reason: `they are on separate circuits or not run together (${load} W combined).` }
+  return null
+}
 const watts = (p: MerchantProduct) => Math.max(0, ...[...specText(p).matchAll(/(\d+)\s*W\b/g)].map(m => Number(m[1])))
 
 function hostFit(item: MerchantProduct, host: MerchantProduct): Fit | null {
@@ -39,6 +55,8 @@ export function checkFit(a: MerchantProduct, b: MerchantProduct): Fit {
   if (recorded === "conflict") return { state: "no", reason: "The catalog records a conflict between these two." }
   const [x, y] = [slot(a), slot(b)]
   if (x === y) return { state: "independent", reason: "Two products of the same type: you normally need only one." }
+  const home = homeFit(a, b)
+  if (home) return home
   if (HOSTS.includes(x) && HOSTS.includes(y)) return { state: "independent", reason: "Both are devices of their own and work separately." }
   const pair = HOSTS.includes(y) ? hostFit(a, b) : HOSTS.includes(x) ? hostFit(b, a) : null
   if (pair) return pair

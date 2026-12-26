@@ -64,32 +64,38 @@ export function buildSyntheticHistory(now = new Date()) {
   return { orderRows, itemRows };
 }
 
+const productRow = (p: (typeof rezleeProducts)[number], i: number) => ({
+  id: p.id, name: p.name, categoryId: p.category, priceCents: p.priceCents, costCents: p.costCents, sortOrder: i,
+  isSynthetic: true, source: "synthetic-demo", brand: p.brand, kind: p.kind, imageUrl: p.imageUrl,
+  specs: p.specs, strengths: p.strengths, limitation: p.limitation,
+});
+
+// Adds products that joined the catalog after this database was created. Existing rows are never changed.
+export async function addNewCatalogProducts(db: Db): Promise<number> {
+  const existing = new Set((await db.select({ id: products.id }).from(products)).map((r) => r.id));
+  if (!existing.has("a1")) return 0;
+  const missing = rezleeProducts.filter((p) => !existing.has(p.id));
+  if (!missing.length) return 0;
+  await db.transaction(async (tx) => {
+    await tx.insert(categories).values(rezleeCategories.map((name) => ({ id: name, name }))).onConflictDoNothing();
+    await tx.insert(products).values(missing.map((p) => productRow(p, rezleeProducts.indexOf(p))));
+    await tx.insert(inventory).values(missing.map((p) => ({ productId: p.id, onHand: p.stock })));
+  });
+  return missing.length;
+}
+
 // Fills an empty database with the Rezalee catalog (the one the storefront shows). Safe to call many times.
 export async function seedRezleeIfEmpty(db: Db): Promise<boolean> {
   const [row] = await db.select({ n: count() }).from(products);
-  if (Number(row.n) > 0) return false;
+  if (Number(row.n) > 0) {
+    await addNewCatalogProducts(db);
+    return false;
+  }
 
   const { orderRows, itemRows } = buildSyntheticHistory();
   await db.transaction(async (tx) => {
     await tx.insert(categories).values(rezleeCategories.map((name) => ({ id: name, name })));
-    await tx.insert(products).values(
-      rezleeProducts.map((p, i) => ({
-        id: p.id,
-        name: p.name,
-        categoryId: p.category,
-        priceCents: p.priceCents,
-        costCents: p.costCents,
-        sortOrder: i,
-        isSynthetic: true,
-        source: "synthetic-demo",
-        brand: p.brand,
-        kind: p.kind,
-        imageUrl: p.imageUrl,
-        specs: p.specs,
-        strengths: p.strengths,
-        limitation: p.limitation,
-      })),
-    );
+    await tx.insert(products).values(rezleeProducts.map(productRow));
     await tx.insert(inventory).values(rezleeProducts.map((p) => ({ productId: p.id, onHand: p.stock })));
     const compat = rezleeProducts.flatMap((p) =>
       [...new Set(p.compatibleWith)].map((c) => ({ productId: p.id, compatibleWithId: c })),

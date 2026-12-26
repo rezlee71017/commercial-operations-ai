@@ -10,6 +10,13 @@ const slot = (id: string, label: string, kinds: string[], words: string): Slot =
 
 // Order matters: more specific phrases come first so "monitor arm" is not read as "monitor".
 export const SLOTS: Slot[] = [
+  slot("smart-hub", "Smart hub", ["Smart hubs"], "smart hub|home hub|matter hub"),
+  slot("robot-vacuum", "Robot vacuum", ["Robot vacuums"], "robot vacuum|robot cleaner|vacuum"),
+  slot("air-purifier", "Air purifier", ["Air purifiers"], "air purifier|purifier|air cleaner"),
+  slot("kettle", "Smart kettle", ["Smart kettles"], "smart kettle|kettle"),
+  slot("coffee-maker", "Coffee maker", ["Coffee makers"], "coffee maker|coffee machine|espresso machine|espresso"),
+  slot("air-fryer", "Air fryer", ["Air fryers"], "air fryer|airfryer"),
+  slot("thermostat", "Thermostat", ["Smart thermostats"], "thermostat|smart thermostat"),
   slot("monitor-arm", "Monitor arm", ["Monitor Arm"], "monitor arm|monitor mount"),
   slot("monitor-cable", "Monitor cable", ["USB-C Monitor Cable"], "monitor cable"),
   slot("laptop-stand", "Laptop stand", ["Laptop Stand", "Stands"], "laptop stand|laptop riser|stand|riser"),
