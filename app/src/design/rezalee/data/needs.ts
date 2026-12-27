@@ -203,6 +203,13 @@ export const GIFT_RECIPIENTS: Array<{ id: string; label: string; needId: string 
   { id: "travel", label: "A frequent traveller", needId: "travel" },
   { id: "car", label: "A driver", needId: "car" },
   { id: "music", label: "A music lover", needId: "music" },
+  { id: "remote-parent", label: "A parent calling family", needId: "calls" },
+  { id: "manager", label: "A team lead in many meetings", needId: "calls" },
+  { id: "coder", label: "A programmer", needId: "desk" },
+  { id: "streamer", label: "A new streamer", needId: "creator" },
+  { id: "renter", label: "Someone who just moved", needId: "security" },
+  { id: "commuter", label: "A daily commuter", needId: "music" },
+  { id: "roadtrip", label: "A road-trip fan", needId: "car" },
 ]
 
 export type GiftIdeas = { recipientLabel: string; set: Proposal | null; setTotalCents: number | null; singles: MerchantProduct[] }

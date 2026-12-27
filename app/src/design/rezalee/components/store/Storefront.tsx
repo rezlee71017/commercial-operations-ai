@@ -23,7 +23,7 @@ import { productFallback } from "../../data/productImages"
 import { resolveRezaleeRoute, routeForStoreView } from "../../data/routes"
 import { type CustomerPreviewOrder } from "../../data/local-commerce"
 
-type Props = {
+type Props = { offers?: import("../../../../core/offers").Offer[];
   missionPanel?: ReactNode
   onUseInPlan?: (id: string) => void
   cartIds?: string[]
@@ -89,7 +89,7 @@ export function ProductCard({ product: p, onAddToCart, onCompare, onOpen, select
     </div>
   </article>
 }
-export default function Storefront({ bundles, rules, onAddBundle, products, cartCount, cartPending, onAddToCart, onOpenCart, onSignIn, onOpenAI, themeMode, onSetTheme, selectedCompareIds, onToggleCompare, customerOrders, onReorder, onRequestReturn, missionPanel, onUseInPlan, watchedIds = [], onToggleWatch, cartIds = [], plan, ownedIds, onToggleOwned: toggleOwned }: Props) {
+export default function Storefront({ offers = [], bundles, rules, onAddBundle, products, cartCount, cartPending, onAddToCart, onOpenCart, onSignIn, onOpenAI, themeMode, onSetTheme, selectedCompareIds, onToggleCompare, customerOrders, onReorder, onRequestReturn, missionPanel, onUseInPlan, watchedIds = [], onToggleWatch, cartIds = [], plan, ownedIds, onToggleOwned: toggleOwned }: Props) {
   const [filters, setFilters, filtersHydrated] = usePersistedState<StorefrontFilters>("storefront", {
     category: "All", query: "", brand: "All", maxPrice: 2500, stockOnly: false, sortBy: "featured",
   }, isStorefrontFilters)
@@ -431,7 +431,7 @@ export default function Storefront({ bundles, rules, onAddBundle, products, cart
         </>}
         {bundleTab === "sets" && <>
           {bundles.length > 0 && <section className="mx-auto mb-8 max-w-[1344px] px-5 md:px-12"><h2 className="font-display text-2xl">Published by the store</h2><div className="mt-4 grid gap-4 md:grid-cols-3">{bundles.map(item => <article key={item.id} className="rounded-2xl border border-[var(--rz-border)] bg-[var(--rz-surface)] p-5"><h3 className="font-semibold">{item.name}</h3><ul className="my-3 space-y-1 text-sm text-[var(--rz-muted)]">{item.items.map(line => <li key={line.productId}>{line.qty} × {products.find(product => product.id === line.productId)?.name ?? line.productId}</li>)}</ul><Button disabled={cartPending} onClick={() => void handleAddBundle(item)}>Add bundle to bag</Button></article>)}</div></section>}
-          <div className="mx-auto max-w-[1344px] px-5 md:px-12"><StarterPacks products={products} onAddSet={handleAddBundle} /></div>
+          <div className="mx-auto max-w-[1344px] px-5 md:px-12"><StarterPacks offers={offers} products={products} onAddSet={handleAddBundle} /></div>
         </>}
         {bundleTab === "gift" && <GiftFinder products={products} fallback={bundleSeed} onAddProduct={id => onAddToCart(id, false)} onAddSet={handleAddBundle} />}
       </div>
