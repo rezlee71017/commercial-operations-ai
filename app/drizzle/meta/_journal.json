@@ -29,6 +29,13 @@
       "when": 1797606693293,
       "tag": "0003_bundles_and_demand_events",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798334453978,
+      "tag": "0004_fresh_sentinel",
+      "breakpoints": true
     }
   ]
 }

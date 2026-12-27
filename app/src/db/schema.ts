@@ -1,14 +1,4 @@
-import {
-  boolean,
-  doublePrecision,
-  index,
-  integer,
-  jsonb,
-  pgTable,
-  primaryKey,
-  text,
-  timestamp,
-} from "drizzle-orm/pg-core";
+import { boolean, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, serial } from "drizzle-orm/pg-core";
 import type { Evaluation, Proposal } from "../core/types";
 
 // Money columns are integer cents. Every product row says whether it is synthetic demo data.
@@ -206,3 +196,25 @@ export const auditLog = pgTable("audit_log", {
   entityId: text("entity_id").notNull(),
   data: jsonb("data"),
 }).enableRLS();
+// Reviews, questions, replies, store feedback and "not interested" signals.
+export const communityPosts = pgTable("community_posts", {
+  id: serial("id").primaryKey(),
+  productId: text("product_id").notNull().default(""),
+  parentId: integer("parent_id"),
+  type: text("type").notNull(),
+  author: text("author").notNull(),
+  role: text("role").notNull().default("customer"),
+  rating: integer("rating"),
+  body: text("body").notNull(),
+  likes: integer("likes").notNull().default(0),
+  dislikes: integer("dislikes").notNull().default(0),
+  hidden: boolean("hidden").notNull().default(false),
+  isSample: boolean("is_sample").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const communityVotes = pgTable("community_votes", {
+  postId: integer("post_id").notNull(),
+  visitor: text("visitor").notNull(),
+  value: integer("value").notNull(),
+}, (t) => [primaryKey({ columns: [t.postId, t.visitor] })]);

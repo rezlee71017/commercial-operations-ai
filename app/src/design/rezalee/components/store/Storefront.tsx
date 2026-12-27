@@ -1,4 +1,6 @@
 import type { SharedPlan } from "../bundle/BundleSection"
+import { Community, Stars } from "../shared/Community"
+import { Ranked } from "./Ranked"
 import { SavedBoard } from "./SavedBoard"
 import { BulkPriceDialog } from "./BulkPrice"
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
@@ -78,6 +80,7 @@ export function ProductCard({ product: p, onAddToCart, onCompare, onOpen, select
     <div className={`min-w-0 px-1 pt-3 ${listMode ? "flex-1" : ""}`}>
       <p className="text-xs text-[var(--rz-muted)]">{p.category} · {p.kind}</p>
       <div className="flex items-start justify-between gap-2"><button onClick={() => onOpen(p)} className="min-h-11 text-left text-base font-semibold tracking-tight">{p.name}</button><strong className="pt-3 text-sm">{money(p.priceCents)}</strong></div>
+      <Stars productId={p.id} />
       <p className="min-h-10 text-sm leading-5 text-[var(--rz-muted)]">{Object.values(p.specs).slice(0, 2).join(" · ")}</p>
       {reason && <div className="my-3 rounded-lg bg-[var(--rz-green-soft)] p-3 text-sm text-[var(--rz-green)]"><span className="font-semibold">Why it fits</span><p className="mt-1">{p.strengths[0]}</p></div>}
       <div className="mt-2 flex items-center justify-between border-t border-[var(--rz-border)] pt-1 text-xs"><span className={p.isSynthetic ? "text-[var(--rz-muted)]" : p.stock ? "text-[var(--rz-success)]" : "text-[var(--rz-muted)]"}>{p.isSynthetic ? "Availability not verified" : p.stock ? "● In stock" : "Out of stock"}</span><button aria-pressed={selected} onClick={() => onCompare(p.id)} className={`flex min-h-11 items-center gap-2 text-xs ${selected ? "text-[var(--rz-orange)]" : "text-[var(--rz-muted)]"}`}><Icon name="compare" size={15} />{selected ? "Selected" : "Compare"}</button></div>
@@ -369,6 +372,7 @@ export default function Storefront({ bundles, rules, onAddBundle, products, cart
           </div>
         </section>
         <section className="pb-9"><div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><p className="mb-1 text-xs uppercase tracking-[.17em] text-[var(--rz-muted)]">Start with the catalog</p><h2 className="font-display text-2xl font-medium tracking-tight">A considered first look.</h2></div><button onClick={() => navigate("Explore")} className="min-h-10 text-xs">Shop all products ↗</button></div><div className="grid grid-cols-2 gap-3 md:grid-cols-4">{products.slice(0, 4).map(product => card(product))}</div></section>
+        <Ranked products={products} card={p => card(p)} />
         <div className="my-7 grid grid-cols-2 gap-4 border-b border-[var(--rz-border)] pb-7 md:grid-cols-4">{[
           ["compare", "Compare what matters", "Real differences. Clear trade-offs."],
           ["shield", "Check before you connect", "Compatibility, not assumptions."],
@@ -398,6 +402,7 @@ export default function Storefront({ bundles, rules, onAddBundle, products, cart
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-4">{shelf.items.map(product => card(product))}</div>
           </section>)}
         </section>
+        <Community productId="" />
       </main>
     </>}
     {view === "Explore" && <main className="mx-auto max-w-[1440px] px-5 py-10 md:px-12">
