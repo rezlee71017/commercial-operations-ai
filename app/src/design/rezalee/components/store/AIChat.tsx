@@ -161,6 +161,7 @@ export default function AIChat({
   const [compareNotice, setCompareNotice] = useState("")
   const [detailProductId, setDetailProductId] = useState("")
   const [compareOpen, setCompareOpen] = useState(false)
+  const [preview, setPreview] = useState("")
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [paletteQuery, setPaletteQuery] = useState("")
   const [hiddenNotice, setHiddenNotice] = useState("")
@@ -675,7 +676,7 @@ export default function AIChat({
               <div ref={bottomRef} />
             </div>
 
-            {messages.length <= 1 && <section className="mt-8"><p className="mb-3 text-center text-xs font-semibold uppercase tracking-[.16em] text-[var(--rz-muted)]">Try a starting point</p><div className="grid gap-2 sm:grid-cols-2">{PROMPTS.map(prompt => <button key={prompt} onClick={() => send(prompt)} disabled={busy} className="min-h-12 rounded-xl border border-[var(--rz-border)] bg-[var(--rz-surface)] px-4 py-3 text-left text-sm transition hover:border-[var(--rz-orange)] disabled:opacity-50">{prompt} <span className="float-right text-[var(--rz-orange)]">↗</span></button>)}</div></section>}
+            {messages.length <= 1 && <section className="mt-8"><p className="mb-3 text-center text-xs font-semibold uppercase tracking-[.16em] text-[var(--rz-muted)]">Try a starting point</p><div className="grid gap-2 sm:grid-cols-2">{PROMPTS.map(prompt => <button key={prompt} onMouseEnter={() => setPreview(prompt)} onMouseLeave={() => setPreview("")} onFocus={() => setPreview(prompt)} onBlur={() => setPreview("")} onClick={() => send(prompt)} disabled={busy} className="min-h-12 rounded-xl border border-[var(--rz-border)] bg-[var(--rz-surface)] px-4 py-3 text-left text-sm transition hover:border-[var(--rz-orange)] disabled:opacity-50">{prompt} <span className="float-right text-[var(--rz-orange)]">↗</span></button>)}</div></section>}
           </section>
 
           {projectItems.length > 0 && <section className="mx-auto mt-10 max-w-4xl rounded-2xl border border-[var(--rz-border)] bg-[var(--rz-surface)] p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wider text-[var(--rz-muted)]">Saved shopping project</p><p className="mt-1 text-sm">{projectItems.length} products · {money(projectTotal)} · current catalog prices</p></div><button onClick={addAllToCart} disabled={cartPending} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs font-semibold">Add individually</button><button onClick={() => void onAddBundle({ items: projectItems.filter(product => product.isSynthetic || product.stock > 0).map(product => ({ productId: product.id, qty: 1 })), discountPct: 0, explanation: "Customer-curated setup. Server quote and stock/policy checks are applied before adding to cart." })} disabled={cartPending || projectItems.filter(product => product.isSynthetic || product.stock > 0).length < 2} className="min-h-10 rounded-lg bg-[var(--rz-orange-action)] px-3 text-xs font-semibold text-[var(--rz-bg)]">Quote setup</button></div><div className="mt-4 grid gap-3 sm:grid-cols-2">{projectItems.map(product => <div key={product.id} className="flex items-center gap-3 border-t border-[var(--rz-border)] pt-3"><Photo src={product.imageUrl} alt={product.name} fallbackSrc={productFallback(product.category)} className="h-14 w-14 rounded-lg"/><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{product.name}</p><p className="text-xs text-[var(--rz-muted)]">{money(product.priceCents)}</p></div><button onClick={() => addProject(product.id)} className="min-h-9 px-2 text-xs underline">Remove</button></div>)}</div></section>}
@@ -709,7 +710,7 @@ export default function AIChat({
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-[var(--rz-border)] bg-[var(--rz-surface)]/95 px-3 pb-2 pt-3 backdrop-blur sm:px-5">
         <form onSubmit={event => { event.preventDefault(); void send() }} className="mx-auto flex max-w-4xl items-center gap-2 rounded-2xl border border-[var(--rz-border)] rz-ai-soft p-2 shadow-lg shadow-black/5">
-          <input value={input} onChange={event => setInput(event.target.value)} placeholder="Describe your goal, budget, or product…" className="min-h-11 min-w-0 flex-1 bg-transparent px-2 text-sm outline-none" disabled={busy}/>
+          <input value={input} onChange={event => setInput(event.target.value)} placeholder={preview || "Describe your goal, budget, or product…"} className="min-h-11 min-w-0 flex-1 bg-transparent px-2 text-sm outline-none" disabled={busy}/>
           <button type="submit" disabled={busy || !input.trim()} className="min-h-10 rounded-xl bg-[var(--rz-orange)] px-4 text-sm font-semibold text-[var(--rz-bg)] disabled:opacity-40">Send</button>{busy && <button type="button" onClick={stop} className="min-h-10 rounded-xl border border-[var(--rz-border)] px-3 text-xs">Stop</button>}
         </form>
         <p className="pt-2 text-center text-xs text-[var(--rz-muted)]">Product suggestions use the available catalog. Checkout does not collect payment.</p>

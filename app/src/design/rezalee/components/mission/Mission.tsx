@@ -21,6 +21,7 @@ const EXAMPLES = ["Desk setup under $1,500, I own a monitor", "Video call setup 
 export function MissionStarter({ products, onChange }: { products: MerchantProduct[]; onChange: Change }) {
   const [text, setText] = useState("")
   const [hint, setHint] = useState("")
+  const [preview, setPreview] = useState("")
   const start = (value: string) => {
     const intent = understand(value, { products, shownIds: [], cartIds: [] })
     const mission = intent?.type === "mission" ? intent.mission
@@ -32,12 +33,12 @@ export function MissionStarter({ products, onChange }: { products: MerchantProdu
     <h2 id="starter-title" className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">What are you setting up?</h2>
     <p className="mt-2 text-sm opacity-80">Say the goal, your budget and what you already own. You get a full setup you can change.</p>
     <form className="mt-4 flex flex-wrap gap-2" onSubmit={event => { event.preventDefault(); if (text.trim()) start(text) }}>
-      <input aria-label="Describe your setup" value={text} onChange={event => setText(event.target.value)} placeholder="Desk setup under $1,500, I own a monitor" className="rz-starter-input" />
+      <input aria-label="Describe your setup" value={text} onChange={event => setText(event.target.value)} placeholder={preview || EXAMPLES[0]} className="rz-starter-input" />
       <button type="submit" className="rz-btn-accent">Plan it</button>
     </form>
-    <div className="mt-3 flex flex-wrap gap-2">{EXAMPLES.map(example => <button key={example} type="button" onClick={() => start(example)} className="rz-starter-chip">{example}</button>)}</div>
-    <label className="mt-3 inline-block cursor-pointer text-xs underline">Or upload a shopping list (.txt or .csv, one item per line)
-      <input type="file" accept=".txt,.csv,text/plain,text/csv" className="sr-only" onChange={async event => {
+    <div className="mt-3 flex flex-wrap gap-2">{EXAMPLES.map(example => <button key={example} type="button" onClick={() => start(example)} onMouseEnter={() => setPreview(example)} onMouseLeave={() => setPreview("")} onFocus={() => setPreview(example)} onBlur={() => setPreview("")} className="rz-starter-chip">{example}</button>)}</div>
+    <label title="Upload a shopping list (.txt or .csv, one item per line)" className="mt-3 inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-current focus-within:ring-2"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 16V4m0 0-5 5m5-5 5 5M4 20h16"/></svg>
+      <input aria-label="Upload a shopping list (.txt or .csv, one item per line)" type="file" accept=".txt,.csv,text/plain,text/csv" className="sr-only" onChange={async event => {
         const file = event.target.files?.[0]; event.target.value = ""
         if (!file) return
         const list = readList((await file.text()).slice(0, 5000), products)

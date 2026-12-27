@@ -107,7 +107,7 @@ export default function Storefront({ bundles, rules, onAddBundle, products, cart
   const [compareOpen, setCompareOpen] = useState(false)
   const [wishlistIds, setWishlistIds] = usePersistedState<string[]>("wishlist", [], isStringArray)
   const [bundleTab, setBundleTab] = useState<"build" | "sets" | "gift">("build")
-  const [manualBuild, setManualBuild] = useState(false)
+  const manualBuild = true
   const [addresses, setAddresses] = usePersistedState<CustomerAddress[]>("customerAddresses", [], isCustomerAddresses)
   const [customerProfileName, setCustomerProfileName] = usePersistedState<string>("customerProfileName", "", value => typeof value === "string")
   const [customerProfileContact, setCustomerProfileContact] = usePersistedState<string>("customerProfileContact", "", value => typeof value === "string")
@@ -426,7 +426,7 @@ export default function Storefront({ bundles, rules, onAddBundle, products, cart
       <div role="tablist" aria-label="Bundles" className="mx-auto flex max-w-[1344px] gap-2 overflow-x-auto px-5 md:px-12">{([["build", "Build a setup"], ["sets", "Ready-made sets"], ["gift", "Find a gift"]] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={bundleTab === id} onClick={() => setBundleTab(id)} className="rz-tab">{label}</button>)}</div>
       <div key={bundleTab} role="tabpanel" className="rz-fade pt-6">
         {bundleTab === "build" && <>
-          {!plan?.mission && <div className="mx-auto max-w-[1344px] px-5 md:px-12">{missionPanel}{missionPanel && !manualBuild && <button type="button" onClick={() => setManualBuild(true)} className="mt-4 min-h-11 text-sm underline">Or pick the items yourself</button>}</div>}
+          {!plan?.mission && <div className="mx-auto max-w-[1344px] px-5 md:px-12">{missionPanel}</div>}
           {(plan?.mission || manualBuild || !missionPanel) && <BundleSection plan={plan} products={products} proposal={bundleSeed} rules={rules} onAddToCart={handleAddBundle} />}
         </>}
         {bundleTab === "sets" && <>
