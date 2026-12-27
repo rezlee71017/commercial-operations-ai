@@ -18,10 +18,10 @@ export type PlanLine = { slot: string; label: string; qty: number; optional: boo
 export type Plan = { lines: PlanLine[]; totalCents: number; missing: Array<{ slot: string; label: string; reason: string }>; overByCents: number }
 
 export const SCENARIOS: Array<{ id: string; title: string; match: RegExp; core: string[]; extras: string[] }> = [
-  { id: "kitchen", title: "Connected kitchen", match: /kitchen|cooking|breakfast/, core: ["kettle", "coffee-maker", "air-fryer"], extras: ["smart-hub", "smart-plug"] },
-  { id: "cleanhome", title: "Clean air home", match: /clean(ing)? (home|air|house)|allerg|dust|fresh air/, core: ["robot-vacuum", "air-purifier"], extras: ["smart-hub", "thermostat", "sensor"] },
+  { id: "kitchen", title: "Connected kitchen", match: /kitchen|cooking|breakfast/, core: ["coffee-maker", "air-fryer"], extras: ["smart-hub", "smart-plug"] },
+  { id: "cleanhome", title: "Clean home", match: /clean(ing)? (home|air|house)|allerg|dust|fresh air/, core: ["robot-vacuum"], extras: ["smart-hub", "smart-plug", "sensor"] },
   { id: "calls", title: "Video call setup", match: /video ?calls?|meetings?|zoom|remote interviews?/, core: ["webcam", "headphones"], extras: ["lighting", "microphone", "laptop-stand"] },
-  { id: "gaming", title: "Gaming desk", match: /gaming|games?\b/, core: ["monitor", "keyboard", "mouse", "headphones"], extras: ["speaker", "monitor-arm"] },
+  { id: "gaming", title: "Gaming desk", match: /gaming|games?\b/, core: ["monitor", "keyboard", "mouse", "headphones"], extras: ["controller", "mouse-pad", "chair", "speaker", "monitor-arm"] },
   { id: "creator", title: "Creator kit", match: /creator|youtube|streaming|podcast|vlog|recording|content/, core: ["microphone", "lighting", "tripod"], extras: ["webcam", "headphones", "storage"] },
   { id: "desk", title: "Desk setup", match: /desk|home ?office|work ?station|work setup|workspace|office setup|study|work from home/, core: ["monitor", "keyboard", "mouse"], extras: ["dock", "laptop-stand", "webcam", "headphones"] },
   { id: "travel", title: "Travel kit", match: /travel|trip|flight|vacation|commut/, core: ["power-bank", "travel-adapter", "headphones"], extras: ["organizer", "cable"] },

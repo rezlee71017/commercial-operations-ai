@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import type { Product, Rules } from "../core/types";
 import type { Queryable } from "./client";
@@ -26,6 +26,7 @@ export async function loadCatalog(db: Queryable): Promise<Product[]> {
     })
     .from(products)
     .innerJoin(inventory, eq(inventory.productId, products.id))
+    .where(ne(products.source, "retired"))
     .orderBy(products.sortOrder);
 
   const compatRows = await db.select().from(productCompat);

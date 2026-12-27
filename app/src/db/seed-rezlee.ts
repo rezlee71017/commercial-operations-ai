@@ -1,4 +1,4 @@
-import { count } from "drizzle-orm";
+import { count, eq, inArray } from "drizzle-orm";
 import { defaultRules } from "../data/seed-data";
 import { rezleeCategories, rezleeProducts } from "../data/rezlee-catalog";
 import type { Db } from "./client";
@@ -70,16 +70,29 @@ const productRow = (p: (typeof rezleeProducts)[number], i: number) => ({
   specs: p.specs, strengths: p.strengths, limitation: p.limitation,
 });
 
-// Adds products that joined the catalog after this database was created. Existing rows are never changed.
+// Brings an existing demo database in line with the fixed catalog: adds new products, refreshes
+// renamed or moved ones and retires removed ones (kept for old orders, hidden from the store).
+// Prices and stock of unchanged products are left alone, so seller edits survive.
 export async function addNewCatalogProducts(db: Db): Promise<number> {
-  const existing = new Set((await db.select({ id: products.id }).from(products)).map((r) => r.id));
-  if (!existing.has("a1")) return 0;
-  const missing = rezleeProducts.filter((p) => !existing.has(p.id));
-  if (!missing.length) return 0;
+  const stored = await db.select({ id: products.id, name: products.name, category: products.categoryId, kind: products.kind, source: products.source }).from(products);
+  const byId = new Map(stored.map((r) => [r.id, r]));
+  if (!byId.has("a1")) return 0;
+  const current = new Set(rezleeProducts.map((p) => p.id));
+  const missing = rezleeProducts.filter((p) => !byId.has(p.id));
+  const changed = rezleeProducts.filter((p) => { const r = byId.get(p.id); return r && (r.name !== p.name || r.category !== p.category || r.kind !== p.kind || r.source === "retired"); });
+  const retired = stored.filter((r) => r.source === "synthetic-demo" && !current.has(r.id)).map((r) => r.id);
+  if (!missing.length && !changed.length && !retired.length) return 0;
   await db.transaction(async (tx) => {
     await tx.insert(categories).values(rezleeCategories.map((name) => ({ id: name, name }))).onConflictDoNothing();
-    await tx.insert(products).values(missing.map((p) => productRow(p, rezleeProducts.indexOf(p))));
-    await tx.insert(inventory).values(missing.map((p) => ({ productId: p.id, onHand: p.stock })));
+    if (missing.length) {
+      await tx.insert(products).values(missing.map((p) => productRow(p, rezleeProducts.indexOf(p))));
+      await tx.insert(inventory).values(missing.map((p) => ({ productId: p.id, onHand: p.stock })));
+    }
+    for (const p of changed) await tx.update(products).set(productRow(p, rezleeProducts.indexOf(p))).where(eq(products.id, p.id));
+    if (retired.length) await tx.update(products).set({ source: "retired" }).where(inArray(products.id, retired));
+    await tx.delete(productCompat).where(inArray(productCompat.productId, [...current]));
+    const compat = rezleeProducts.flatMap((p) => [...new Set(p.compatibleWith)].map((c) => ({ productId: p.id, compatibleWithId: c })));
+    if (compat.length) await tx.insert(productCompat).values(compat);
   });
   return missing.length;
 }

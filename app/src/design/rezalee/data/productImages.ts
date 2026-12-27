@@ -19,6 +19,7 @@ const fallbackByCategory: Record<string, string> = {
   "Wearables": "/products/fallback/wearables.svg",
   "Networking & Storage": "/products/fallback/networking.svg",
   "Smart Home Appliances": "/products/fallback/smart-home.svg",
+  Monitors: "/products/fallback/computing-workspace.svg", Gaming: "/products/fallback/computing-workspace.svg",
   Phones: "/products/fallback/phones.svg", Tablets: "/products/fallback/tablets.svg", Laptops: "/products/fallback/laptops.svg",
 }
 
