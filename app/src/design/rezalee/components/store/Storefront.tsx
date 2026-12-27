@@ -126,6 +126,7 @@ export default function Storefront({ bundles, rules, onAddBundle, products, cart
   const [shopMenuOpen, setShopMenuOpen] = useState(false)
   const [assistantOpen, setAssistantOpen] = useState(false)
   const [heroIndex, setHeroIndex] = useState(0)
+  const [heroPaused, setHeroPaused] = useState(false)
   const [assistantGoal, setAssistantGoal] = useState("Video calls")
   const [assistantBudget, setAssistantBudget] = useState("100")
   const [assistantPriority, setAssistantPriority] = useState<"Saver" | "Balanced" | "Pro">("Balanced")
@@ -262,12 +263,22 @@ export default function Storefront({ bundles, rules, onAddBundle, products, cart
   const autocompleteQuery = headerSearch.replace(/\bunder\s+\$?\d+(?:\.\d{1,2})?\b/i, "").trim()
   const headerMatches = autocompleteQuery ? products.filter(product => `${product.name} ${product.brand} ${product.kind} ${product.category}`.toLowerCase().includes(autocompleteQuery.toLowerCase())).slice(0, 5) : []
   const categoryMatches = autocompleteQuery ? categories.filter(item => item.toLowerCase().includes(autocompleteQuery.toLowerCase())).slice(0, 4) : []
-  const heroSlides = [
-    { product: products.find(product => product.kind === "Headphones"), label: "THE FOCUS EDIT", title: "Find your focus. Keep your world.", note: "Headphones chosen around your priorities." },
-    { product: products.find(product => product.category === "Computing & Workspace"), label: "THE WORKSPACE EDIT", title: "Make room for better work.", note: "Build a desk setup around the way you work." },
-    { product: products.find(product => product.category === "Mobile & Power"), label: "THE ON-THE-GO EDIT", title: "Stay ready wherever you go.", note: "Portable tech with clearer trade-offs." },
-  ].filter((slide): slide is { product: MerchantProduct; label: string; title: string; note: string } => Boolean(slide.product))
+  // Every product takes a turn; categories are interleaved so neighbours differ.
+  const heroSlides = (() => {
+    const groups = new Map<string, MerchantProduct[]>()
+    for (const product of products) groups.set(product.category, [...(groups.get(product.category) ?? []), product])
+    const queues = [...groups.values()]
+    const longest = Math.max(0, ...queues.map(queue => queue.length))
+    return Array.from({ length: longest }, (_, i) => queues.flatMap(queue => queue[i] ? [queue[i]] : [])).flat()
+      .map(product => ({ product, label: product.category, title: product.name, note: `${product.brand}, ${money(product.priceCents)}` }))
+  })()
   const heroSlide = heroSlides[heroIndex % Math.max(1, heroSlides.length)]
+  const slideCount = heroSlides.length
+  useEffect(() => {
+    if (heroPaused || reducedMotion || slideCount < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    const timer = window.setTimeout(() => setHeroIndex(index => (index + 1) % slideCount), 5000)
+    return () => window.clearTimeout(timer)
+  }, [heroIndex, heroPaused, reducedMotion, slideCount])
   const assistantCandidates = products.filter(product => {
     const goal = assistantGoal.toLowerCase()
     const relevant = goal === "video calls" ? ["Webcams", "Headphones", "Microphones"].includes(product.kind)
@@ -350,11 +361,11 @@ export default function Storefront({ bundles, rules, onAddBundle, products, cart
             </form>
             <div className="mt-4 flex flex-wrap gap-2">{ADVISOR_PROMPTS.map((p, i) => <button key={p} onClick={() => { onOpenAI(p); setRequest("") }} className="min-h-11 rounded-lg border border-[var(--rz-border)] px-3 text-xs text-[var(--rz-muted)]">{["◉", "⌘", "▣"][i]} {p} ↗</button>)}</div>
           </div>
-          <div className="relative isolate min-h-[300px] overflow-hidden rounded-[24px] bg-[var(--rz-surface)] text-white">
+          <div className="relative isolate min-h-[300px] overflow-hidden rounded-[24px] bg-[var(--rz-surface)] text-white" onMouseEnter={() => setHeroPaused(true)} onMouseLeave={() => setHeroPaused(false)} onFocus={() => setHeroPaused(true)} onBlur={() => setHeroPaused(false)}>
             <Photo src={heroSlide?.product.imageUrl || heroImage} alt={heroSlide ? `${heroSlide.product.name}, representative product photography` : "Rezalee featured product"} fallbackSrc={heroSlide ? productFallback(heroSlide.product.category) : undefined} className="rz-image-zoom absolute inset-0 -z-20 h-full w-full" />
             <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
-            <div className="absolute left-6 right-6 top-6 flex justify-between"><span className="rounded-full border border-white/40 bg-black/40 px-3 py-2 text-xs backdrop-blur-md">{heroSlide?.label ?? "THE REZALEE EDIT"}</span><div className="flex gap-2"><button aria-label="Previous featured collection" onClick={() => setHeroIndex(index => (index + heroSlides.length - 1) % heroSlides.length)} className="grid h-10 w-10 place-items-center rounded-full bg-black/40 text-white backdrop-blur-md">‹</button><button aria-label="Next featured collection" onClick={() => setHeroIndex(index => (index + 1) % heroSlides.length)} className="grid h-10 w-10 place-items-center rounded-full bg-black/40 text-white backdrop-blur-md">›</button></div></div>
-            <div className="absolute bottom-7 left-7 right-7"><p className="mb-2 text-xs tracking-[.18em]">EXPLORE THE COLLECTION</p><h2 className="max-w-lg font-display text-4xl leading-tight tracking-tight">{heroSlide?.title ?? "Discover what fits."}</h2><div className="mt-5 flex items-center justify-between gap-3"><span className="text-sm text-white">{heroSlide?.note ?? "Explore the catalog."}</span><button onClick={() => heroSlide ? browse(heroSlide.product.category) : navigate("Explore")} aria-label="Explore featured collection" className="grid min-h-11 min-w-11 place-items-center rounded-full bg-[var(--rz-surface)] text-black"><Icon name="arrow" /></button></div></div>
+            <div className="absolute left-6 right-6 top-6 flex justify-between"><span className="rounded-full border border-white/40 bg-black/40 px-3 py-2 text-xs backdrop-blur-md">{heroSlide?.label ?? "THE REZALEE EDIT"}</span><div className="flex gap-2"><button aria-label="Previous product" onClick={() => setHeroIndex(index => (index + heroSlides.length - 1) % heroSlides.length)} className="grid h-10 w-10 place-items-center rounded-full bg-black/40 text-white backdrop-blur-md">‹</button><button aria-label="Next product" onClick={() => setHeroIndex(index => (index + 1) % heroSlides.length)} className="grid h-10 w-10 place-items-center rounded-full bg-black/40 text-white backdrop-blur-md">›</button></div></div>
+            <div className="absolute bottom-7 left-7 right-7"><p className="mb-2 text-xs tracking-[.18em]">{slideCount ? `${(heroIndex % slideCount) + 1} of ${slideCount}` : ""}</p><h2 className="max-w-lg font-display text-4xl leading-tight tracking-tight">{heroSlide?.title ?? "Discover what fits."}</h2><div className="mt-5 flex items-center justify-between gap-3"><span className="text-sm text-white">{heroSlide?.note ?? "Explore the catalog."}</span><button onClick={() => heroSlide ? browse(heroSlide.product.category) : navigate("Explore")} aria-label="Open this category" className="grid min-h-11 min-w-11 place-items-center rounded-full bg-[var(--rz-surface)] text-black"><Icon name="arrow" /></button></div></div>
           </div>
         </section>
         <section className="pb-9"><div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><p className="mb-1 text-xs uppercase tracking-[.17em] text-[var(--rz-muted)]">Start with the catalog</p><h2 className="font-display text-2xl font-medium tracking-tight">A considered first look.</h2></div><button onClick={() => navigate("Explore")} className="min-h-10 text-xs">Shop all products ↗</button></div><div className="grid grid-cols-2 gap-3 md:grid-cols-4">{products.slice(0, 4).map(product => card(product))}</div></section>
