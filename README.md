@@ -87,7 +87,7 @@ npm run dev                          # http://localhost:3000
 npm test                             # Vitest suite
 ```
 
-From the repo root the same commands are available as `npm run dev`, `build`, `lint`, `test` and `typecheck` (they delegate to `app/`); run `npm run install:app` once first. The canonical UI lives in `app/src/design/rezalee`; older exports are under `archive/` (see `archive/MANIFEST.md`).
+From the repo root the same commands are available as `npm run dev`, `build`, `lint`, `test` and `typecheck` (they delegate to `app/`); run `npm run install:app` once first. The canonical UI lives in `app/src/design/rezalee`.
 
 With real providers, put keys in `app/.env.local` (never commit them) and check them:
 
