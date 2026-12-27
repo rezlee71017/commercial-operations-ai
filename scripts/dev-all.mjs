@@ -31,6 +31,20 @@ function preparePython() {
 const env = { ...process.env, NEXT_API_URL: "http://127.0.0.1:3000", AI_SERVICE_URL: "http://127.0.0.1:8000" }
 const web = spawn(windows ? "npm.cmd" : "npm", ["--prefix", "app", "run", "dev", "--", "-p", "3000"], { cwd: root, env, stdio: "inherit", shell: windows })
 const children = [web]
+
+// Opens the store in the default browser once the website answers. Set NO_OPEN=1 to skip.
+async function openWhenReady(url) {
+  for (let attempt = 0; attempt < 120; attempt++) {
+    try {
+      await fetch(url, { signal: AbortSignal.timeout(60000) })
+      const [cmd, args] = windows ? ["cmd", ["/c", "start", "", url]] : [process.platform === "darwin" ? "open" : "xdg-open", [url]]
+      spawn(cmd, args, { stdio: "ignore", detached: true }).on("error", () => {}).unref()
+      return console.log(`\n[web] the store is open at ${url}\n`)
+    } catch { await new Promise(resolve => setTimeout(resolve, 1000)) }
+  }
+  console.log(`\n[web] open ${url} in your browser\n`)
+}
+if (!process.env.NO_OPEN) void openWhenReady("http://localhost:3000")
 setTimeout(() => {
   const problem = preparePython()
   if (problem) return console.log(`[ai] not started: ${problem}. The store still works with its built-in assistant.`)
