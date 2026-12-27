@@ -11,6 +11,7 @@ import Icon from "../shared/Icon"
 import { CompareView, ProductDetail } from "./ShoppingTools"
 import BundleSection from "../bundle/BundleSection"
 import { GiftFinder } from "./GiftAndSetup"
+import { ProductRibbon } from "../shared/Ribbon"
 import { StarterPacks } from "./StarterPacks"
 import { setupSteps } from "../../data/setup-guide"
 import { usePersistedState } from "../../hooks/usePersistedState"
@@ -72,7 +73,7 @@ export function ProductCard({ product: p, onAddToCart, onCompare, onOpen, select
   onToggleWishlist?: (id: string) => void
   listMode?: boolean
 }) {
-  return <article className={`group min-w-0 rounded-2xl border bg-[var(--rz-surface)] p-3 transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/5 motion-reduce:transform-none motion-reduce:transition-none ${listMode ? "flex items-center gap-4 hover:translate-y-0" : ""} ${selected ? "border-[var(--rz-orange)] ring-1 ring-[var(--rz-orange-action)]" : "border-[var(--rz-border)]"}`}>
+  return <article className={`group relative overflow-hidden min-w-0 rounded-2xl border bg-[var(--rz-surface)] p-3 transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/5 motion-reduce:transform-none motion-reduce:transition-none ${listMode ? "flex items-center gap-4 hover:translate-y-0" : ""} ${selected ? "border-[var(--rz-orange)] ring-1 ring-[var(--rz-orange-action)]" : "border-[var(--rz-border)]"}`}><ProductRibbon id={p.id} />
     <div className={`rz-image-zoom relative overflow-hidden rounded-xl bg-[var(--rz-soft)] ${listMode ? "w-36 shrink-0 sm:w-44" : ""}`}>
       <button className="block w-full focus-visible:ring-2 focus-visible:ring-[var(--rz-orange-action)]" onClick={() => onOpen(p)} aria-label={`View ${p.name}`}><Photo src={p.imageUrl} alt={`${p.name} · representative ${p.kind.toLowerCase()} photography`} fallbackSrc={productFallback(p.category)} className="aspect-square w-full" /></button>
       <span className="absolute left-3 top-3 rounded-md bg-[var(--rz-surface)] px-2 py-1 text-xs font-semibold text-[var(--rz-text)]">{p.brand}</span>

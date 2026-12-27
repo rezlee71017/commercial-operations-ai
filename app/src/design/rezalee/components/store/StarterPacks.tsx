@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import type { MerchantProduct, Proposal } from "../../types"
+import { Ribbon } from "../shared/Ribbon"
 import { money } from "../../data/api"
 import type { Offer } from "../../../../core/offers"
 
@@ -18,8 +19,9 @@ export function StarterPacks({ products, onAddSet, offers = [] }: { offers?: Off
   const readySection = ready.length > 0 && <section aria-label="Ready packs" className="mt-10">
     <h2 className="font-display text-2xl font-medium tracking-tight">Ready packs</h2>
     <p className="mt-1 text-xs text-[var(--rz-muted)]">Approved by the store. The discount applies in your bag.</p>
-    <div className="mt-4 grid gap-4 md:grid-cols-3">{ready.map(({ offer, items, full, saved }) => <article key={offer.id} className="flex flex-col rounded-2xl border border-[var(--rz-border)] p-4">
-      <p className="flex justify-between gap-2 font-semibold"><span>{offer.name}</span><span className="rounded-full bg-[var(--rz-orange)] px-2 text-xs leading-6 text-[var(--rz-bg)]">{offer.discountPct}% off</span></p>
+    <div className="mt-4 grid gap-4 md:grid-cols-3">{ready.map(({ offer, items, full, saved }) => <article key={offer.id} className="relative flex flex-col overflow-hidden rounded-2xl border border-[var(--rz-border)] p-4 pt-14">
+      <Ribbon pct={offer.discountPct} />
+      <p className="flex justify-between gap-2 font-semibold"><span>{offer.name}</span></p>
       <ul className="mt-2 flex-1 space-y-1 text-sm">{items.map(i => <li key={i.product.id}>{i.qty} × {i.product.name}</li>)}</ul>
       <p className="mt-3 text-sm"><s className="opacity-60">{money(full)}</s> <strong>{money(full - saved)}</strong> · save {money(saved)}</p>
       <button onClick={() => void onAddSet({ items: offer.items, discountPct: offer.discountPct, explanation: offer.name })} className="mt-3 min-h-10 rounded-lg border border-[var(--rz-border)] text-sm">Add pack to bag</button>
