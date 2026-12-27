@@ -10,7 +10,7 @@ import { Button, Modal, Photo, Wordmark } from "../shared/UI"
 import Icon from "../shared/Icon"
 import { CompareView, ProductDetail } from "./ShoppingTools"
 import BundleSection from "../bundle/BundleSection"
-import { GiftFinder, MySetupPanel } from "./GiftAndSetup"
+import { GiftFinder } from "./GiftAndSetup"
 import { StarterPacks } from "./StarterPacks"
 import { setupSteps } from "../../data/setup-guide"
 import { usePersistedState } from "../../hooks/usePersistedState"
@@ -27,6 +27,8 @@ type Props = {
   missionPanel?: ReactNode
   onUseInPlan?: (id: string) => void
   cartIds?: string[]
+  ownedIds: string[]
+  onToggleOwned: (id: string) => void
   plan?: SharedPlan
   watchedIds?: string[]
   onToggleWatch?: (id: string) => void
@@ -87,7 +89,7 @@ export function ProductCard({ product: p, onAddToCart, onCompare, onOpen, select
     </div>
   </article>
 }
-export default function Storefront({ bundles, rules, onAddBundle, products, cartCount, cartPending, onAddToCart, onOpenCart, onSignIn, onOpenAI, themeMode, onSetTheme, selectedCompareIds, onToggleCompare, customerOrders, onReorder, onRequestReturn, missionPanel, onUseInPlan, watchedIds = [], onToggleWatch, cartIds = [], plan }: Props) {
+export default function Storefront({ bundles, rules, onAddBundle, products, cartCount, cartPending, onAddToCart, onOpenCart, onSignIn, onOpenAI, themeMode, onSetTheme, selectedCompareIds, onToggleCompare, customerOrders, onReorder, onRequestReturn, missionPanel, onUseInPlan, watchedIds = [], onToggleWatch, cartIds = [], plan, ownedIds, onToggleOwned: toggleOwned }: Props) {
   const [filters, setFilters, filtersHydrated] = usePersistedState<StorefrontFilters>("storefront", {
     category: "All", query: "", brand: "All", maxPrice: 2500, stockOnly: false, sortBy: "featured",
   }, isStorefrontFilters)
@@ -104,8 +106,7 @@ export default function Storefront({ bundles, rules, onAddBundle, products, cart
   const [panel, setPanel] = useState<"saved" | "account">("account")
   const [compareOpen, setCompareOpen] = useState(false)
   const [wishlistIds, setWishlistIds] = usePersistedState<string[]>("wishlist", [], isStringArray)
-  const [ownedIds, setOwnedIds] = usePersistedState<string[]>("mySetup", [], isStringArray)
-  const toggleOwned = (id: string) => setOwnedIds(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id])
+  const [bundleTab, setBundleTab] = useState<"build" | "sets" | "gift">("build")
   const [addresses, setAddresses] = usePersistedState<CustomerAddress[]>("customerAddresses", [], isCustomerAddresses)
   const [customerProfileName, setCustomerProfileName] = usePersistedState<string>("customerProfileName", "", value => typeof value === "string")
   const [customerProfileContact, setCustomerProfileContact] = usePersistedState<string>("customerProfileContact", "", value => typeof value === "string")
@@ -420,13 +421,19 @@ export default function Storefront({ bundles, rules, onAddBundle, products, cart
       <ResultsBar count={filtered.length} total={products.length} filters={appliedFilters} onRemove={removeFilter} onClear={clearFilters} />{preferenceRanked && <p role="status" className="mb-4 rounded-xl bg-[var(--rz-green-soft)] px-4 py-3 text-xs text-[var(--rz-green)]">Sorted for you: products matching your saved brands, categories or budget come first. Nothing is hidden.</p>}{filtered.length ? <><div className={`grid gap-5 ${listMode ? "grid-cols-1" : "grid-cols-2 md:grid-cols-3 lg:grid-cols-4"}`}>{filtered.slice(0, visibleCount).map(p => card(p))}</div>{visibleCount < filtered.length && <div className="mt-8 text-center"><Button className="border border-[var(--rz-border)] bg-[var(--rz-surface)] text-[var(--rz-text)]" onClick={() => setPage({ key: pageKey, count: visibleCount + 24 })}>Load more products</Button><p className="mt-2 text-xs text-[var(--rz-muted)]">Showing {Math.min(visibleCount, filtered.length)} of {filtered.length}</p></div>}</> : <NoResults categories={categories} onClear={clearFilters} onBrowse={browse} onAskAI={() => onOpenAI(query.trim() ? `Help me find ${query.trim()} from the catalog.` : "Help me find a product from the catalog.")} />}
     </main>}
 
-    {view === "Build a bundle" && <main className="py-10">
-      {!plan?.mission && <div className="mx-auto max-w-[1440px] px-5 md:px-12">{missionPanel}</div>}
-      {bundles.length > 0 && <section className="mx-auto mb-8 max-w-[1344px] px-5 md:px-12"><h2 className="font-display text-2xl">Published by the store</h2><div className="mt-4 grid gap-4 md:grid-cols-3">{bundles.map(item => <article key={item.id} className="rounded-2xl border border-[var(--rz-border)] bg-[var(--rz-surface)] p-5"><h3 className="font-semibold">{item.name}</h3><ul className="my-3 space-y-1 text-sm text-[var(--rz-muted)]">{item.items.map(line => <li key={line.productId}>{line.qty} × {products.find(product => product.id === line.productId)?.name ?? line.productId}</li>)}</ul><Button disabled={cartPending} onClick={() => void handleAddBundle(item)}>Add bundle to bag</Button></article>)}</div></section>}
-      <BundleSection plan={plan} products={products} proposal={bundleSeed} rules={rules} onAddToCart={handleAddBundle} />
-      <StarterPacks products={products} onAddSet={handleAddBundle} />
-      <GiftFinder products={products} fallback={bundleSeed} onAddProduct={id => onAddToCart(id, false)} onAddSet={handleAddBundle} />
-      <MySetupPanel products={products} ownedIds={ownedIds} onToggleOwned={toggleOwned} onOpen={openProduct} />
+    {view === "Build a bundle" && <main className="pb-12 pt-6">
+      <div role="tablist" aria-label="Bundles" className="mx-auto flex max-w-[1344px] gap-2 overflow-x-auto px-5 md:px-12">{([["build", "Build a setup"], ["sets", "Ready-made sets"], ["gift", "Find a gift"]] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={bundleTab === id} onClick={() => setBundleTab(id)} className="rz-tab">{label}</button>)}</div>
+      <div key={bundleTab} role="tabpanel" className="rz-fade pt-6">
+        {bundleTab === "build" && <>
+          {!plan?.mission && <div className="mx-auto max-w-[1344px] px-5 md:px-12">{missionPanel}</div>}
+          <BundleSection plan={plan} products={products} proposal={bundleSeed} rules={rules} onAddToCart={handleAddBundle} />
+        </>}
+        {bundleTab === "sets" && <>
+          {bundles.length > 0 && <section className="mx-auto mb-8 max-w-[1344px] px-5 md:px-12"><h2 className="font-display text-2xl">Published by the store</h2><div className="mt-4 grid gap-4 md:grid-cols-3">{bundles.map(item => <article key={item.id} className="rounded-2xl border border-[var(--rz-border)] bg-[var(--rz-surface)] p-5"><h3 className="font-semibold">{item.name}</h3><ul className="my-3 space-y-1 text-sm text-[var(--rz-muted)]">{item.items.map(line => <li key={line.productId}>{line.qty} × {products.find(product => product.id === line.productId)?.name ?? line.productId}</li>)}</ul><Button disabled={cartPending} onClick={() => void handleAddBundle(item)}>Add bundle to bag</Button></article>)}</div></section>}
+          <div className="mx-auto max-w-[1344px] px-5 md:px-12"><StarterPacks products={products} onAddSet={handleAddBundle} /></div>
+        </>}
+        {bundleTab === "gift" && <GiftFinder products={products} fallback={bundleSeed} onAddProduct={id => onAddToCart(id, false)} onAddSet={handleAddBundle} />}
+      </div>
     </main>}
 
     {assistantEnabled && <button type="button" onClick={() => setAssistantOpen(value => !value)} aria-expanded={assistantOpen} aria-label="Open Rezalee shopping assistant" className="fixed bottom-5 right-5 z-20 grid h-14 w-14 place-items-center rounded-full bg-[var(--rz-orange-action)] text-xl text-[var(--rz-bg)] shadow-xl">✦</button>}

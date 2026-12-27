@@ -50,19 +50,18 @@ export function MySetupPanel({ products, ownedIds, onToggleOwned, onOpen }: {
   const [pick, setPick] = useState("")
   const report = useMemo(() => mySetupReport(ownedIds, products), [ownedIds, products])
   const choices = products.filter(product => !ownedIds.includes(product.id)).sort((a, b) => a.name.localeCompare(b.name))
-  return <section className={shell} aria-labelledby="setup-title"><div className={panel}>
-    <p className="text-xs font-semibold uppercase tracking-[.18em] text-[var(--rz-orange)]">My setup</p>
-    <h2 id="setup-title" className="mt-1 font-display text-2xl">What you already own, and what would complete it.</h2>
+  return <section aria-labelledby="setup-title">
+    <h3 id="setup-title" className="text-sm font-semibold">Products you own, and what would complete them</h3>
     <p className="mt-1 text-xs text-[var(--rz-muted)]">Saved on this device only. Suggestions come from catalog relationships, not from your browsing.</p>
     <div className="mt-4 flex flex-wrap gap-2"><select aria-label="Add a product you own" value={pick} onChange={event => setPick(event.target.value)} className={`${field} min-w-0 flex-1`}><option value="">I already own…</option>{choices.map(product => <option key={product.id} value={product.id}>{product.name} · {product.kind}</option>)}</select><button type="button" disabled={!pick} onClick={() => { onToggleOwned(pick); setPick("") }} className="min-h-11 rounded-xl border border-[var(--rz-border)] px-4 text-sm disabled:opacity-40">Add to my setup</button></div>
     {report.owned.length === 0 && <p className="mt-4 rounded-xl border border-dashed border-[var(--rz-border)] p-5 text-center text-sm text-[var(--rz-muted)]">Nothing here yet. Add a product you own, or press “I own this” on any product page.</p>}
-    {report.owned.length > 0 && <div className="mt-5 grid gap-4 md:grid-cols-2">
+    {report.owned.length > 0 && <div className="mt-5 grid gap-4 ">
       <article className="rounded-xl border border-[var(--rz-border)] p-4"><h3 className="text-sm font-semibold">You own ({report.owned.length})</h3><ul className="mt-2 space-y-2">{report.owned.map(product => <li key={product.id} className="flex items-center justify-between gap-2 text-xs"><button type="button" onClick={() => onOpen(product)} className="min-w-0 truncate text-left underline">{product.name}</button><button type="button" aria-label={`Remove ${product.name} from my setup`} onClick={() => onToggleOwned(product.id)} className="min-h-9 px-2 text-[var(--rz-danger)]">Remove</button></li>)}</ul></article>
       <article className="rounded-xl border border-[var(--rz-border)] p-4"><h3 className="text-sm font-semibold">Setup check</h3>
         {report.gaps.conflicts.map(({ a, b }) => <p key={`${a.id}-${b.id}`} role="alert" className="mt-2 text-xs text-[var(--rz-danger)]">{a.name} and {b.name} are recorded as not compatible.</p>)}
         {report.gaps.suggestions.length === 0 && report.gaps.conflicts.length === 0 && <p className="mt-2 text-xs text-[var(--rz-muted)]">No recorded gaps for these products.</p>}
         <ul className="mt-2 space-y-2">{report.gaps.suggestions.map(({ product, because }) => <li key={product.id} className="text-xs"><button type="button" onClick={() => onOpen(product)} className="text-left underline">{product.name}</button> · {money(product.priceCents)}<span className="block text-[var(--rz-muted)]">pairs with {because.name}</span></li>)}</ul></article>
-      {report.upgrades.length > 0 && <article className="rounded-xl border border-[var(--rz-border)] p-4 md:col-span-2"><h3 className="text-sm font-semibold">Possible upgrades</h3><ul className="mt-2 space-y-2">{report.upgrades.map(entry => <li key={entry.owned.id} className="text-xs"><span className="text-[var(--rz-muted)]">Instead of {entry.owned.name}: </span>{entry.options.map((option, index) => <span key={option.product.id}>{index > 0 && " · "}<button type="button" onClick={() => onOpen(option.product)} className="underline">{option.product.name}</button> (+{money(option.priceDeltaCents)})</span>)}</li>)}</ul><p className="mt-2 text-[10px] text-[var(--rz-muted)]">Differences come from recorded catalog fields only.</p></article>}
+      {report.upgrades.length > 0 && <article className="rounded-xl border border-[var(--rz-border)] p-4"><h3 className="text-sm font-semibold">Possible upgrades</h3><ul className="mt-2 space-y-2">{report.upgrades.map(entry => <li key={entry.owned.id} className="text-xs"><span className="text-[var(--rz-muted)]">Instead of {entry.owned.name}: </span>{entry.options.map((option, index) => <span key={option.product.id}>{index > 0 && " · "}<button type="button" onClick={() => onOpen(option.product)} className="underline">{option.product.name}</button> (+{money(option.priceDeltaCents)})</span>)}</li>)}</ul><p className="mt-2 text-[10px] text-[var(--rz-muted)]">Differences come from recorded catalog fields only.</p></article>}
     </div>}
-  </div></section>
+  </section>
 }

@@ -145,7 +145,7 @@ export function upgradeOptions(ownedId: string, products: PublicProduct[], limit
   const owned = products.find(product => product.id === ownedId)
   if (!owned) return []
   return products
-    .filter(item => item.id !== owned.id && item.kind === owned.kind && item.priceCents > owned.priceCents && (item.isSynthetic || item.stock > 0))
+    .filter(item => item.id !== owned.id && item.kind === owned.kind && item.specs.Part === owned.specs.Part && item.priceCents > owned.priceCents && (item.isSynthetic || item.stock > 0))
     .map(item => ({
       product: item,
       priceDeltaCents: item.priceCents - owned.priceCents,

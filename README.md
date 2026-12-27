@@ -18,12 +18,14 @@ Built as a university project (AI course and software analysis and design course
 |---|---|
 | Policy engine (stock, compatibility, max discount, min margin) | Done |
 | Workflow runner, saved runs, audit log, approve/reject with transactional execution | Done |
-| Storefront, AI Mode, compare, bundle builder, demo cart, merchant workspace | Done; full browser pass pending |
+| Storefront, compare, bundle builder, demo cart, merchant workspace | Done; full browser pass pending |
 | Needs engine (Shop by Need, quiz, verdict, setup check, upgrade finder), Gift Finder, My Setup | Done; full browser pass pending |
 | TypeScript agent and Python LangGraph service with provider failover | Done, tested with mocks; live reliability not measured yet |
 | Hosted database (Supabase Postgres) | Code and migrations ready; data not loaded yet |
 | Demand signals, seller demand view, bought-together pairs, starter packs, setup guide | Done, unit tested; browser pass pending |
-| Product images | A few photos; the rest to be generated (`notebooks/product_images_colab.ipynb`, not yet run) |
+| AI Mode | Basic version; memory, distinct quick starts and uploads planned |
+| Reviews, Q&A, seller inbox, overview charts | Done; sample data is labelled |
+| Product images | 9 of 222 products have photos; the rest to be generated (`notebooks/product_images_colab.ipynb`, not yet run) |
 | Merchant/customer accounts, real payments | Not built |
 | Public deployment | Not done |
 
@@ -64,7 +66,7 @@ the Python agent is read-only and enforces a customer's budget inside its tools.
 |---|---|
 | `app/` | Next.js web app: `src/core` (policy, agent, providers), `src/db` (Drizzle, execution), `src/app/api` (routes), `src/design/rezalee` (Rezalee UI) |
 | `ai-service/` | Python service (FastAPI, Pydantic, LangGraph): see its README |
-| `docs/` | Roadmap, API reference, decision records, deploy and image guides; old reports in `docs/history/` |
+| `docs/` | Roadmap, API reference, decision records, deploy and image guides |
 | `notebooks/` | Colab notebook for product images |
 | `scripts/` | Image import and check tools |
 | `eval/` | Recorded agent evaluation results and `eval_history.py` (summary across the recorded runs) |

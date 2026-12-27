@@ -8,7 +8,7 @@ import { send, useStats, type Post } from "../shared/Community"
 
 type Row = { createdAt: string; totalCents: number; items: Array<{ productId: string; qty: number }> }
 const panel = "rounded-2xl border border-[var(--rz-border)] bg-[var(--rz-surface)] p-4"
-const colors = ["var(--rz-chart-1)", "var(--rz-chart-2)", "#7c8cf8", "#e3b341", "#e0719a", "#5fb3d4"]
+const colors = ["var(--rz-chart-1)", "var(--rz-chart-2)", "var(--rz-violet)", "var(--rz-amber)", "var(--rz-pink)", "var(--rz-cyan)"]
 const tick = { fontSize: 10 }
 
 function Chart({ title, note, tall, children }: { title: string; note: string; tall?: boolean; children: React.ReactElement }) {
@@ -39,19 +39,19 @@ export function SellerCharts({ orders, products }: { orders: Row[]; products: Me
   const stock = sum(products, p => p.category, p => p.stock).sort((a, b) => b.v - a.v)
   const rating = [1, 2, 3, 4].map(n => ({ name: `${n}-${n + 1}★`, v: stats.filter(s => s.avg >= n && (n === 4 ? s.avg <= 5 : s.avg < n + 1)).length }))
   const scatter = stats.flatMap(s => { const p = byId.get(s.id); return p ? [{ price: p.priceCents / 100, rating: Number(s.avg.toFixed(2)), name: p.name }] : [] })
-  const bars = (data: Array<{ name: string; v: number }>, label: string, across = false) => <BarChart data={data} layout={across ? "vertical" : "horizontal"}><CartesianGrid strokeDasharray="3 3" />{across ? <><XAxis type="number" tick={tick} /><YAxis type="category" dataKey="name" width={180} interval={0} tick={tick} /></> : <><XAxis dataKey="name" tick={tick} /><YAxis tick={tick} allowDecimals={false} /></>}<Tooltip /><Bar dataKey="v" name={label} fill={colors[0]} /></BarChart>
+  const bars = (data: Array<{ name: string; v: number }>, label: string, across = false, color: number | "each" = 0) => <BarChart data={data} layout={across ? "vertical" : "horizontal"}><CartesianGrid strokeDasharray="3 3" />{across ? <><XAxis type="number" tick={tick} /><YAxis type="category" dataKey="name" width={180} interval={0} tick={tick} /></> : <><XAxis dataKey="name" tick={tick} /><YAxis tick={tick} allowDecimals={false} /></>}<Tooltip /><Bar dataKey="v" name={label} radius={3} fill={colors[color === "each" ? 0 : color]}>{color === "each" && data.map((d, i) => <Cell key={d.name} fill={colors[i % colors.length]} />)}</Bar></BarChart>
   return <div className="grid gap-4 xl:grid-cols-2">
     <Chart title="Revenue by category" note="List price of units sold, before discounts"><Treemap data={revenue.map((r, i) => ({ name: r.name, size: r.v, fill: colors[i % colors.length] }))} dataKey="size" nameKey="name" stroke="var(--rz-surface)"><Tooltip /></Treemap></Chart>
-    <Chart tall title="Gross margin by category" note="Price minus cost, before discounts">{bars(margin, "USD", true)}</Chart>
-    <Chart title="Cumulative revenue" note="Running total in the period"><AreaChart data={cumulative}><XAxis dataKey="name" tick={tick} minTickGap={30} /><YAxis tick={tick} /><Tooltip /><Area dataKey="v" name="USD" stroke={colors[0]} fill={colors[0]} fillOpacity={0.2} /></AreaChart></Chart>
+    <Chart tall title="Gross margin by category" note="Price minus cost, before discounts">{bars(margin, "USD", true, "each")}</Chart>
+    <Chart title="Cumulative revenue" note="Running total in the period"><AreaChart data={cumulative}><XAxis dataKey="name" tick={tick} minTickGap={30} /><YAxis tick={tick} /><Tooltip /><Area dataKey="v" name="USD" stroke={colors[2]} fill={colors[2]} fillOpacity={0.2} /></AreaChart></Chart>
     <Chart title="Top brands" note="Units sold"><PieChart><Pie data={brands} dataKey="v" nameKey="name" innerRadius={45} outerRadius={85} label={tick}>{brands.map((b, i) => <Cell key={b.name} fill={colors[i % colors.length]} />)}</Pie><Tooltip /></PieChart></Chart>
-    <Chart title="Orders by weekday" note="When people buy">{bars(weekday, "Orders")}</Chart>
+    <Chart title="Orders by weekday" note="When people buy">{bars(weekday, "Orders", false, 2)}</Chart>
     <Chart title="Orders by hour" note="Your local time"><LineChart data={hours}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="name" tick={tick} /><YAxis tick={tick} allowDecimals={false} /><Tooltip /><Line dataKey="v" name="Orders" stroke={colors[1]} /></LineChart></Chart>
-    <Chart title="Order value spread" note="Number of orders per band">{bars(orderValues, "Orders")}</Chart>
-    <Chart title="Catalog price spread" note="Number of products per band">{bars(prices, "Products")}</Chart>
-    <Chart tall title="Stock by category" note="Units on hand">{bars(stock, "Units", true)}</Chart>
-    <Chart title="Rating spread" note="Products by average rating, includes sample reviews">{bars(rating, "Products")}</Chart>
-    <Chart title="Price and rating" note="One dot per product"><ScatterChart><CartesianGrid /><XAxis type="number" dataKey="price" name="Price USD" tick={tick} /><YAxis type="number" dataKey="rating" name="Rating" domain={[1, 5]} tick={tick} /><Tooltip /><Scatter data={scatter} fill={colors[0]} /></ScatterChart></Chart>
+    <Chart title="Order value spread" note="Number of orders per band">{bars(orderValues, "Orders", false, 3)}</Chart>
+    <Chart title="Catalog price spread" note="Number of products per band">{bars(prices, "Products", false, 4)}</Chart>
+    <Chart tall title="Stock by category" note="Units on hand">{bars(stock, "Units", true, "each")}</Chart>
+    <Chart title="Rating spread" note="Products by average rating, includes sample reviews">{bars(rating, "Products", false, 3)}</Chart>
+    <Chart title="Price and rating" note="One dot per product"><ScatterChart><CartesianGrid /><XAxis type="number" dataKey="price" name="Price USD" tick={tick} /><YAxis type="number" dataKey="rating" name="Rating" domain={[1, 5]} tick={tick} /><Tooltip /><Scatter data={scatter} fill={colors[5]} /></ScatterChart></Chart>
   </div>
 }
 
