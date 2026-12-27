@@ -53,6 +53,16 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       {
+        source: '/seller/:path*',
+        destination: '/studio/:path*',
+        permanent: false,
+      },
+      {
+        source: '/saved',
+        destination: '/account',
+        permanent: false,
+      },
+      {
         source: '/home',
         destination: '/workflow',
         permanent: true,
