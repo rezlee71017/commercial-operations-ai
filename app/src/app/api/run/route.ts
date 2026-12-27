@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isOperator } from "@/api/operator-auth";
 import { serverError } from "@/api/http";
+import { clientKey, createRateLimiter } from "@/api/rate-limit";
 import { redactNdjson } from "@/core/redact";
 import { proposeWithGemini } from "@/core/llm";
 import { proposeWithMock } from "@/core/mock";
@@ -19,8 +20,12 @@ const agent = process.env.AGENT_MODE === "tools";
 const propose = agent ? makeAgentPropose(mock) : mock ? proposeWithMock : proposeWithGemini;
 const mode = `${mock ? "mock" : "gemini"}-${agent ? "tools" : "single"}`;
 
+// Each run can cost several model calls and is stored, so one client is limited.
+const allow = createRateLimiter(12, 60_000);
+
 export async function POST(req: Request) {
   try {
+    if (!allow(clientKey(req))) return NextResponse.json({ error: "Too many requests. Please wait a minute.", code: "rate_limited" }, { status: 429 });
     const body = await req.json().catch(() => null);
     const request = typeof body?.request === "string" ? body.request.trim() : "";
     if (!request) {

@@ -107,6 +107,7 @@ export default function Storefront({ bundles, rules, onAddBundle, products, cart
   const [compareOpen, setCompareOpen] = useState(false)
   const [wishlistIds, setWishlistIds] = usePersistedState<string[]>("wishlist", [], isStringArray)
   const [bundleTab, setBundleTab] = useState<"build" | "sets" | "gift">("build")
+  const [manualBuild, setManualBuild] = useState(false)
   const [addresses, setAddresses] = usePersistedState<CustomerAddress[]>("customerAddresses", [], isCustomerAddresses)
   const [customerProfileName, setCustomerProfileName] = usePersistedState<string>("customerProfileName", "", value => typeof value === "string")
   const [customerProfileContact, setCustomerProfileContact] = usePersistedState<string>("customerProfileContact", "", value => typeof value === "string")
@@ -425,8 +426,8 @@ export default function Storefront({ bundles, rules, onAddBundle, products, cart
       <div role="tablist" aria-label="Bundles" className="mx-auto flex max-w-[1344px] gap-2 overflow-x-auto px-5 md:px-12">{([["build", "Build a setup"], ["sets", "Ready-made sets"], ["gift", "Find a gift"]] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={bundleTab === id} onClick={() => setBundleTab(id)} className="rz-tab">{label}</button>)}</div>
       <div key={bundleTab} role="tabpanel" className="rz-fade pt-6">
         {bundleTab === "build" && <>
-          {!plan?.mission && <div className="mx-auto max-w-[1344px] px-5 md:px-12">{missionPanel}</div>}
-          <BundleSection plan={plan} products={products} proposal={bundleSeed} rules={rules} onAddToCart={handleAddBundle} />
+          {!plan?.mission && <div className="mx-auto max-w-[1344px] px-5 md:px-12">{missionPanel}{missionPanel && !manualBuild && <button type="button" onClick={() => setManualBuild(true)} className="mt-4 min-h-11 text-sm underline">Or pick the items yourself</button>}</div>}
+          {(plan?.mission || manualBuild || !missionPanel) && <BundleSection plan={plan} products={products} proposal={bundleSeed} rules={rules} onAddToCart={handleAddBundle} />}
         </>}
         {bundleTab === "sets" && <>
           {bundles.length > 0 && <section className="mx-auto mb-8 max-w-[1344px] px-5 md:px-12"><h2 className="font-display text-2xl">Published by the store</h2><div className="mt-4 grid gap-4 md:grid-cols-3">{bundles.map(item => <article key={item.id} className="rounded-2xl border border-[var(--rz-border)] bg-[var(--rz-surface)] p-5"><h3 className="font-semibold">{item.name}</h3><ul className="my-3 space-y-1 text-sm text-[var(--rz-muted)]">{item.items.map(line => <li key={line.productId}>{line.qty} × {products.find(product => product.id === line.productId)?.name ?? line.productId}</li>)}</ul><Button disabled={cartPending} onClick={() => void handleAddBundle(item)}>Add bundle to bag</Button></article>)}</div></section>}

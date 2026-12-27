@@ -1,5 +1,6 @@
 "use client"
 
+import CustomerSegments from "./CustomerSegments"
 import { useEffect, useMemo, useState } from "react"
 import { usePersistedState } from "../../hooks/usePersistedState"
 import type { MerchantProduct, Rules } from "../../types"
@@ -16,15 +17,7 @@ type Review = SampleReview
 type Promotion = { id: string; name: string; productIds: string[]; discountPct: number; startsAt: string; endsAt: string; status: "draft"|"scheduled"|"paused"; isSynthetic: false }
 type QuoteRequest = LocalQuoteRequest
 type ReturnRequest = { id: string; orderId: string; productIds: string[]; reason: string; status: "requested"|"reviewing"|"approved"|"rejected"; createdAt: string; isSynthetic: false }
-type Customer = { id: string; name: string; email: string; segment: "New"|"Loyal"|"VIP"|"At risk"; lifetimeValueCents: number; orderCount: number; lastOrder: string; isSynthetic: true }
 
-const seedCustomers: Customer[] = [
-  { id:"cu-001", name:"Jordan M.", email:"jordan@example.test", segment:"VIP", lifetimeValueCents:68400, orderCount:7, lastOrder:"2026-11-28", isSynthetic:true },
-  { id:"cu-002", name:"Taylor R.", email:"taylor@example.test", segment:"Loyal", lifetimeValueCents:31900, orderCount:4, lastOrder:"2026-11-26", isSynthetic:true },
-  { id:"cu-003", name:"Casey L.", email:"casey@example.test", segment:"New", lifetimeValueCents:12900, orderCount:1, lastOrder:"2026-11-23", isSynthetic:true },
-  { id:"cu-004", name:"Morgan K.", email:"morgan@example.test", segment:"At risk", lifetimeValueCents:45200, orderCount:5, lastOrder:"2026-09-11", isSynthetic:true },
-  { id:"cu-005", name:"Alex P.", email:"alex@example.test", segment:"Loyal", lifetimeValueCents:27600, orderCount:3, lastOrder:"2026-11-18", isSynthetic:true },
-]
 
 function isReviewList(value: unknown): value is Review[] { return Array.isArray(value) && value.every(item => item && typeof item.id === "string" && typeof item.productId === "string" && Number.isInteger(item.rating) && item.rating >= 1 && item.rating <= 5 && ["new","replied","flagged","archived"].includes(item.status) && item.isSynthetic === true) }
 function isPromotionList(value: unknown): value is Promotion[] { return Array.isArray(value) && value.every(item => item && typeof item.id === "string" && typeof item.name === "string" && Array.isArray(item.productIds) && Number.isFinite(item.discountPct) && ["draft","scheduled","paused"].includes(item.status) && item.isSynthetic === false) }
@@ -36,11 +29,6 @@ function readShared<T>(key: string): T[] {
 function writeShared<T>(key: string, items: T[]) {
   if (key === "quote-requests") quoteRequestsRepository.save(items as unknown as LocalQuoteRequest[])
   if (key === "returns") returnRequestsRepository.save(items as unknown as LocalReturnRequest[])
-}
-function downloadCsv(filename: string, rows: string[][]) {
-  const csv = rows.map(row=>row.map(value=>`"${String(value).replace(/"/g,'""')}"`).join(",")).join("\r\n")
-  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}))
-  const anchor=document.createElement("a");anchor.href=url;anchor.download=filename;anchor.click();URL.revokeObjectURL(url)
 }
 
 function parseOrders(value: unknown): Order[] {
@@ -69,12 +57,10 @@ export default function SellerOperations({ section, products, rules, operatorTok
   const [subView, setSubView] = useState<"orders"|"quotes"|"returns">("orders")
   const [quotes, setQuotes] = useState<QuoteRequest[]>([])
   const [returns, setReturns] = useState<ReturnRequest[]>([])
-  const [customers] = useState(seedCustomers)
   const [reviews, setReviews] = usePersistedState<Review[]>("sellerReviews", seedReviews, isReviewList)
   const [promotions, setPromotions] = usePersistedState<Promotion[]>("sellerPromotions", [], isPromotionList)
   const [reviewFilter, setReviewFilter] = useState("all")
   const [reviewQuery, setReviewQuery] = useState("")
-  const [customerQuery, setCustomerQuery] = useState("")
   const [promotionName, setPromotionName] = useState("")
   const [promotionProducts, setPromotionProducts] = useState<string[]>([])
   const [promotionDiscount, setPromotionDiscount] = useState("10")
@@ -108,7 +94,6 @@ export default function SellerOperations({ section, products, rules, operatorTok
   }, [section])
 
   const filteredOrders = useMemo(() => orders.filter(order => orderFilter === "all" || order.status.toLowerCase() === orderFilter), [orders, orderFilter])
-  const filteredCustomers = customers.filter(customer => `${customer.name} ${customer.email} ${customer.segment}`.toLowerCase().includes(customerQuery.toLowerCase()))
   const filteredReviews = reviews.filter(review => (reviewFilter === "all" || review.status === reviewFilter) && `${review.title} ${review.body} ${review.customer} ${review.productId}`.toLowerCase().includes(reviewQuery.toLowerCase()))
   const selectedProducts = products.filter(product => promotionProducts.includes(product.id))
   const promotionValid = Boolean(promotionName.trim().length > 1 && selectedProducts.length > 0 && Number.isFinite(Number(promotionDiscount)) && Number(promotionDiscount) > 0 && Number(promotionDiscount) <= 90 && promotionStart && promotionEnd && promotionEnd >= promotionStart)
@@ -129,7 +114,7 @@ export default function SellerOperations({ section, products, rules, operatorTok
     {selectedOrder && <Modal title={`Order ${selectedOrder.id}`} onClose={()=>setSelectedOrder(null)}><div className="space-y-3"><p className="text-sm">Status: <strong>{selectedOrder.status.replaceAll("_"," ")}</strong></p><p className="text-xs text-[var(--rz-muted)]">{new Date(selectedOrder.createdAt).toLocaleString()} · {selectedOrder.isSynthetic?"History record":selectedOrder.source==="demo-customer-checkout"?"Preview checkout":"Recorded checkout"}</p><ol className="space-y-3 border-l border-[var(--rz-border)] pl-4 text-xs"><li><strong>Order recorded</strong><span className="ml-2 text-[var(--rz-muted)]">{new Date(selectedOrder.createdAt).toLocaleString()}</span></li><li><strong>Current status</strong><span className="ml-2 text-[var(--rz-muted)]">{selectedOrder.status.replaceAll("_"," ")}</span></li></ol><p className="text-[10px] text-[var(--rz-muted)]">Status transition history is not available from the current order API.</p>{selectedOrder.items.map(item=><div key={item.productId} className="flex justify-between gap-3 border-t border-[var(--rz-border)] py-2 text-sm"><span>{item.productName} × {item.qty}</span><strong>{money(item.unitPriceCents*item.qty)}</strong></div>)}<div className="flex justify-between border-t border-[var(--rz-border)] pt-3"><span>Total</span><strong>{money(selectedOrder.totalCents)}</strong></div></div></Modal>}
   </section>
 
-  if (section === "Customers") return <section className="space-y-5"><div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-xl font-semibold">Customer segments</h2><p className="mt-1 text-sm text-[var(--rz-muted)]">Customer identity and lifetime value are not available in the current API. These profiles are illustrative only.</p></div><Button onClick={()=>downloadCsv("rezalee-customers.csv",[["id","name","email","segment","lifetimeValueCents","orderCount","lastOrder"],...customers.map(customer=>[customer.id,customer.name,customer.email,customer.segment,String(customer.lifetimeValueCents),String(customer.orderCount),customer.lastOrder])])} className="border border-[var(--rz-border)] bg-[var(--rz-surface)] text-[var(--rz-text)]">Export CSV</Button></div><Input value={customerQuery} onChange={event=>setCustomerQuery(event.target.value)} placeholder="Search customer or segment…"/><div className="grid gap-3 sm:grid-cols-4">{(["New","Loyal","VIP","At risk"] as const).map(segment=><Card key={segment} className="p-4"><p className="text-xs text-[var(--rz-muted)]">{segment}</p><p className="mt-2 text-2xl font-semibold">{customers.filter(c=>c.segment===segment).length}</p></Card>)}</div><div className="overflow-x-auto rounded-2xl border border-[var(--rz-border)]"><Table className="min-w-[760px]"><thead><tr className="border-b border-[var(--rz-border)] text-left text-xs text-[var(--rz-muted)]">{["Customer","Segment","Orders","Lifetime value","Last order","Data"].map(label=><th key={label} className="px-4 py-3">{label}</th>)}</tr></thead><tbody>{filteredCustomers.map(customer=><tr key={customer.id} className="border-b border-[var(--rz-border)] last:border-0"><td className="px-4 py-3"><strong>{customer.name}</strong><span className="block text-xs text-[var(--rz-muted)]">{customer.email}</span></td><td className="px-4 py-3"><Badge>{customer.segment}</Badge></td><td className="px-4 py-3">{customer.orderCount}</td><td className="px-4 py-3">{money(customer.lifetimeValueCents)}</td><td className="px-4 py-3">{customer.lastOrder}</td></tr>)}</tbody></Table></div><p className="text-xs text-[var(--rz-muted)]">Customer data shown here is illustrative and must not be used for business decisions.</p></section>
+  if (section === "Customers") return <CustomerSegments products={products} />
 
   if (section === "Feedback") return <section className="space-y-5"><div><h2 className="text-xl font-semibold">Customer feedback</h2><p className="mt-1 text-sm text-[var(--rz-muted)]">Illustrative feedback records are shown here. Replies are local drafts and are not sent to customers.</p></div><div className="flex flex-wrap gap-3"><Input value={reviewQuery} onChange={event=>setReviewQuery(event.target.value)} placeholder="Search feedback…" className="min-w-[220px] flex-1"/><select value={reviewFilter} onChange={event=>setReviewFilter(event.target.value)} className="min-h-11 rounded-lg border border-[var(--rz-border)] bg-[var(--rz-surface)] px-3 text-sm"><option value="all">All statuses</option>{["new","replied","flagged","archived"].map(status=><option key={status}>{status}</option>)}</select></div>{filteredReviews.map(review=><Card key={review.id} className="p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-sm font-semibold">{"★".repeat(review.rating)}{"☆".repeat(5-review.rating)} · {review.title}</p><p className="mt-1 text-[10px] text-[var(--rz-muted)]">Sentiment: {review.rating>=4?"positive":review.rating===3?"neutral":"negative"} · derived from rating only</p><p className="mt-1 text-xs text-[var(--rz-muted)]">{review.customer} · {products.find(p=>p.id===review.productId)?.name??review.productId} · {new Date(review.createdAt).toLocaleDateString()}</p></div><div className="flex gap-2"><Badge>{review.status}</Badge></div></div><p className="mt-3 text-sm leading-6">{review.body}</p><div className="mt-4 flex flex-wrap gap-2">{["Thank you for sharing your experience. We appreciate the detailed feedback.","Thanks for raising this. Could you share a little more detail so we can investigate?","We’re sorry this did not meet expectations. We’ll review the issue and follow up."] .map((template,index)=><button key={index} onClick={()=>setReviews(current=>current.map(item=>item.id===review.id?{...item,replyDraft:template}:item))} className="min-h-8 rounded-lg border border-[var(--rz-border)] px-2 text-[10px]">{["Thank you","Ask for details","Acknowledge issue"][index]}</button>)}</div><label className="mt-4 block text-xs text-[var(--rz-muted)]">Reply draft<textarea value={review.replyDraft} onChange={event=>setReviews(current=>current.map(item=>item.id===review.id?{...item,replyDraft:event.target.value}:item))} className="mt-2 min-h-20 w-full rounded-lg border border-[var(--rz-border)] bg-[var(--rz-bg)] p-3 text-sm" placeholder="Write a response for review…"/></label><div className="mt-3 flex flex-wrap gap-2"><Button disabled={!review.replyDraft.trim()} onClick={()=>saveReply(review)}>Save reply draft</Button><button onClick={()=>setReviews(current=>current.map(item=>item.id===review.id?{...item,status:"archived"}:item))} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs">Archive</button><button onClick={()=>setReviews(current=>current.map(item=>item.id===review.id?{...item,status:"flagged"}:item))} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs">Flag</button></div></Card>)}{!filteredReviews.length&&<EmptyState title="No matching feedback" description="Change the search or status filter."/>}</section>
 
