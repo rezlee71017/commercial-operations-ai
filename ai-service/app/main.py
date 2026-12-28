@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from app.agent import ShoppingAgent
+from app.analytics import AnalyticsRequest, analyze
 from app.errors import ProviderError
 from app.nlu.responder import answer_locally
 from app.providers.gemini import GeminiProvider
@@ -109,6 +110,10 @@ def create_app(settings: Settings | None = None, router: ProviderRouter | None =
             deterministic_fallback=True,
             last_answer_path=app.state.last_answer_path,
         )
+
+    @app.post("/v1/analytics", dependencies=[Depends(require_token)])
+    def analytics(req: AnalyticsRequest):
+        return analyze(req)
 
     @app.post("/v1/chat", response_model=ChatResponse, dependencies=[Depends(require_token)])
     async def chat(req: ChatRequest):

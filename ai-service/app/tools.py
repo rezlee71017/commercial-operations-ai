@@ -1,5 +1,6 @@
 """Shopping-agent tools. They read the PUBLIC catalog only (no cost or margin) and every number the
 model sees comes from here, never from the model itself. Arguments are validated with Pydantic."""
+import itertools
 import json
 import re
 from typing import Any, Protocol
@@ -52,7 +53,37 @@ class CompareProductsArgs(BaseModel):
     product_ids: list[str] = Field(min_length=2, max_length=4)
 
 
+class BuildSetupArgs(BaseModel):
+    categories: list[str] = Field(min_length=2, max_length=4, description="Exact category names, one product is picked from each.")
+    budget_dollars: float = Field(gt=0, description="Total budget for the whole setup.")
+
+
+def _best_setup(items: list[dict[str, Any]], categories: list[str], budget_cents: int, exclude: set[str]) -> dict[str, Any]:
+    """Exhaustive search over an even price spread per category: most stated compatibility, then best use of budget."""
+    pools = []
+    for name in categories:
+        pool = sorted((p for p in items if p["category"].lower() == name.lower() and int(p["stock"]) > 0 and p["id"] not in exclude), key=lambda p: int(p["priceCents"]))
+        if not pool:
+            return {"error": f"nothing in stock for category '{name}'", "categories": sorted({p["category"] for p in items})}
+        step = max(len(pool) // 14, 1)
+        pools.append(list({p["id"]: p for p in [*pool[::step], pool[-1]]}.values()))
+    best = None
+    for combo in itertools.product(*pools):
+        total = sum(int(p["priceCents"]) for p in combo)
+        if total > budget_cents or len({p["id"] for p in combo}) < len(combo):
+            continue
+        links = sum(1 for a, b in itertools.combinations(combo, 2) if b["id"] in (a.get("compatibleWith") or []) or a["id"] in (b.get("compatibleWith") or []))
+        score = (links, total)
+        if best is None or score > best[0]:
+            best = (score, combo, total)
+    if best is None:
+        return {"error": "no combination fits the budget", "cheapest_total_dollars": sum(int(p[0]["priceCents"]) for p in pools) / 100}
+    return {"products": [_view(p) for p in best[1]], "total_dollars": best[2] / 100, "stated_compatible_pairs": best[0][0],
+            "note": "Compatibility counts only links stated in the catalog; other pairs are unconfirmed."}
+
+
 TOOL_MODELS: dict[str, tuple[type[BaseModel], str]] = {
+    "build_setup": (BuildSetupArgs, "Pick one product per category for a complete setup within a total budget."),
     "list_packs": (ListPacksArgs, "List store-approved discount packs with their products and discount percent."),
     "search_products": (SearchProductsArgs, "Search the store catalog. Returns real prices and stock; use it before recommending anything."),
     "get_product": (GetProductArgs, "Get one product by id (price, stock, category, compatible products)."),
@@ -93,7 +124,7 @@ def _view(p: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-async def run_tool(name: str, raw_args: dict[str, Any], catalog: CatalogClient, budget_dollars: float | None = None) -> dict[str, Any]:
+async def run_tool(name: str, raw_args: dict[str, Any], catalog: CatalogClient, budget_dollars: float | None = None, exclude: set[str] | None = None) -> dict[str, Any]:
     """Never raises for bad model input: the model gets an error object and may retry."""
     if name not in TOOL_MODELS:
         return {"error": f"unknown tool '{name}'", "available_tools": sorted(TOOL_MODELS)}
@@ -107,6 +138,10 @@ async def run_tool(name: str, raw_args: dict[str, Any], catalog: CatalogClient, 
 
     items = await catalog.products()
     by_id = {p["id"]: p for p in items}
+
+    if isinstance(args, BuildSetupArgs):
+        limit = min(args.budget_dollars, budget_dollars) if budget_dollars is not None else args.budget_dollars
+        return _best_setup(items, args.categories, round(limit * 100), exclude or set())
 
     if isinstance(args, SearchProductsArgs):
         ceiling = args.max_price_dollars

@@ -20,7 +20,7 @@ function preparePython() {
     console.log("[ai] creating ai-service/.venv (first run only)")
     if (!run(found[0], [...found[1], "-m", "venv", path.join(service, ".venv")])) return "could not create the virtual environment"
   }
-  if (!quiet(venvPython, ["-c", "import fastapi, uvicorn, langgraph, sklearn, app.main"], { cwd: service })) {
+  if (!quiet(venvPython, ["-c", "import fastapi, uvicorn, langgraph, sklearn, pandas, app.main"], { cwd: service })) {
     console.log("[ai] installing Python packages (first run takes a few minutes)")
     if (!run(venvPython, ["-m", "pip", "install", "--prefer-binary", "-e", "."], { cwd: service })) return "package installation failed"
   }

@@ -122,7 +122,7 @@ class ShoppingAgent:
             else:
                 tool_call_count += 1
                 try:
-                    result = await asyncio.wait_for(run_tool(call.name, call.args, self.catalog, state.get("budget_dollars")), self.tool_timeout_s)
+                    result = await asyncio.wait_for(run_tool(call.name, call.args, self.catalog, state.get("budget_dollars"), {*state.get("rejected_product_ids", []), *state.get("shown_product_ids", [])}), self.tool_timeout_s)
                     result = filter_tool_result(result, set(state.get("rejected_product_ids", [])), set(state.get("shown_product_ids", [])))
                     ok = "error" not in result
                 except Exception as e:  # tool/catalog failure becomes data for the model, not a crash
