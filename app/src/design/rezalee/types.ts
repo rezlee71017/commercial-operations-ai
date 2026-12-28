@@ -90,7 +90,8 @@ export type ChatContext = {
 }
 export type ChatToolTrace = { tool: string; inputs: Record<string, unknown>; resultSummary: string; productIds: string[]; ok: boolean }
 export type ChatRequest = { sessionId: string; message: string; history?: Array<{ role: "user" | "assistant"; content: string }>; context?: ChatContext }
-export type ChatResponse = { messageId: string; blocks: Block[]; usedProductIds: string[]; needsInput?: boolean; offlineFallback?: boolean; toolTrace?: ChatToolTrace[]; suggestions?: string[] }
+export type ChatResponse = { messageId: string; blocks: Block[]; usedProductIds: string[]; needsInput?: boolean; offlineFallback?: boolean; toolTrace?: ChatToolTrace[]; suggestions?: string[]; actions?: ProposedAction[] }
+export type ProposedAction = { type: "add_to_cart" | "compare"; productIds: string[] }
 export type Block =
   | { type: "text"; text: string }
   | { type: "product_cards"; productIds: string[]; reasons: Record<string, string> }

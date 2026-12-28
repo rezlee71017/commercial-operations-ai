@@ -3,7 +3,7 @@ model sees comes from here, never from the model itself. Arguments are validated
 import itertools
 import json
 import re
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 import httpx
 from pydantic import BaseModel, Field, ValidationError
@@ -82,8 +82,14 @@ def _best_setup(items: list[dict[str, Any]], categories: list[str], budget_cents
             "note": "Compatibility counts only links stated in the catalog; other pairs are unconfirmed."}
 
 
+class ProposeActionArgs(BaseModel):
+    action: Literal["add_to_cart", "compare"]
+    product_ids: list[str] = Field(min_length=1, max_length=4, description="Ids returned by other tools.")
+
+
 TOOL_MODELS: dict[str, tuple[type[BaseModel], str]] = {
     "build_setup": (BuildSetupArgs, "Pick one product per category for a complete setup within a total budget."),
+    "propose_action": (ProposeActionArgs, "Offer a button to add products to the cart or compare them. Nothing happens until the customer presses it."),
     "list_packs": (ListPacksArgs, "List store-approved discount packs with their products and discount percent."),
     "search_products": (SearchProductsArgs, "Search the store catalog. Returns real prices and stock; use it before recommending anything."),
     "get_product": (GetProductArgs, "Get one product by id (price, stock, category, compatible products)."),
@@ -138,6 +144,13 @@ async def run_tool(name: str, raw_args: dict[str, Any], catalog: CatalogClient, 
 
     items = await catalog.products()
     by_id = {p["id"]: p for p in items}
+
+    if isinstance(args, ProposeActionArgs):
+        bad = [i for i in args.product_ids if i not in by_id or (args.action == "add_to_cart" and int(by_id[i]["stock"]) <= 0)]
+        if bad or (args.action == "compare" and len(args.product_ids) < 2):
+            return {"error": "unknown or out-of-stock products, or fewer than two to compare", "rejected": bad}
+        return {"proposed": {"type": args.action, "product_ids": args.product_ids, "names": [by_id[i]["name"] for i in args.product_ids]},
+                "note": "Not executed. The customer must press the button."}
 
     if isinstance(args, BuildSetupArgs):
         limit = min(args.budget_dollars, budget_dollars) if budget_dollars is not None else args.budget_dollars

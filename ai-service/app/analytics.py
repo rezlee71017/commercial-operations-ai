@@ -65,7 +65,7 @@ def customers(df: pd.DataFrame, count: int = 120) -> dict:
     rfm = orders.groupby("customer").agg(last=("day", "max"), frequency=("spent", "size"), monetary=("spent", "sum"))
     rfm["recency"] = (end - rfm.pop("last")).dt.days
     if len(rfm) < 8:
-        return {"simulated": True, "segments": [], "silhouette": None}
+        return {"simulated": True, "points": [], "segments": [], "silhouette": None}
     x = StandardScaler().fit_transform(np.log1p(rfm[["recency", "frequency", "monetary"]]))
     fits = {k: KMeans(k, n_init=10, random_state=0).fit_predict(x) for k in range(2, 6)}
     scores = {k: float(silhouette_score(x, v)) for k, v in fits.items()}
@@ -84,7 +84,9 @@ def customers(df: pd.DataFrame, count: int = 120) -> dict:
         else:
             name, action = "Cooling off", "Send restock and setup news"
         segments.append({"name": name, "action": action, "size": int(r.size), "recency_days": int(r.recency), "orders": float(r.frequency), "spend_cents": int(r.monetary)})
-    return {"simulated": True, "segments": segments, "silhouette": round(scores[k], 2)}
+    names = {c: s["name"] for c, s in zip(g.sort_values("monetary", ascending=False).index, segments)}
+    points = [{"recency_days": int(r.recency), "spend_cents": int(r.monetary), "segment": names[r.cluster]} for r in rfm.itertuples()]
+    return {"simulated": True, "points": points, "segments": segments, "silhouette": round(scores[k], 2)}
 
 
 def inventory(df: pd.DataFrame, products: pd.DataFrame, days: int = 30) -> list[dict]:
@@ -107,9 +109,10 @@ def analyze(req: AnalyticsRequest) -> dict:
     end = df["day"].max()
     now = cat[cat["day"] > end - pd.Timedelta(days=30)].groupby("category")["revenue_cents"].sum()
     before = cat[(cat["day"] <= end - pd.Timedelta(days=30)) & (cat["day"] > end - pd.Timedelta(days=60))].groupby("category")["revenue_cents"].sum()
-    change = [{"category": c, "revenue_cents": int(v), "change_pct": round(float((v / before[c] - 1) * 100), 1) if before.get(c, 0) else None} for c, v in now.sort_values(ascending=False).items()]
+    change = [{"category": c, "revenue_cents": int(v), "previous_cents": int(before.get(c, 0)), "change_pct": round(float((v / before[c] - 1) * 100), 1) if before.get(c, 0) else None} for c, v in now.sort_values(ascending=False).items()]
     stock = inventory(df, products)
     actions = [{"title": f"Reorder {s['name']}", "evidence": f"{s['stock']} in stock, {s['sold_30d']} sold in 30 days, about {s['days_cover']} days left"} for s in stock[:3]]
     actions += [{"title": f"Review {c['category']}", "evidence": f"Revenue changed {c['change_pct']}% against the previous 30 days"} for c in change if (c["change_pct"] or 0) < -20][:3]
     return {"empty": False, "forecast": forecast(daily), "anomalies": anomalies(daily), "categories": change[:8],
-            "customers": customers(df), "inventory": stock, "actions": actions}
+            "customers": customers(df), "inventory": stock, "actions": actions,
+            "daily": [{"date": d.date().isoformat(), "revenue_cents": int(v)} for d, v in daily.tail(90).items()]}

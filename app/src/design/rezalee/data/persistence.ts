@@ -138,6 +138,7 @@ export type StorefrontState = {
 export type StorefrontFilters = Omit<StorefrontState, "view">;
 
 export type AssistantMessage = {
+  proposed?: { type: "add_to_cart" | "compare"; productIds: string[] }[]
   id: string;
   role: "assistant" | "user";
   text?: string;

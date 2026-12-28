@@ -18,6 +18,7 @@ from app.tools import CatalogClient, run_tool, tool_result_text, tool_specs
 SYSTEM_PROMPT = "\n".join(
     [
         "You are a shopping advisor for an electronics store. Help the customer find, compare and combine products.",
+        "When the customer asks to add or compare items, call propose_action and say they need to press the button; never say it is already done.",
         "Work only through the tools. Never invent products, prices, stock levels or compatibility: use only what the tools return.",
         "If compatibility is not stated by the tools, say it is not confirmed instead of guessing.",
         "Ask ONE short clarifying question when the request is too vague to search; otherwise search first.",
@@ -47,6 +48,7 @@ class AgentState(TypedDict):
     rejected_product_ids: list[str]
     shown_product_ids: list[str]
     tool_call_count: int
+    actions: list[dict[str, Any]]
 
 
 _NON_ENGLISH_SCRIPT_RE = re.compile(r"[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]")
@@ -116,6 +118,7 @@ class ShoppingAgent:
         tool_trace = list(state["tool_trace"])
         recommended_product_ids = list(state["recommended_product_ids"])
         tool_call_count = state.get("tool_call_count", 0)
+        actions = list(state.get("actions", []))
         for call_index, call in enumerate(last.tool_calls):
             if call_index >= self.MAX_TOOL_CALLS_PER_TURN or tool_call_count >= self.MAX_TOOL_CALLS_PER_RUN:
                 result, ok = {"error": "The shopping agent reached its tool-call safety limit. Please narrow the request."}, False
@@ -127,13 +130,15 @@ class ShoppingAgent:
                     ok = "error" not in result
                 except Exception as e:  # tool/catalog failure becomes data for the model, not a crash
                     result, ok = {"error": f"tool failed: {type(e).__name__}"}, False
+            if "proposed" in result:
+                actions.append(result["proposed"])
             product_ids = self._product_ids(result)
             recommended_product_ids.extend(product_ids)
             summary = self._summarize_result(result)
             tool_trace.append(ToolTrace(tool=call.name, inputs=call.args, result_summary=summary, product_ids=product_ids, ok=ok))
             messages.append(Message(role="tool", name=call.name, tool_call_id=call.id, content=tool_result_text(result)))
             steps.append(AgentStep(kind="tool", detail=f"{call.name}({', '.join(call.args)})", ok=ok))
-        return {"messages": messages, "steps": steps, "tool_trace": tool_trace, "recommended_product_ids": list(dict.fromkeys(recommended_product_ids)), "tool_call_count": tool_call_count}
+        return {"messages": messages, "steps": steps, "tool_trace": tool_trace, "recommended_product_ids": list(dict.fromkeys(recommended_product_ids)), "tool_call_count": tool_call_count, "actions": actions}
 
     @staticmethod
     def _product_ids(result: dict[str, Any]) -> list[str]:
@@ -210,6 +215,7 @@ class ShoppingAgent:
             "rejected_product_ids": list(context.rejected_product_ids),
             "shown_product_ids": list(shown_exclusions),
             "tool_call_count": 0,
+            "actions": [],
         }
         init.update({
             "steps": [],
@@ -236,6 +242,7 @@ class ShoppingAgent:
             recommended_product_ids=kept,
             answer_path="llm",
             cards=cards,
+            actions=final.get("actions", [])[:3],
         )
 
     async def _cards(self, product_ids: list[str]) -> list[ProductCard]:

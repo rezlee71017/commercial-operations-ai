@@ -3,14 +3,16 @@
 import { useEffect, useState } from "react"
 import { withOperatorToken } from "@/core/operator-auth-client"
 import { money } from "../../data/api"
+import PythonCharts, { type ChartData } from "./PythonCharts"
 
-type Data = {
+type Data = Omit<ChartData, "categories" | "customers" | "forecast" | "inventory"> & {
+  inventory: ChartData["inventory"]
   empty: boolean
   error?: string
   forecast: { method: string; next_7_days_cents: number; mae_cents: Record<string, number>; test_days: number } | null
   anomalies: { date: string; revenue_cents: number; z: number }[]
-  categories: { category: string; revenue_cents: number; change_pct: number | null }[]
-  customers: { silhouette: number | null; segments: { name: string; action: string; size: number; recency_days: number; orders: number; spend_cents: number }[] }
+  categories: { category: string; revenue_cents: number; previous_cents: number; change_pct: number | null }[]
+  customers: { points: ChartData["customers"]["points"]; silhouette: number | null; segments: { name: string; action: string; size: number; recency_days: number; orders: number; spend_cents: number }[] }
   actions: { title: string; evidence: string }[]
 }
 const box = "rounded-2xl border border-[var(--rz-border)] bg-[var(--rz-surface)] p-5"
@@ -37,5 +39,6 @@ export default function PythonInsights({ operatorToken }: { operatorToken: strin
       {data.anomalies.map(a => <p key={a.date} className="mt-2 text-sm">Unusual day {a.date}: {money(a.revenue_cents)}</p>)}</div>
     <div className={box}><h3 className="font-semibold">Categories, last 30 days</h3>{data.categories.map(c => <p key={c.category} className="mt-2 flex justify-between gap-3 text-sm"><span>{c.category}</span><span>{money(c.revenue_cents)} {c.change_pct === null ? "" : `(${c.change_pct > 0 ? "+" : ""}${c.change_pct}%)`}</span></p>)}</div>
     <div className={box}><h3 className="font-semibold">Customer clusters (simulated customers)</h3><p className={muted}>K-means on recency, frequency and spend. Silhouette {data.customers.silhouette ?? "n/a"}.</p>{data.customers.segments.map((s, i) => <div key={i} className="mt-3 border-t border-[var(--rz-border)] pt-2 text-sm"><strong>{s.name}: {s.size}</strong><p className={muted}>{s.recency_days} days since order, {s.orders} orders, {money(s.spend_cents)}. {s.action}.</p></div>)}</div>
+    <PythonCharts data={data} />
   </section>
 }

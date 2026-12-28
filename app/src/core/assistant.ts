@@ -33,7 +33,7 @@ export type AssistantToolTrace = {
 export type AssistantApiError = { error: string; code: AssistantErrorCode }
 export type AssistantErrorCode = "bad_request" | "assistant_not_configured" | "assistant_busy" | "assistant_timeout" | "assistant_unavailable" | "assistant_error"
 export type AssistantResult =
-  | { ok: true; status: "answered" | "step_limit" | "failed"; answer: string; toolTrace: AssistantToolTrace[]; recommendedProductIds: string[]; answerPath?: "llm" | "deterministic"; sessionId?: string; cards?: AssistantCard[] }
+  | { ok: true; status: "answered" | "step_limit" | "failed"; answer: string; toolTrace: AssistantToolTrace[]; recommendedProductIds: string[]; answerPath?: "llm" | "deterministic"; sessionId?: string; cards?: AssistantCard[]; actions?: ProposedAction[] }
   | { ok: false; code: AssistantErrorCode; message: string; httpStatus: number }
 
 const MAX_MESSAGE = 2000
@@ -144,6 +144,8 @@ function toServiceContext(context: AssistantContext | undefined): ServiceContext
   }
 }
 
+export type ProposedAction = { type: "add_to_cart" | "compare"; productIds: string[] }
+
 export async function askAssistant(
   input: AssistantInput,
   env: Record<string, string | undefined> = process.env,
@@ -213,5 +215,7 @@ export async function askAssistant(
     ...(answerPath ? { answerPath } : {}),
     ...(sessionId ? { sessionId } : {}),
     ...(cards.length ? { cards } : {}),
+    ...(Array.isArray(data.actions) && data.actions.length ? { actions: data.actions.filter(isRecord).flatMap((x): ProposedAction[] =>
+      (x.type === "add_to_cart" || x.type === "compare") && Array.isArray(x.product_ids) ? [{ type: x.type, productIds: x.product_ids.filter((id): id is string => typeof id === "string").slice(0, 4) }] : []) } : {}),
   }
 }

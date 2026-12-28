@@ -185,7 +185,7 @@ def create_app(settings: Settings | None = None, router: ProviderRouter | None =
             "preferred_categories": context.preferred_categories or memory.preferred_categories,
             "preferred_brands": context.preferred_brands or memory.preferred_brands,
         })
-        if settings.local_nlu:
+        if settings.local_nlu and context.scenario != "agent":
             budget = context.budget_cents / 100 if context.budget_cents is not None else req.max_budget_dollars
             local = await answer_locally(req.message, app.state.catalog, budget, session_id, bool(app.state.router.names))
             if local is not None:

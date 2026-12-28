@@ -39,6 +39,7 @@ export async function POST(req: Request) {
       ...(result.answerPath ? { answerPath: result.answerPath } : {}),
       ...(result.sessionId ? { sessionId: result.sessionId } : {}),
       cards,
+      actions: result.actions ?? [],
       ...(bundleQuote ? { bundleQuote } : {}),
     });
   } catch (e) {

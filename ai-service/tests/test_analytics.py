@@ -25,3 +25,9 @@ async def test_build_setup_respects_budget_and_compatibility():
     out = await run_tool("build_setup", {"categories": ["Laptops", "Mice"], "budget_dollars": 600}, Catalog())
     assert [p["id"] for p in out["products"]] == ["l1", "m1"]
     assert "error" in await run_tool("build_setup", {"categories": ["Laptops", "Mice"], "budget_dollars": 100}, Catalog())
+
+
+async def test_propose_action_never_executes_and_rejects_unknown_ids():
+    ok = await run_tool("propose_action", {"action": "add_to_cart", "product_ids": ["m1"]}, Catalog())
+    assert ok["proposed"]["names"] == ["m1"] and "Not executed" in ok["note"]
+    assert "error" in await run_tool("propose_action", {"action": "add_to_cart", "product_ids": ["zz"]}, Catalog())

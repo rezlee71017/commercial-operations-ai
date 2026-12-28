@@ -323,23 +323,25 @@ export default function AIChat({
     }
   }, [byId, cartLines, mission, onAddItems, onSetQty, onClearCart, onOpenCart, onMission, onOwn, onRemember, onOpenMemory, shopper, products, updateConversation, appendMessages])
 
+  const [agentMode, setAgentMode] = useState(false)
   const send = useCallback(async (value = input, contextOverrides: { comparedIds?: string[]; scenario?: string } = {}) => {
     const text = value.trim()
     if (!text || busyRef.current || !activeConversation) return
     trackEvent({ type: "ai_query", query: text })
     const conversationId = activeConversation.id
     const lastShown = [...activeConversation.messages].reverse().find(message => message.productIds?.length || message.comparisonIds?.length)
-    const action = parseChatAction(text, { products, shownIds: lastShown?.productIds ?? lastShown?.comparisonIds ?? [], selectedIds: selectedCompareIds, cartIds: cartLines.map(line => line.productId), mission })
+    // Live agent mode sends everything to the Python agent; the built-in rules are skipped.
+    const action = agentMode ? null : parseChatAction(text, { products, shownIds: lastShown?.productIds ?? lastShown?.comparisonIds ?? [], selectedIds: selectedCompareIds, cartIds: cartLines.map(line => line.productId), mission })
     if (action) { await runAction(conversationId, text, action); return }
     const planIds = mission ? planMission(mission, products, shopper).lines.map(line => line.product.id) : []
-    const answer = answerQuestion(text, products, lastShown?.comparisonIds ?? lastShown?.productIds ?? (selectedCompareIds.length ? selectedCompareIds : planIds))
+    const answer = agentMode ? null : answerQuestion(text, products, lastShown?.comparisonIds ?? lastShown?.productIds ?? (selectedCompareIds.length ? selectedCompareIds : planIds))
     if (answer) {
       setInput("")
       appendMessages(conversationId, [{ id: `u-${Date.now()}`, role: "user", text }, { id: `a-${Date.now()}`, role: "assistant", ...answer }])
       return
     }
     // Free phrasing the rules missed: ask the locally trained model before the online assistant.
-    const guessed = modelAction(text, { products, shownIds: lastShown?.productIds ?? [], selectedIds: selectedCompareIds, cartIds: cartLines.map(line => line.productId), mission })
+    const guessed = agentMode ? null : modelAction(text, { products, shownIds: lastShown?.productIds ?? [], selectedIds: selectedCompareIds, cartIds: cartLines.map(line => line.productId), mission })
     if (guessed) { await runAction(conversationId, text, guessed.action, `Understood by Rezalee's own intent model (${Math.round(guessed.confidence * 100)}% sure).`); return }
     busyRef.current = true
     const controller = new AbortController()
@@ -367,7 +369,7 @@ export default function AIChat({
       comparedIds: contextOverrides.comparedIds ?? selectedCompareIds,
       rejectedProductIds: activeRejectedIds,
       shownProductIds: shownIds,
-      ...(contextOverrides.scenario ? { scenario: contextOverrides.scenario } : {}),
+      ...(contextOverrides.scenario ? { scenario: contextOverrides.scenario } : agentMode ? { scenario: "agent" } : {}),
     }
     setAssistant(current => ({
       ...current,
@@ -406,7 +408,10 @@ export default function AIChat({
         const unused = response.suggestions.filter(suggestion => !usedSuggestions.has(suggestion.toLowerCase()))
         if (latestReply && unused.length) latestReply.suggestions = unused.slice(0, 3)
       }
-      if (/\b(set ?up|bundle|home office|video calls?|workspace|travel setup|gaming setup|creator setup)\b/i.test(text)) {
+      const reply = [...next].reverse().find(message => message.role === "assistant")
+      if (reply && response.actions?.length) reply.proposed = response.actions
+      if (agentMode && response.offlineFallback) next.unshift({ id: `a-${Date.now()}-off`, role: "assistant", offlineFallback: true, text: "The live agent did not answer, so this reply comes from the built-in catalog rules." })
+      if (!agentMode && /\b(set ?up|bundle|home office|video calls?|workspace|travel setup|gaming setup|creator setup)\b/i.test(text)) {
         const priority = /\b(saver|cheapest|lowest price)\b/i.test(text) ? "lowest" : /\b(pro|performance|premium)\b/i.test(text) ? "performance" : "balanced"
         const budgetCents = activeMemory.budgetCents ?? extractStatedBudgetCents(text) ?? Number.MAX_SAFE_INTEGER
         const memoryFilteredProducts = products.filter(product => (!activeMemory.preferredCategories.length || activeMemory.preferredCategories.includes(product.category)) && (!activeMemory.preferredBrands.length || activeMemory.preferredBrands.some(brand => product.brand.toLowerCase().includes(brand.toLowerCase()))))
@@ -430,7 +435,7 @@ export default function AIChat({
       busyRef.current = false
       if (mountedRef.current) setBusy(false)
     }
-  }, [mission, shopper, byId, input, activeConversation, activeMemory, initialProductId, cartLines, activeViewedIds, activeRejectedIds, selectedCompareIds, setAssistant, products, appendMessages, usedSuggestions, runAction])
+  }, [mission, shopper, byId, input, activeConversation, activeMemory, initialProductId, cartLines, activeViewedIds, activeRejectedIds, selectedCompareIds, setAssistant, products, appendMessages, usedSuggestions, runAction, agentMode])
 
   const stop = () => requestController.current?.abort()
 
@@ -663,6 +668,7 @@ export default function AIChat({
                         <div className="flex flex-wrap gap-2 border-t border-[var(--rz-border)] p-2"><AddToCart name={product.name} stock={product.stock} inCart={cartLines.find(line => line.productId === id)?.qty ?? 0} pending={pendingIds.includes(id)} onAdd={qty => onAddToCart(id, false, qty)} /><button onClick={() => handleCompare(id)} aria-pressed={selectedCompareIds.includes(id)} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs">{selectedCompareIds.includes(id) ? "✓ Compared" : "Compare"}</button><button onClick={() => handleView(id)} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs">Details</button><button onClick={() => addProject(id)} aria-pressed={activeProjectIds.includes(id)} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs" aria-label="Save to plan">{activeProjectIds.includes(id) ? "✓ In plan" : "+ Save to plan"}</button><select aria-label={`Not interested in ${product.name}`} value="" onChange={event => { const reason = event.target.value; rejectProduct(id); if (activeProjectIds.includes(id)) addProject(id); setHiddenNotice(id); void sendPost({ action: "post", type: "signal", productId: id, author: "Customer", body: reason }).catch(() => undefined) }} className="min-h-10 rounded-lg border border-[var(--rz-border)] bg-[var(--rz-bg)] px-2 text-[11px]"><option value="" disabled>Not interested…</option>{["Already own it", "Too expensive", "Wrong type", "Other brand"].map(r => <option key={r}>{r}</option>)}</select></div>
                       </div>
                     })}</div>}
+                    {message.proposed?.map((p, i) => <button key={i} type="button" className="mt-3 mr-2 min-h-10 rounded-lg bg-[var(--rz-orange)] px-4 text-sm font-semibold text-[var(--rz-bg)]" onClick={() => { if (p.type === "add_to_cart") void onAddItems(p.productIds.map(productId => ({ productId, qty: 1 }))); else p.productIds.filter(id => !selectedCompareIds.includes(id)).forEach(onCompare) }}>{p.type === "add_to_cart" ? "Add to bag" : "Compare"}: {p.productIds.map(id => byId.get(id)?.name ?? id).join(", ")}</button>)}
                     {message.comparisonIds && message.comparisonIds.length > 1 && <CompareCard items={message.comparisonIds.map(id => byId.get(id)).filter((product): product is MerchantProduct => Boolean(product))} cartLines={cartLines} pendingIds={pendingIds} onAdd={(id, qty) => void onAddToCart(id, false, qty)} />}
                     {message.cartReview && <CartReviewCard lines={cartLines} products={products} onAdd={id => void onAddToCart(id, false)} pendingIds={pendingIds} />}
                     {(message.answers?.length || message.suggestions?.length) && message.id === messages.at(-1)?.id && messages.at(-1)?.role === "assistant" && <div className="mt-3 flex flex-wrap gap-2">{[...new Set([...(message.answers ?? []), ...(message.suggestions ?? [])])].filter(answer => !usedSuggestions.has(answer.toLowerCase())).map(answer => <button key={answer} onClick={() => { setUsedSuggestions(previous => new Set(previous).add(answer.toLowerCase())); void send(answer) }} disabled={busy} className="min-h-9 rounded-full border border-[var(--rz-orange)]/40 px-3 py-1.5 text-xs text-[var(--rz-orange)] disabled:opacity-50">{answer}</button>)}</div>}{message.offlineFallback && <p className="mt-3 inline-flex rounded-full bg-[var(--rz-bg)] px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--rz-muted)]">AI unavailable · offline suggestions</p>}{message.toolTrace && message.toolTrace.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{message.toolTrace.map((trace, index) => <span key={`${trace.tool}-${index}`} className="rounded-full border border-[var(--rz-border)] px-2 py-1 text-[10px] text-[var(--rz-muted)]">{trace.ok ? "✓" : "!"} {trace.tool.replaceAll("_", " ")}</span>)}</div>}
@@ -709,6 +715,7 @@ export default function AIChat({
       {compareOpen && <CompareView products={selectedCompareIds.map(id => byId.get(id)).filter((product): product is MerchantProduct => Boolean(product))} onClose={() => setCompareOpen(false)} onAddToCart={id => onAddToCart(id, false)} cartCount={cartCount} onAskAI={() => { setCompareOpen(false); void send("Compare these selected products and explain the key differences and trade-offs.", { comparedIds: selectedCompareIds, scenario: "comparison" }) }} cartPending={cartPending} />}
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-[var(--rz-border)] bg-[var(--rz-surface)]/95 px-3 pb-2 pt-3 backdrop-blur sm:px-5">
+        <label className="mx-auto mb-2 flex max-w-4xl items-center gap-2 text-xs text-[var(--rz-muted)]"><input type="checkbox" checked={agentMode} onChange={event => setAgentMode(event.target.checked)} />Live agent (Gemini): searches the catalog, builds setups and offers actions for you to confirm</label>
         <form onSubmit={event => { event.preventDefault(); void send() }} className="mx-auto flex max-w-4xl items-center gap-2 rounded-2xl border border-[var(--rz-border)] rz-ai-soft p-2 shadow-lg shadow-black/5">
           <input value={input} onChange={event => setInput(event.target.value)} placeholder={preview || "Describe your goal, budget, or product…"} className="min-h-11 min-w-0 flex-1 bg-transparent px-2 text-sm outline-none" disabled={busy}/>
           <button type="submit" disabled={busy || !input.trim()} className="min-h-10 rounded-xl bg-[var(--rz-orange)] px-4 text-sm font-semibold text-[var(--rz-bg)] disabled:opacity-40">Send</button>{busy && <button type="button" onClick={stop} className="min-h-10 rounded-xl border border-[var(--rz-border)] px-3 text-xs">Stop</button>}

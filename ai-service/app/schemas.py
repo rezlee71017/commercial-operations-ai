@@ -154,6 +154,7 @@ class AgentRunResponse(BaseModel):
     # llm = a configured provider answered; deterministic = local catalog rules, no model call.
     answer_path: Literal["llm", "deterministic"] = "llm"
     cards: list[ProductCard] = Field(default_factory=list)
+    actions: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class ServiceStatus(BaseModel):

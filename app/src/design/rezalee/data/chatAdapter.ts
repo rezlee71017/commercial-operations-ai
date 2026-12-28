@@ -31,6 +31,7 @@ type AssistantApiResponse = {
   answer?: unknown
   recommendedProductIds?: unknown
   toolTrace?: unknown
+  actions?: unknown
 }
 
 function productReasons(product: MerchantProduct, request: ChatRequest): string {
@@ -151,7 +152,9 @@ async function callRealAI(request: ChatRequest, catalog: MerchantProduct[], opti
     if (!res.ok) return null
     const data: unknown = await res.json().catch(() => null)
     if (typeof data !== "object" || data === null || Array.isArray(data)) return null
-    return mapAssistantResponse(data as AssistantApiResponse, request, catalog)
+    const mapped = mapAssistantResponse(data as AssistantApiResponse, request, catalog)
+    const actions = (data as AssistantApiResponse).actions
+    return mapped && Array.isArray(actions) ? { ...mapped, actions: actions as ChatResponse["actions"] } : mapped
   } catch (error) {
     if (options.signal?.aborted) throw error
     return null
