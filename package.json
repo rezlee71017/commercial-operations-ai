@@ -2,6 +2,8 @@
   "private": true,
   "scripts": {
     "dev:all": "node scripts/dev-all.mjs",
+    "check:ai": "node scripts/ai-py.mjs app.check",
+    "eval:agent": "node scripts/ai-py.mjs app.evaluate",
     "doctor": "node --env-file-if-exists=app/.env.local scripts/doctor.mjs",
     "dev": "npm --prefix app run dev",
     "build": "npm --prefix app run build",

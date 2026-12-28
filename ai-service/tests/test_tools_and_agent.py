@@ -82,7 +82,7 @@ async def test_agent_survives_unknown_tools_and_catalog_failures():
 async def test_agent_reports_provider_failure_with_a_customer_safe_message():
     a, _ = agent([ProviderError("rate_limited", "fake", 429, "secret internal detail")])
     res = await a.run("hi")
-    assert res.status == "failed" and res.answer == "The AI service is busy right now. Please try again in a minute."
+    assert res.status == "failed" and res.answer.startswith("The AI service is busy right now. Please try again in a minute.")
     assert "secret" not in res.answer
 
 

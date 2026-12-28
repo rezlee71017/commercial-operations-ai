@@ -12,7 +12,8 @@ PUBLIC_MESSAGES: dict[str, str] = {
 }
 
 # Problems of the provider itself: another provider may succeed.
-FALLBACK_KINDS = {"rate_limited", "timeout", "unavailable"}
+# A wrong key or retired model at one provider must not block the others.
+FALLBACK_KINDS = {"rate_limited", "timeout", "unavailable", "auth", "bad_request"}
 
 
 class ProviderError(Exception):

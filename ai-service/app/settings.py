@@ -6,7 +6,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=(".env", "../app/.env", "../app/.env.local"), extra="ignore", populate_by_name=True)
+    model_config = SettingsConfigDict(env_file=(".env", "../app/.env", "../app/.env.local"), extra="ignore", env_ignore_empty=True, populate_by_name=True)
 
     environment: str = Field(default="development", alias="ENVIRONMENT")
 
@@ -29,8 +29,12 @@ class Settings(BaseSettings):
     mistral_api_key: str = Field(default="", alias="MISTRAL_API_KEY")
     mistral_model: str = Field(default="mistral-small-latest", alias="MISTRAL_MODEL")
 
+    cf_account_id: str = Field(default="", alias="CF_ACCOUNT_ID")
+    cf_api_token: str = Field(default="", alias="CF_API_TOKEN")
+    cf_model: str = Field(default="@cf/meta/llama-3.3-70b-instruct-fp8-fast", alias="CF_MODEL")
+
     # Order in which providers are tried, e.g. "gemini,groq,cerebras,mistral,openrouter".
-    llm_providers: str = Field(default="gemini,groq,cerebras,mistral,openrouter", alias="LLM_PROVIDERS")
+    llm_providers: str = Field(default="gemini,groq,cerebras,mistral,openrouter,cloudflare", alias="LLM_PROVIDERS")
     # After a provider is rate limited or down, skip it this many seconds so users do not wait for it again.
     provider_cooldown_s: float = Field(default=45.0, alias="LLM_COOLDOWN_S")
 

@@ -21,12 +21,11 @@ async def test_falls_back_on_provider_problems_and_records_attempts():
 
 
 @pytest.mark.parametrize("kind", ["auth", "bad_request"])
-async def test_does_not_fall_back_on_auth_or_bad_request(kind):
+async def test_one_misconfigured_provider_does_not_block_the_next(kind):
     a = ScriptedProvider([err(kind)], name="a")
     b = ScriptedProvider([reply("ok")], name="b")
-    with pytest.raises(ProviderError):
-        await ProviderRouter([a, b]).chat(REQ)
-    assert b.requests == []
+    res = await ProviderRouter([a, b]).chat(REQ)
+    assert res.attempts[0].error_kind == kind and res.attempts[-1].ok
 
 
 async def test_waits_only_when_the_provider_asks_for_a_short_wait():

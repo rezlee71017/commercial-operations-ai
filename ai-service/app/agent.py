@@ -3,6 +3,7 @@ limit, or the provider fails. Read-only: it can search and compare, it cannot ch
 (Proposals, approvals and execution stay in the TypeScript backend behind the deterministic policy engine.)"""
 import asyncio
 import json
+import os
 import re
 from typing import Any, TypedDict
 
@@ -89,7 +90,9 @@ class ShoppingAgent:
             res = await self.router.chat(ChatRequest(system=system, messages=state["messages"], tools=self._tools))
         except ProviderError as e:
             step = AgentStep(kind="model", detail=f"{e.provider}: {e.kind}", ok=False)
-            return {"status": "failed", "answer": e.public_message, "steps": [*state["steps"], step]}
+            names = ", ".join(self.router.names) or "none (add an API key to ai-service/.env)"
+            hint = f" [configured providers: {names}; last error: {e.provider} {e.kind} {e.status or ''}. Run: npm run check:ai]" if os.getenv("ENVIRONMENT", "development") == "development" else ""
+            return {"status": "failed", "answer": e.public_message + hint, "steps": [*state["steps"], step]}
         msg = Message(role="assistant", content=res.text, tool_calls=res.tool_calls, provider_data=res.provider_data)
         step = AgentStep(kind="model", detail=f"{res.provider}:{res.model or ''} -> {len(res.tool_calls)} tool call(s)")
         update: dict[str, Any] = {

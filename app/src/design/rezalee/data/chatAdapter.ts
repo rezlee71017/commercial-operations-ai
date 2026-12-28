@@ -152,6 +152,11 @@ async function callRealAI(request: ChatRequest, catalog: MerchantProduct[], opti
     if (!res.ok) return null
     const data: unknown = await res.json().catch(() => null)
     if (typeof data !== "object" || data === null || Array.isArray(data)) return null
+    // In live agent mode the customer must see why the agent failed, not silent catalog rules.
+    const failed = data as AssistantApiResponse
+    if (request.context?.scenario === "agent" && failed.status === "failed" && typeof failed.answer === "string") {
+      return { messageId: `msg-${Date.now()}`, blocks: [{ type: "error", text: failed.answer }], usedProductIds: [] }
+    }
     const mapped = mapAssistantResponse(data as AssistantApiResponse, request, catalog)
     const actions = (data as AssistantApiResponse).actions
     return mapped && Array.isArray(actions) ? { ...mapped, actions: actions as ChatResponse["actions"] } : mapped

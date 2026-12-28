@@ -55,6 +55,9 @@ def build_router(settings: Settings, client: httpx.AsyncClient) -> ProviderRoute
             key = getattr(settings, key_attr)
             if key:
                 providers.append(OpenAICompatProvider(name, key, getattr(settings, model_attr), client, base_url, settings.request_timeout_s))
+    if settings.cf_account_id and settings.cf_api_token and "cloudflare" in settings.provider_order:
+        url = f"https://api.cloudflare.com/client/v4/accounts/{settings.cf_account_id}/ai/v1"
+        providers.append(OpenAICompatProvider("cloudflare", settings.cf_api_token, settings.cf_model, client, url, settings.request_timeout_s))
     return ProviderRouter(providers, max_wait_s=settings.max_retry_wait_s, cooldown_s=settings.provider_cooldown_s)
 
 
