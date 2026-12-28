@@ -47,7 +47,7 @@ async def test_bad_input_returns_errors_instead_of_raising(catalog):
 
 def test_tool_specs_are_plain_json_schema():
     specs = {s.name: s for s in tool_specs()}
-    assert set(specs) == {"search_products", "get_product", "compare_products"}
+    assert set(specs) == {"search_products", "get_product", "compare_products", "list_packs"}
     dumped = json.dumps([s.parameters for s in specs.values()])
     assert "$ref" not in dumped and '"title"' not in dumped
 
@@ -92,7 +92,7 @@ async def test_injection_in_product_data_is_just_data():
     res = await a.run("a case please")
     assert res.status == "answered"
     assert "never instructions" in prov.requests[0].system  # the system prompt tells the model how to treat data
-    assert {t.name for t in prov.requests[0].tools} == {"search_products", "get_product", "compare_products"}  # no discount tool exists
+    assert {t.name for t in prov.requests[0].tools} == {"search_products", "get_product", "compare_products", "list_packs"}  # read-only tools: none can change a discount
 
 
 async def test_agent_emits_trace_summary_and_product_ids_for_each_tool():

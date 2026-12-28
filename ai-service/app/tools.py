@@ -25,6 +25,12 @@ class HttpCatalog:
         res.raise_for_status()
         return list(res.json().get("products", []))
 
+    async def offers(self) -> list[dict[str, Any]]:
+        res = await self.client.get(f"{self.base_url}/api/offers", timeout=self.timeout_s)
+        res.raise_for_status()
+        data = res.json()
+        return list(data if isinstance(data, list) else data.get("offers", []))
+
 
 class SearchProductsArgs(BaseModel):
     query: str = Field(min_length=1, max_length=120, description="Words describing the product, e.g. 'usb-c charger' or 'laptop'.")
@@ -32,6 +38,10 @@ class SearchProductsArgs(BaseModel):
     max_price_dollars: float | None = Field(default=None, gt=0, description="Optional price ceiling in dollars.")
     in_stock_only: bool = Field(default=True, description="Only return products that are in stock.")
     limit: int = Field(default=5, ge=1, le=10)
+
+
+class ListPacksArgs(BaseModel):
+    pass
 
 
 class GetProductArgs(BaseModel):
@@ -43,6 +53,7 @@ class CompareProductsArgs(BaseModel):
 
 
 TOOL_MODELS: dict[str, tuple[type[BaseModel], str]] = {
+    "list_packs": (ListPacksArgs, "List store-approved discount packs with their products and discount percent."),
     "search_products": (SearchProductsArgs, "Search the store catalog. Returns real prices and stock; use it before recommending anything."),
     "get_product": (GetProductArgs, "Get one product by id (price, stock, category, compatible products)."),
     "compare_products": (CompareProductsArgs, "Compare 2 to 4 products side by side by id, with price difference and stated compatibility."),
@@ -90,6 +101,9 @@ async def run_tool(name: str, raw_args: dict[str, Any], catalog: CatalogClient, 
         args = TOOL_MODELS[name][0].model_validate(raw_args)
     except ValidationError as e:
         return {"error": "invalid arguments", "details": [f"{'.'.join(map(str, x['loc']))}: {x['msg']}" for x in e.errors()][:5]}
+
+    if name == "list_packs":
+        return {"packs": await catalog.offers()}
 
     items = await catalog.products()
     by_id = {p["id"]: p for p in items}
