@@ -2,6 +2,7 @@
 limit, or the provider fails. Read-only: it can search and compare, it cannot change anything.
 (Proposals, approvals and execution stay in the TypeScript backend behind the deterministic policy engine.)"""
 import asyncio
+import time
 import json
 import os
 import re
@@ -20,6 +21,7 @@ SYSTEM_PROMPT = "\n".join(
     [
         "You are a shopping advisor for an electronics store. Help the customer find, compare and combine products.",
         "When the customer asks to add or compare items, call propose_action and say they need to press the button; never say it is already done.",
+        "If the customer wants two or more kinds of product within one budget, call build_setup once instead of several searches.",
         "Work only through the tools. Never invent products, prices, stock levels or compatibility: use only what the tools return.",
         "If compatibility is not stated by the tools, say it is not confirmed instead of guessing.",
         "Ask ONE short clarifying question when the request is too vague to search; otherwise search first.",
@@ -49,6 +51,7 @@ class AgentState(TypedDict):
     rejected_product_ids: list[str]
     shown_product_ids: list[str]
     tool_call_count: int
+    deadline: float
     actions: list[dict[str, Any]]
 
 
@@ -87,7 +90,10 @@ class ShoppingAgent:
         if budget is not None:
             system += f"\nThe customer's stated budget is {budget:.2f} dollars. Never recommend anything over it."
         try:
-            res = await self.router.chat(ChatRequest(system=system, messages=state["messages"], tools=self._tools))
+            # The web app gives up after 45 s, so answer (or fail clearly) before that.
+            res = await asyncio.wait_for(self.router.chat(ChatRequest(system=system, messages=state["messages"], tools=self._tools)), max(state["deadline"] - time.monotonic(), 1))
+        except TimeoutError:
+            return {"status": "failed", "answer": "The AI providers were too slow to finish. Please try again.", "steps": [*state["steps"], AgentStep(kind="model", detail="deadline", ok=False)]}
         except ProviderError as e:
             step = AgentStep(kind="model", detail=f"{e.provider}: {e.kind}", ok=False)
             names = ", ".join(self.router.names) or "none (add an API key to ai-service/.env)"
@@ -208,6 +214,10 @@ class ShoppingAgent:
         refinement = is_refinement_request(message, context.scenario)
         shown_exclusions = context.shown_product_ids if refinement else []
         context_text = await self._context_prompt(context)
+        try:
+            context_text += "\nCatalog categories: " + ", ".join(sorted({str(p["category"]) for p in await self.catalog.products()})) + "."
+        except Exception:  # the tools report catalog failures themselves
+            pass
         clean_history = [item for item in (history or []) if item.role in ("user", "assistant") and item.content]
         while clean_history and clean_history[0].role != "user":
             clean_history.pop(0)
@@ -219,6 +229,7 @@ class ShoppingAgent:
             "shown_product_ids": list(shown_exclusions),
             "tool_call_count": 0,
             "actions": [],
+            "deadline": time.monotonic() + 40,
         }
         init.update({
             "steps": [],

@@ -8,8 +8,9 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 
+import json
 from app.agent import ShoppingAgent
-from app.analytics import AnalyticsRequest, analyze
+from app.analytics import AnalystRequest, AnalyticsRequest, analyze
 from app.errors import ProviderError
 from app.nlu.responder import answer_locally
 from app.providers.gemini import GeminiProvider
@@ -38,7 +39,6 @@ HTTP_STATUS = {"rate_limited": 429, "timeout": 504, "unavailable": 503, "auth": 
 # name -> (base URL, settings attribute with the key, settings attribute with the model)
 OPENAI_COMPATIBLE = {
     "groq": ("https://api.groq.com/openai/v1", "groq_api_key", "groq_model"),
-    "cerebras": ("https://api.cerebras.ai/v1", "cerebras_api_key", "cerebras_model"),
     "mistral": ("https://api.mistral.ai/v1", "mistral_api_key", "mistral_model"),
 }
 
@@ -117,6 +117,20 @@ def create_app(settings: Settings | None = None, router: ProviderRouter | None =
     @app.post("/v1/analytics", dependencies=[Depends(require_token)])
     def analytics(req: AnalyticsRequest):
         return analyze(req)
+
+    @app.post("/v1/analyst", dependencies=[Depends(require_token)])
+    async def analyst(req: AnalystRequest):
+        facts = analyze(req.data)
+        facts.get("customers", {}).pop("points", None)
+        facts["daily"] = facts.get("daily", [])[-14:]
+        system = ("You are a store analyst. Answer in plain English, under 150 words, using only the numbers in the JSON. "
+                  "Money fields are cents; convert to dollars. Customers are simulated, say so if you mention them. "
+                  "If the data cannot answer the question, say what is missing. End with one suggested action.")
+        try:
+            res = await app.state.router.chat(ChatRequest(system=system, messages=[Message(role="user", content=f"{json.dumps(facts)}\n\nQuestion: {req.question}")]))
+        except ProviderError as e:
+            raise HTTPException(503, f"{e.public_message} ({e.provider}: {e.kind})")
+        return {"answer": res.text or "No answer.", "provider": res.provider}
 
     @app.post("/v1/chat", response_model=ChatResponse, dependencies=[Depends(require_token)])
     async def chat(req: ChatRequest):

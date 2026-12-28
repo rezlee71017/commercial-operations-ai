@@ -29,11 +29,24 @@ export default function PythonInsights({ operatorToken }: { operatorToken: strin
     return () => { active = false }
   }, [operatorToken, tick])
 
+  const [question, setQuestion] = useState("")
+  const [answer, setAnswer] = useState("")
+  const [asking, setAsking] = useState(false)
+  async function ask(text: string) {
+    setQuestion(text); setAsking(true); setAnswer("")
+    const body = await fetch("/api/operator/intelligence", { method: "POST", headers: withOperatorToken({ "Content-Type": "application/json" }, operatorToken), body: JSON.stringify({ question: text }) })
+      .then(r => r.json()).catch(() => ({ error: "Could not reach the analyst." }))
+    setAnswer(body.answer ?? body.error ?? "No answer."); setAsking(false)
+  }
   if (!data) return <p role="status" className={box}>Running the Python analysis…</p>
   if (data.error || data.empty) return <div className={box}><p>{data.error ?? "No recorded orders yet."}</p><button type="button" onClick={() => { setData(null); setTick(tick + 1) }} className="mt-3 rounded-lg border border-[var(--rz-border)] px-3 py-2 text-sm">Retry</button></div>
   const f = data.forecast
   return <section className="mb-6 grid gap-4 lg:grid-cols-2">
     <div className="lg:col-span-2"><h2 className="text-xl font-semibold">Sales and customer intelligence</h2><p className={muted}>Computed in Python from recorded orders, including labelled sample history.</p></div>
+    <div className={`${box} lg:col-span-2`}><h3 className="font-semibold">Ask your sales data</h3>
+      <div className="mt-2 flex flex-wrap gap-2">{["What should I do today?", "Which categories are dropping?", "What should I reorder first?"].map(q => <button key={q} type="button" disabled={asking} onClick={() => void ask(q)} className="rounded-full border border-[var(--rz-border)] px-3 py-1 text-xs">{q}</button>)}</div>
+      <form className="mt-3 flex gap-2" onSubmit={event => { event.preventDefault(); void ask(question) }}><input aria-label="Question about sales" value={question} onChange={event => setQuestion(event.target.value)} maxLength={500} className="min-w-0 flex-1 rounded-lg border border-[var(--rz-border)] bg-transparent px-3 py-2 text-sm" /><button type="submit" disabled={asking || question.trim().length < 3} className="rounded-lg bg-[var(--rz-orange)] px-4 text-sm font-semibold text-[var(--rz-bg)] disabled:opacity-50">{asking ? "Asking…" : "Ask"}</button></form>
+      {answer && <p role="status" className="mt-3 whitespace-pre-wrap text-sm">{answer}</p>}</div>
     <div className={box}><h3 className="font-semibold">What to do next</h3>{data.actions.length ? data.actions.map(a => <div key={a.title} className="mt-3 border-t border-[var(--rz-border)] pt-2 text-sm"><strong>{a.title}</strong><p className={muted}>{a.evidence}</p></div>) : <p className="mt-2 text-sm">Nothing urgent.</p>}</div>
     <div className={box}><h3 className="font-semibold">Next 7 days</h3>{f ? <><p className="mt-2 text-3xl font-semibold">{money(f.next_7_days_cents)}</p><p className={muted}>Method: {f.method.replaceAll("_", " ")}. Average daily error over {f.test_days} days: {Object.entries(f.mae_cents).map(([k, v]) => `${k.replaceAll("_", " ")} ${money(v)}`).join(", ")}.</p></> : <p className="mt-2 text-sm">Not enough history.</p>}
       {data.anomalies.map(a => <p key={a.date} className="mt-2 text-sm">Unusual day {a.date}: {money(a.revenue_cents)}</p>)}</div>

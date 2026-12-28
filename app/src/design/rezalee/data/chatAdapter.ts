@@ -149,7 +149,11 @@ async function callRealAI(request: ChatRequest, catalog: MerchantProduct[], opti
       }),
       signal: controller.signal,
     })
-    if (!res.ok) return null
+    if (!res.ok) {
+      if (request.context?.scenario !== "agent") return null
+      const body = await res.json().catch(() => null) as { error?: unknown } | null
+      return { messageId: `msg-${Date.now()}`, blocks: [{ type: "error", text: typeof body?.error === "string" ? body.error : "The live agent is unavailable." }], usedProductIds: [] }
+    }
     const data: unknown = await res.json().catch(() => null)
     if (typeof data !== "object" || data === null || Array.isArray(data)) return null
     // In live agent mode the customer must see why the agent failed, not silent catalog rules.

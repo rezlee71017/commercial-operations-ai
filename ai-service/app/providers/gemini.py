@@ -14,20 +14,24 @@ from app.providers.base import post_json
 from app.schemas import ChatRequest, ChatResponse, Message, ToolCall
 
 BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
-_UNSUPPORTED_SCHEMA_KEYS = {"additionalProperties", "$schema", "title", "default", "examples", "$defs", "definitions"}
+_SUPPORTED_SCHEMA_KEYS = {"format", "description", "nullable", "enum", "items", "required", "anyOf", "minimum", "maximum", "minItems", "maxItems", "minLength", "maxLength", "pattern"}
 
 
 def to_gemini_schema(node: Any) -> Any:
+    """Keep only the schema keywords Gemini accepts; anything else (e.g. exclusiveMinimum) is a 400."""
     if isinstance(node, list):
         return [to_gemini_schema(x) for x in node]
-    if isinstance(node, dict):
-        out = {}
-        for k, v in node.items():
-            if k in _UNSUPPORTED_SCHEMA_KEYS:
-                continue
-            out[k] = v.upper() if k == "type" and isinstance(v, str) else to_gemini_schema(v)
-        return out
-    return node
+    if not isinstance(node, dict):
+        return node
+    out: dict[str, Any] = {}
+    for k, v in node.items():
+        if k == "properties":
+            out[k] = {name: to_gemini_schema(child) for name, child in v.items()}
+        elif k == "type" and isinstance(v, str):
+            out[k] = v.upper()
+        elif k in _SUPPORTED_SCHEMA_KEYS:
+            out[k] = to_gemini_schema(v)
+    return out
 
 
 def _response_object(content: str | None) -> dict:
@@ -52,7 +56,7 @@ def to_contents(messages: list[Message]) -> list[dict]:
                 parts = raw
             else:
                 parts = [{"text": m.content}] if m.content else []
-                parts += [{"functionCall": {"name": c.name, "args": c.args}} for c in m.tool_calls]
+                parts += [{"functionCall": {"name": c.name, "args": c.args}, "thoughtSignature": "skip_thought_signature_validator"} for c in m.tool_calls]
             contents.append({"role": "model", "parts": parts or [{"text": ""}]})
         else:  # tool result; parallel results go together in one content
             part = {"functionResponse": {"name": m.name or "tool", "response": _response_object(m.content)}}

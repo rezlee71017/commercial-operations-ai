@@ -23,9 +23,7 @@ class Settings(BaseSettings):
 
     # Extra OpenAI-compatible providers (all have free tiers). A provider without a key is simply skipped.
     groq_api_key: str = Field(default="", alias="GROQ_API_KEY")
-    groq_model: str = Field(default="llama-3.3-70b-versatile", alias="GROQ_MODEL")
-    cerebras_api_key: str = Field(default="", alias="CEREBRAS_API_KEY")
-    cerebras_model: str = Field(default="llama-3.3-70b", alias="CEREBRAS_MODEL")
+    groq_model: str = Field(default="openai/gpt-oss-120b", alias="GROQ_MODEL")
     mistral_api_key: str = Field(default="", alias="MISTRAL_API_KEY")
     mistral_model: str = Field(default="mistral-small-latest", alias="MISTRAL_MODEL")
 
@@ -33,8 +31,8 @@ class Settings(BaseSettings):
     cf_api_token: str = Field(default="", alias="CF_API_TOKEN")
     cf_model: str = Field(default="@cf/meta/llama-3.3-70b-instruct-fp8-fast", alias="CF_MODEL")
 
-    # Order in which providers are tried, e.g. "gemini,groq,cerebras,mistral,openrouter".
-    llm_providers: str = Field(default="gemini,groq,cerebras,mistral,openrouter,cloudflare", alias="LLM_PROVIDERS")
+    # Order in which providers are tried, e.g. "gemini,groq,mistral,openrouter".
+    llm_providers: str = Field(default="gemini,groq,mistral,openrouter,cloudflare", alias="LLM_PROVIDERS")
     # After a provider is rate limited or down, skip it this many seconds so users do not wait for it again.
     provider_cooldown_s: float = Field(default=45.0, alias="LLM_COOLDOWN_S")
 
@@ -45,7 +43,7 @@ class Settings(BaseSettings):
     # Answer simple product searches with our own model before calling an LLM.
     local_nlu: bool = Field(default=True, alias="LOCAL_NLU")
 
-    request_timeout_s: float = 30.0
+    request_timeout_s: float = 15.0
     max_retry_wait_s: float = 20.0
     agent_max_steps: int = 6
     tool_timeout_s: float = 10.0

@@ -1,4 +1,4 @@
-"""One adapter for every OpenAI-compatible chat API with tool calling (Groq, Cerebras, Mistral, ...).
+"""One adapter for every OpenAI-compatible chat API with tool calling (Groq, Mistral, ...).
 
 Adding another provider is a settings change, not new code: a name, a base URL, a key and a model.
 Free-tier model names change over time; each one can be overridden with an environment variable.

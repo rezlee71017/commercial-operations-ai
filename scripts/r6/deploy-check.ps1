@@ -42,7 +42,7 @@ else {
   $provs = @($h.providers) -join ', '
   Rec 'AI service /health' 'PASS' "providers: $provs; resting: $(@($h.cooling_down) -join ', '); environment: $($h.environment)"
   if (-not (@($h.providers) | Where-Object { $_ -ne 'local-nlu' })) {
-    Rec 'LLM provider configured' 'WARN' 'only local-nlu is active: set at least one key (GEMINI_API_KEY, GROQ_API_KEY, CEREBRAS_API_KEY, MISTRAL_API_KEY or OPENROUTER_API_KEY) on the AI service for full answers'
+    Rec 'LLM provider configured' 'WARN' 'only local-nlu is active: set at least one key (GEMINI_API_KEY, GROQ_API_KEY, MISTRAL_API_KEY or OPENROUTER_API_KEY) on the AI service for full answers'
   } else { $llmOn = $true; Rec 'LLM provider configured' 'PASS' 'an LLM provider is active' }
 }
 

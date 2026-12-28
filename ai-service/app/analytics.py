@@ -116,3 +116,8 @@ def analyze(req: AnalyticsRequest) -> dict:
     return {"empty": False, "forecast": forecast(daily), "anomalies": anomalies(daily), "categories": change[:8],
             "customers": customers(df), "inventory": stock, "actions": actions,
             "daily": [{"date": d.date().isoformat(), "revenue_cents": int(v)} for d, v in daily.tail(90).items()]}
+
+
+class AnalystRequest(BaseModel):
+    question: str = Field(min_length=3, max_length=500)
+    data: AnalyticsRequest

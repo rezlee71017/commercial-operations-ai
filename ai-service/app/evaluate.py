@@ -36,7 +36,7 @@ async def main() -> None:
             used = [t.tool for t in result.tool_trace]
             ok = result.status == "answered" and expected in used
             rows.append({"question": question, "expected": expected, "used": used, "status": result.status, "ok": ok, "answer": result.answer[:300]})
-            print(f"{'PASS' if ok else 'FAIL'}  {question}  -> {used or result.answer}")
+            print(f"{'PASS' if ok else 'FAIL'}  {question}  -> {result.status} {used}{'' if ok else ' | ' + result.answer[:160]}")
             await asyncio.sleep(5)  # stay inside free-tier rate limits
     score = sum(r["ok"] for r in rows)
     print(f"{score}/{len(rows)} passed")

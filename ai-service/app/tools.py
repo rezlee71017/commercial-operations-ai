@@ -54,7 +54,7 @@ class CompareProductsArgs(BaseModel):
 
 
 class BuildSetupArgs(BaseModel):
-    categories: list[str] = Field(min_length=2, max_length=4, description="Exact category names, one product is picked from each.")
+    categories: list[str] = Field(min_length=2, max_length=4, description="Category names or product types (e.g. 'phone', 'earbuds'); one product is picked for each.")
     budget_dollars: float = Field(gt=0, description="Total budget for the whole setup.")
 
 
@@ -62,7 +62,11 @@ def _best_setup(items: list[dict[str, Any]], categories: list[str], budget_cents
     """Exhaustive search over an even price spread per category: most stated compatibility, then best use of budget."""
     pools = []
     for name in categories:
-        pool = sorted((p for p in items if p["category"].lower() == name.lower() and int(p["stock"]) > 0 and p["id"] not in exclude), key=lambda p: int(p["priceCents"]))
+        term = name.lower().strip()
+        usable = [p for p in items if int(p["stock"]) > 0 and p["id"] not in exclude]
+        single = term[:-1] if term.endswith("s") else term
+        matches = [p for p in usable if p["category"].lower() == term] or [p for p in usable if re.search(rf"\b{re.escape(single)}", f"{p.get('kind') or ''} {p['name']}".lower())]
+        pool = sorted(matches, key=lambda p: int(p["priceCents"]))
         if not pool:
             return {"error": f"nothing in stock for category '{name}'", "categories": sorted({p["category"] for p in items})}
         step = max(len(pool) // 14, 1)

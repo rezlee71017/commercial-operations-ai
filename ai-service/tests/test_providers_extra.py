@@ -1,4 +1,4 @@
-"""Extra OpenAI-compatible providers (Groq, Cerebras, Mistral) and the provider cooldown. Offline: no network, no keys."""
+"""Extra OpenAI-compatible providers (Groq, Mistral) and the provider cooldown. Offline: no network, no keys."""
 import json
 
 import httpx
@@ -41,18 +41,18 @@ async def test_openai_compatible_request_shape_and_tool_call_parsing():
 
 @pytest.mark.parametrize("status,kind", [(429, "rate_limited"), (401, "auth"), (503, "unavailable"), (400, "bad_request")])
 async def test_openai_compatible_error_mapping(status, kind):
-    provider = OpenAICompatProvider("cerebras", "K", "m", client_for(lambda r: httpx.Response(status, text="nope")), "https://x.test/v1")
+    provider = OpenAICompatProvider("mistral", "K", "m", client_for(lambda r: httpx.Response(status, text="nope")), "https://x.test/v1")
     with pytest.raises(ProviderError) as e:
         await provider.chat(REQ)
-    assert e.value.kind == kind and e.value.provider == "cerebras"
+    assert e.value.kind == kind and e.value.provider == "mistral"
 
 
 async def test_build_router_follows_the_configured_order_and_skips_missing_keys():
     settings = Settings(_env_file=None, GEMINI_API_KEY="g", GROQ_API_KEY="q", MISTRAL_API_KEY="m", OPENROUTER_API_KEY="o",
-                        LLM_PROVIDERS="groq,gemini,cerebras,mistral,openrouter")
+                        LLM_PROVIDERS="groq,gemini,cloudflare,openrouter")
     async with httpx.AsyncClient() as client:
         router = build_router(settings, client)
-    assert router.names == ["groq", "gemini", "mistral", "openrouter"]  # cerebras has no key
+    assert router.names == ["groq", "gemini", "openrouter"]  # cloudflare has no key, mistral is not listed
 
 
 def err(kind, provider="a"):

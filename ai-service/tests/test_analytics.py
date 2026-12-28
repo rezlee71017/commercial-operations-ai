@@ -1,5 +1,8 @@
 from app.analytics import AnalyticsRequest, analyze
-from app.tools import run_tool
+from app.tools import run_tool, tool_specs
+from app.providers.gemini import build_payload
+from app.schemas import ChatRequest
+import json
 
 
 def test_analyze_computes_from_rows():
@@ -31,3 +34,16 @@ async def test_propose_action_never_executes_and_rejects_unknown_ids():
     ok = await run_tool("propose_action", {"action": "add_to_cart", "product_ids": ["m1"]}, Catalog())
     assert ok["proposed"]["names"] == ["m1"] and "Not executed" in ok["note"]
     assert "error" in await run_tool("propose_action", {"action": "add_to_cart", "product_ids": ["zz"]}, Catalog())
+
+
+def test_gemini_schema_has_only_supported_keywords():
+    declared = build_payload(ChatRequest(messages=[], tools=tool_specs()))["tools"][0]["functionDeclarations"]
+    text = json.dumps(declared)
+    assert "exclusiveMinimum" not in text and "additionalProperties" not in text and '"budget_dollars"' in text
+
+
+async def test_build_setup_accepts_product_types():
+    out = await run_tool("build_setup", {"categories": ["laptop", "l1"], "budget_dollars": 600}, Catalog())
+    assert "error" in out
+    ok = await run_tool("build_setup", {"categories": ["Laptops", "m1"], "budget_dollars": 600}, Catalog())
+    assert [p["id"] for p in ok["products"]] == ["l1", "m1"]
