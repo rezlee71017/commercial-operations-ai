@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 
 import json
+from app.usage import USAGE_PATH
 from app.agent import ShoppingAgent
 from app.analytics import AnalystRequest, AnalyticsRequest, analyze
 from app.errors import ProviderError
@@ -58,7 +59,7 @@ def build_router(settings: Settings, client: httpx.AsyncClient) -> ProviderRoute
     if settings.cf_account_id and settings.cf_api_token and "cloudflare" in settings.provider_order:
         url = f"https://api.cloudflare.com/client/v4/accounts/{settings.cf_account_id}/ai/v1"
         providers.append(OpenAICompatProvider("cloudflare", settings.cf_api_token, settings.cf_model, client, url, settings.request_timeout_s))
-    return ProviderRouter(providers, max_wait_s=settings.max_retry_wait_s, cooldown_s=settings.provider_cooldown_s)
+    return ProviderRouter(providers, max_wait_s=settings.max_retry_wait_s, cooldown_s=settings.provider_cooldown_s, usage_path=USAGE_PATH)
 
 
 def create_app(settings: Settings | None = None, router: ProviderRouter | None = None, catalog: CatalogClient | None = None) -> FastAPI:

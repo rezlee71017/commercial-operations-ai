@@ -1,7 +1,10 @@
 """Tries providers in order with bounded, polite retries. Business logic never sees provider details."""
 import asyncio
+import json
 import time
 from collections.abc import Awaitable, Callable
+from datetime import date
+from pathlib import Path
 
 from app.errors import FALLBACK_KINDS, ProviderError
 from app.providers.base import Provider
@@ -17,8 +20,10 @@ class ProviderRouter:
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         cooldown_s: float = 0.0,
         clock: Callable[[], float] = time.monotonic,
+        usage_path: Path | None = None,
     ):
         self.providers = providers
+        self.usage_path = usage_path
         self.max_retries = max_retries
         self.max_wait_s = max_wait_s
         self.sleep = sleep
@@ -26,6 +31,18 @@ class ProviderRouter:
         self.cooldown_s = cooldown_s
         self.clock = clock
         self._cool_until: dict[str, float] = {}
+
+    def _record(self, provider: str, outcome: str) -> None:
+        """Daily request counts per provider, kept locally. Never breaks a request."""
+        if self.usage_path is None:
+            return
+        try:
+            data = json.loads(self.usage_path.read_text()) if self.usage_path.exists() else {}
+            row = data.setdefault(date.today().isoformat(), {}).setdefault(provider, {})
+            row[outcome] = row.get(outcome, 0) + 1
+            self.usage_path.write_text(json.dumps(data, indent=1))
+        except (OSError, ValueError, AttributeError):
+            pass
 
     @property
     def cooling_down(self) -> list[str]:
@@ -53,6 +70,7 @@ class ProviderRouter:
                     res = await provider.chat(req)
                 except ProviderError as e:
                     last = e
+                    self._record(provider.name, e.kind)
                     attempts.append(Attempt(provider=provider.name, ok=False, error_kind=e.kind))
                     # Timeout retries once even without Retry-After. Rate limits wait only when the wait is short.
                     wait = e.retry_after_s
@@ -68,6 +86,7 @@ class ProviderRouter:
                     break  # try the next provider
                 else:
                     self._cool_until.pop(provider.name, None)
+                    self._record(provider.name, "ok")
                     res.attempts = [*attempts, Attempt(provider=provider.name, ok=True)]
                     return res
         assert last is not None
