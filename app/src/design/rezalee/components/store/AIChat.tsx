@@ -4,6 +4,7 @@ import { FlowSteps, send as sendPost, Stars } from "../shared/Community"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { ChatResponse, MerchantProduct } from "../../types"
 import { extractStatedBudgetCents, sendMessage } from "../../data/chatAdapter"
+import { runSkill } from "../../data/ai-skills"
 import { buildGoalBundle } from "../../data/bundle-builder"
 import { trackEvent } from "../../data/events"
 import { productFallback } from "../../data/productImages"
@@ -47,13 +48,14 @@ const INITIAL_ASSISTANT_STATE: AssistantState = {
 }
 
 const PROMPTS = [
+  "Analyze my cart",
+  "Good, better, best headphones",
+  "Gift under $100",
+  "Shopping list: mouse, keyboard, monitor",
   "Compare 2 phones",
-  "Review my cart",
-  "Find headphones for commuting",
-  "Compare phones under $700",
   "Build a portable work setup",
-  "Find a camera for travel",
-  "Build a creator starter bundle",
+  "What goes well with my cart?",
+  "What can you do?",
 ]
 
 const CATEGORIES = [
@@ -331,6 +333,14 @@ export default function AIChat({
     trackEvent({ type: "ai_query", query: text })
     const conversationId = activeConversation.id
     const lastShown = [...activeConversation.messages].reverse().find(message => message.productIds?.length || message.comparisonIds?.length)
+    const skill = runSkill(text, { products, cart: cartLines, shownIds: lastShown?.productIds ?? lastShown?.comparisonIds ?? [], budgetCents: activeMemory.budgetCents ?? shopper.budgetCents })
+    if (skill) {
+      const { addIds, saveIds, ...reply } = skill
+      setInput("")
+      if (saveIds) setAssistant(current => ({ ...current, projectIdsByConversationId: { ...(current.projectIdsByConversationId ?? {}), [conversationId]: [...new Set([...(current.projectIdsByConversationId?.[conversationId] ?? []), ...saveIds])] } }))
+      appendMessages(conversationId, [{ id: `u-${Date.now()}`, role: "user", text }, { id: `a-${Date.now()}`, role: "assistant", ...reply, ...(addIds ? { proposed: [{ type: "add_to_cart" as const, productIds: addIds }] } : {}) }])
+      return
+    }
     const action = parseChatAction(text, { products, shownIds: lastShown?.productIds ?? lastShown?.comparisonIds ?? [], selectedIds: selectedCompareIds, cartIds: cartLines.map(line => line.productId), mission })
     if (action) { await runAction(conversationId, text, action); return }
     const planIds = mission ? planMission(mission, products, shopper).lines.map(line => line.product.id) : []

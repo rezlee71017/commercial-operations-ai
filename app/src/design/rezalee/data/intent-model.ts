@@ -46,6 +46,9 @@ export function classifyIntent(text: string): { label: IntentLabel; confidence: 
 export function modelAction(text: string, context: ActionContext): { action: ChatAction; confidence: number } | null {
   const { label, confidence } = classifyIntent(text)
   if (confidence < MIN_CONFIDENCE) return null
+  // Checkout only when the shopper says so; long or analytical requests belong to the assistant, not a command.
+  if (label === "checkout" && !/\b(check ?out|pay|place (my |the )?order)\b/i.test(text)) return null
+  if (label !== "find_product" && label !== "build_setup" && (text.trim().split(/\s+/).length > 10 || /\b(analy[sz]e|why|compare|recommend|advice)\b/i.test(text))) return null
   let action: ChatAction | null = null
   if (label === "show_cart" || label === "review_cart" || label === "checkout" || label === "show_memory") action = { type: label }
   else if (label === "find_product") {

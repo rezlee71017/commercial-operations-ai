@@ -40,7 +40,7 @@ function productReasons(product: MerchantProduct, request: ChatRequest): string 
   if (budget !== undefined) reasons.push(product.priceCents <= budget ? `Within your ${money(budget)} budget` : `${money(product.priceCents - budget)} over your stated budget`)
   if (request.context?.preferredBrands?.some(brand => brand.toLowerCase() === product.brand.toLowerCase())) reasons.push(`Your stated brand preference: ${product.brand}`)
   if (request.context?.preferredCategories?.some(category => category.toLowerCase() === product.category.toLowerCase())) reasons.push(`Your stated category: ${product.category}`)
-  if (product.isSynthetic) reasons.push("Availability is not verified; the server checks it when quoting.")
+  if (product.isSynthetic) reasons.push("Demo stock, rechecked when quoting.")
   else if (product.stock > 0) reasons.push(`Catalog stock: ${product.stock} available`)
   const spec = Object.entries(product.specs).slice(0, 2).map(([key, value]) => `${key}: ${value}`)
   reasons.push(...spec)
@@ -288,7 +288,7 @@ function deterministicMatch(request: ChatRequest, catalog: MerchantProduct[]): C
         budget !== undefined && p.priceCents <= budget ? `Within your ${money(budget)} budget` : null,
         brand && p.brand.toLowerCase() === brand ? `Brand: ${p.brand}` : null,
         kind && (isKind(p.kind, kind)) ? `Product type: ${p.kind}` : null,
-        p.isSynthetic ? "Availability is not verified; the server checks it when quoting." : p.stock > 0 ? "Currently listed as available" : "Currently listed as unavailable",
+        p.isSynthetic ? "Demo stock, rechecked when quoting." : p.stock > 0 ? "Currently listed as available" : "Currently listed as unavailable",
         ...specs.filter(t => hasWord(Object.values(p.specs).join(" ").toLowerCase(), t)).map(t => `Includes ${t.toUpperCase()}`),
       ]
         .filter(Boolean)
