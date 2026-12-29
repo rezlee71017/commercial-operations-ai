@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 // Separate root layout: the storefront owns its own <html> and CSS, so nothing leaks from the legacy dashboards.
 export default function StorefrontLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" data-scroll-behavior="smooth">
       {/* One app instance for every store route: moving between pages must not remount or reload it. */}
       <body><RezaleeApp />{children}</body>
     </html>

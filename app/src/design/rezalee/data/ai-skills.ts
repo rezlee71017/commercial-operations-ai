@@ -1,13 +1,22 @@
 import type { MerchantProduct } from "../types"
 import { reviewCart } from "./chat-actions"
+import { checkFit } from "./compatibility"
 import { findComplementaryProducts } from "./recommendations"
-import { isAvailable } from "./taxonomy"
+import { isAvailable, slotOfKind } from "./taxonomy"
 import { findProducts, parseBudgetCents } from "./understand"
 
 /** Things the assistant does itself, from catalog records: exact numbers, no model, no API quota. */
 export type SkillReply = { text: string; productIds?: string[]; comparisonIds?: string[]; cartReview?: boolean; addIds?: string[]; saveIds?: string[]; suggestions?: string[] }
 export type SkillContext = { products: MerchantProduct[]; cart: Array<{ productId: string; qty: number; unitPriceCents: number }>; shownIds: string[]; budgetCents?: number }
 
+// Only a request to save. "How do I save money on these?" and "don't save these" must not write anything.
+const SAVE = /^(?:(?:please|can you|could you|ok|okay|now|and)[,\s]+)*(?:save|keep|bookmark)\s+(?:(?:these|this|those|them|it)\b|(?:(?:my|the)\s+)?(?:cart|bag|basket|list|plan|setup|products?|items?|wishlist)\b|.*\bto (?:my )?(?:plan|list|wishlist|setup)\b)/
+// What people add to each device, most useful first. "Can connect" alone would also offer a car scanner for a laptop.
+const PARTNERS: Record<string, string[]> = {
+  laptop: ["mouse", "monitor", "dock", "keyboard", "laptop-stand", "laptop-sleeve", "headphones", "webcam"],
+  phone: ["charger", "earbuds", "power-bank", "cable", "phone-mount"],
+  tablet: ["tablet-keyboard", "charger", "headphones", "power-bank"],
+}
 const money = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`
 const CART = /\b(cart|bag|basket|pocket)\b/
 const ANALYZE = /\b(analy[sz]e|analysis|review|evaluate|assess|rate|check|opinion|advice)\b/
@@ -34,7 +43,7 @@ export function runSkill(input: string, context: SkillContext): SkillReply | nul
   if (/\bwhat (can|do) you (do|help)\b|^help$/.test(text))
     return { text: "I can:\n• analyze your cart\n• suggest what goes with a product\n• show good, better, best options\n• find gifts within a budget\n• price a whole shopping list\n• compare, build setups, change your cart, save a plan and watch prices", suggestions: ["Analyze my cart", "Good, better, best headphones", "Gift under $100", "Shopping list: mouse, keyboard, monitor"] }
   if (CART.test(text) && ANALYZE.test(text)) return analyzeCart(context)
-  if (/\bsave\b.*\b(plan|setup|list|these|this|wishlist)\b/.test(text)) {
+  if (SAVE.test(text)) {
     const ids = CART.test(text) ? cart.map(l => l.productId) : shownIds
     return ids.length ? { text: `Saved ${ids.length} product(s) to your shopping plan. It stays after a reload.`, saveIds: ids } : { text: "There is nothing to save yet. Ask me for some products first." }
   }
@@ -44,6 +53,17 @@ export function runSkill(input: string, context: SkillContext): SkillReply | nul
     if (!base) return { text: "Which product should I match? Name it, or add it to your cart first." }
     const found = findComplementaryProducts(base, products).filter(p => isAvailable(p) && !cart.some(l => l.productId === p.id)).slice(0, 3)
     if (found.length) return { text: `These go with ${base.name}. Check each card for the stated compatibility.`, productIds: found.map(p => p.id) }
+    // Recorded pairings are sparse (laptops have none), so also read the recorded specifications.
+    const partners = PARTNERS[slotOfKind(base.kind)?.id ?? ""]
+    const rank = (p: MerchantProduct) => partners?.indexOf(slotOfKind(p.kind)?.id ?? "") ?? 0
+    const fits = products
+      .filter(p => p.id !== base.id && isAvailable(p) && rank(p) >= 0 && !cart.some(l => l.productId === p.id))
+      .map(p => ({ p, fit: checkFit(base, p) }))
+      .filter(x => x.fit.state === "works" || x.fit.state === "condition")
+      .sort((a, b) => rank(a.p) - rank(b.p) || Number(b.fit.state === "works") - Number(a.fit.state === "works") || a.p.priceCents - b.p.priceCents)
+    const picks: typeof fits = []
+    for (const x of fits) if (picks.length < 3 && !picks.some(y => rank(y.p) === rank(x.p) && slotOfKind(y.p.kind) === slotOfKind(x.p.kind))) picks.push(x)
+    if (picks.length) return { text: [`These can go with ${base.name}, based on recorded specifications:`, ...picks.map(x => `• ${x.p.name}: ${x.fit.state === "condition" ? "works if " : ""}${x.fit.reason}`)].join("\n"), productIds: picks.map(x => x.p.id) }
     const near = products.filter(p => isAvailable(p) && p.category === base.category && p.kind !== base.kind && !cart.some(l => l.productId === p.id)).sort((a, b) => a.priceCents - b.priceCents).slice(0, 3)
     return near.length ? { text: `The catalog records no direct pairing for ${base.name}. These are from the same category; compatibility is not confirmed.`, productIds: near.map(p => p.id) } : { text: `The catalog lists nothing to pair with ${base.name}.` }
   }

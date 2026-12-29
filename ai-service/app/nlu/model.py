@@ -11,7 +11,11 @@ from sklearn.pipeline import make_pipeline, make_union
 
 from app.nlu.training_data import examples
 
-_MONEY = re.compile(r"(?:under|below|less than|up to|max(?:imum)?|budget(?: of| is)?|for)\s*\$?\s*(\d[\d,]*)\s*(?:dollars|usd|\$)?|\$\s*(\d[\d,]*)")
+# A whole amount such as "1,200" or "1.5k" that is not a measurement ("100 w", "27 inch").
+_AMOUNT = r"(\d+(?:,\d{3})*(?:\.\d+)?(?:k\b)?)(?![\d,]|\.\d)(?!\s*(?:hz|inch|gb|tb|w\b|mah))"
+_MONEY = re.compile(r"(?:under|below|less than|up to|max(?:imum)?|budget(?: of| is)?)\s*\$?\s*" + _AMOUNT + r"(?:\s*(?:dollars|usd|bucks|\$))?"
+    r"|\$\s*" + _AMOUNT +
+    r"|" + _AMOUNT + r"\s*(?:dollars|usd|bucks)\b")
 
 
 @dataclass
@@ -30,7 +34,7 @@ def _classifier():
         TfidfVectorizer(ngram_range=(1, 2)),
         TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 4)),  # tolerates typos
     )
-    model = make_pipeline(features, LogisticRegression(C=10, max_iter=1000))
+    model = make_pipeline(features, LogisticRegression(alpha=0.1, max_iter=1000))
     texts, labels = examples()
     model.fit([t.lower() for t in texts], labels)
     return model
@@ -50,7 +54,8 @@ def parse(message: str, products: list[dict[str, Any]]) -> Parsed:
     budget = None
     money = _MONEY.search(text)
     if money:
-        budget = float((money.group(1) or money.group(2)).replace(",", ""))
+        raw = next(group for group in money.groups() if group).replace(",", "")
+        budget = float(raw.removesuffix("k")) * (1000 if raw.endswith("k") else 1)
         text = text[: money.start()] + " BUDGET " + text[money.end():]
 
     kind = brand = None

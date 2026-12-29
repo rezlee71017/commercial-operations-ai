@@ -10,6 +10,8 @@ import { comparableSpecKeys } from "./compare"
 import type { ChatRequest, ChatResponse, MerchantProduct } from "../types"
 import { products as demoProducts } from "./demo"
 import { trackEvent } from "./events"
+import { findSlots, normalize, slotById } from "./taxonomy"
+import { parseBudgetCents } from "./understand"
 
 const previousRequestBySession = new Map<string, string>()
 const money = (n: number) => `$${(n / 100).toFixed(n % 100 ? 2 : 0)}`
@@ -47,13 +49,17 @@ function productReasons(product: MerchantProduct, request: ChatRequest): string 
   return reasons.slice(0, 3).join(" · ") || "Relevant catalog match; review recorded specifications and limitations."
 }
 
+/** One budget reader for the whole store (see understand.ts), so chat and commands never disagree. */
 export function extractStatedBudgetCents(message: string): number | undefined {
-  const explicit = message.match(/\b(?:under|below|less than|up to|max(?:imum)?|budget(?:\s+(?:of|is))?)\s*[:=]?\s*\$?\s*(\d{1,6}(?:\.\d{1,2})?)\b/i)
-    ?? message.match(/\$\s*(\d{1,6}(?:\.\d{1,2})?)\b/)
-  if (!explicit) return undefined
-  const value = Number(explicit[1])
-  const cents = Math.round(value * 100)
-  return Number.isFinite(cents) && cents > 0 && cents <= 100_000_000 ? cents : undefined
+  return parseBudgetCents(message)
+}
+
+/** The product type being asked for. "a monitor for my laptop" asks for a monitor, not a laptop. */
+function requestedSlot(q: string): string | undefined {
+  const text = normalize(q)
+  const found = findSlots(text)
+  const owned = /\b(?:for|with|to|on) (?:my|a|an|the)\s+$/
+  return (found.find(match => !owned.test(text.slice(0, match.index))) ?? found[0])?.slot
 }
 
 export function buildProductReasons(products: MerchantProduct[], productIds: string[], request: ChatRequest): Record<string, string> {
@@ -188,8 +194,8 @@ function deterministicMatch(request: ChatRequest, catalog: MerchantProduct[]): C
   }
   const q = effectiveMessage.toLowerCase()
 
-  const budgetMatch = q.match(/(?:under|below|max(?:imum)?|budget(?: of)?|less than|to)\s*\$?\s*(\d+(?:\.\d+)?)/)
-  const budget = budgetMatch ? Math.round(Number(budgetMatch[1]) * 100) : request.context?.budgetCents
+  // The newest message wins over a budget carried from an earlier turn.
+  const budget = parseBudgetCents(request.message) ?? parseBudgetCents(effectiveMessage) ?? request.context?.budgetCents
 
   const brands = [...new Set(catalog.map(p => p.brand.toLowerCase()))]
   const brand = brands.find(b => hasWord(q, b)) ?? request.context?.preferredBrands?.map(value => value.toLowerCase()).find(value => brands.includes(value))
@@ -211,8 +217,11 @@ function deterministicMatch(request: ChatRequest, catalog: MerchantProduct[]): C
     "fitness bands": ["band", "fitness", "tracker"],
     smartwatches: ["watch", "smartwatch"],
   }
+  // The shared store vocabulary first; the word list above covers looser phrasing it does not have.
+  const slotId = requestedSlot(q)
+  const slotKinds = slotId ? slotById(slotId)?.kinds ?? [] : []
   let kind = ""
-  for (const [k, words] of Object.entries(kindMap)) {
+  for (const [k, words] of slotKinds.length ? [] : Object.entries(kindMap)) {
     if (words.some(w => hasWord(q, w))) {
       kind = k
       break
@@ -235,8 +244,9 @@ function deterministicMatch(request: ChatRequest, catalog: MerchantProduct[]): C
     if (/\b(cheaper|lower price|less expensive)\b/.test(q)) candidates = candidates.filter(product => product.priceCents < anchor.priceCents)
   }
   if (brand) candidates = candidates.filter(p => p.brand.toLowerCase() === brand)
+  if (slotKinds.length) candidates = candidates.filter(p => slotKinds.includes(p.kind))
   if (kind) candidates = candidates.filter(p => isKind(p.kind, kind))
-  if (categoryHint && !kind) candidates = candidates.filter(p => p.category === categoryHint)
+  if (categoryHint && !kind && !slotKinds.length) candidates = candidates.filter(p => p.category === categoryHint)
 
   if (wantsPortableWork) {
     const preferred = ["Laptops", "Keyboards", "Mice", "Docks and hubs", "Laptop sleeves", "Stands", "Power banks", "Chargers"]
@@ -287,7 +297,7 @@ function deterministicMatch(request: ChatRequest, catalog: MerchantProduct[]): C
       [
         budget !== undefined && p.priceCents <= budget ? `Within your ${money(budget)} budget` : null,
         brand && p.brand.toLowerCase() === brand ? `Brand: ${p.brand}` : null,
-        kind && (isKind(p.kind, kind)) ? `Product type: ${p.kind}` : null,
+        slotKinds.includes(p.kind) || (kind && isKind(p.kind, kind)) ? `Product type: ${p.kind}` : null,
         p.isSynthetic ? "Demo stock, rechecked when quoting." : p.stock > 0 ? "Currently listed as available" : "Currently listed as unavailable",
         ...specs.filter(t => hasWord(Object.values(p.specs).join(" ").toLowerCase(), t)).map(t => `Includes ${t.toUpperCase()}`),
       ]

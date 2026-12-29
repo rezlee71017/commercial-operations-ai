@@ -23,7 +23,7 @@ export function Photo({ src, alt, className = "", illustrative = false, fallback
   const showIllustrativeLabel = illustrative && (className.includes("aspect-") || className.includes("w-full") || className.includes("h-full"))
   const wrapperClass = className.includes("absolute") ? `overflow-hidden ${className}` : `relative overflow-hidden ${className}`
   return <div className={wrapperClass}>
-    <Image unoptimized width={800} height={600} src={showFallback ? fallbackSrc : src} alt={alt} onError={() => setFailedSrc(showFallback ? fallbackSrc! : src)} decoding="async" className="h-full w-full object-cover" />
+    <Image unoptimized loading="eager" width={800} height={600} src={showFallback ? fallbackSrc : src} alt={alt} onError={() => setFailedSrc(showFallback ? fallbackSrc! : src)} decoding="async" className="h-full w-full object-cover" />
     {showIllustrativeLabel && <span className="absolute bottom-2 right-2 rounded-full bg-[var(--rz-green)]/90 px-2 py-1 text-xs font-medium text-[var(--rz-bg)] shadow-sm">Illustrative image</span>}
   </div>
 }

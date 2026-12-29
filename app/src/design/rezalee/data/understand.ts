@@ -33,7 +33,7 @@ const tokens = (s: string) => normalize(s).replace(/[^a-z0-9.]+/g, " ").split(" 
 /** Money the shopper stated, in cents. "monitor 27 inch" is not a budget. */
 export function parseBudgetCents(input: string): number | undefined {
   const text = normalize(input)
-  const unit = "(?:\\$\\s*)?(\\d{2,6}(?:\\.\\d{1,2})?)(?!\\s*(?:hz|inch|in\\b|gb|tb|w\\b|mah|k\\b|\\\"))"
+  const unit = "(?:\\$\\s*)?(\\d{2,6}(?:\\.\\d{1,2})?)(?![\\d]|\\.\\d)(?!\\s*(?:hz|inch|in\\b|gb|tb|w\\b|mah|k\\b|\\\"))"
   const m =
     text.match(new RegExp(`(?:under|below|less than|up to|at most|no more than|max(?:imum)?(?: of)?|within|around|about|budget(?: is| of| to)?|spend(?:ing)?|for under)\\s*:?\\s*${unit}`)) ??
     text.match(/\$\s*(\d{1,6}(?:\.\d{1,2})?)/) ??

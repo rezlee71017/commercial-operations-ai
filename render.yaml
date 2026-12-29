@@ -9,6 +9,7 @@ services:
     region: frankfurt
     dockerfilePath: ./deploy/hf/store.Dockerfile
     dockerContext: ./app
+    healthCheckPath: /api/health
     autoDeploy: true
     envVars:
       - key: DATABASE_URL

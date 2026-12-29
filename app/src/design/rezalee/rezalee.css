@@ -1,9 +1,11 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;550;600;650;700&family=Space+Grotesk:wght@400;500;600;700&display=swap");
+/* Self-hosted fonts: no request to a third party at build or run time. */
+@import "@fontsource-variable/dm-sans/wght.css";
+@import "@fontsource-variable/space-grotesk/wght.css";
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "DM Sans", sans-serif;
-  --font-display: "Space Grotesk", sans-serif;
+  --font-sans: "DM Sans Variable", sans-serif;
+  --font-display: "Space Grotesk Variable", sans-serif;
   --breakpoint-md: 50rem;
 }
 

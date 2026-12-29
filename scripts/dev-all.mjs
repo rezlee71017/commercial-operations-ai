@@ -29,7 +29,11 @@ function preparePython() {
 
 // The website starts first, so you never wait for Python to see the store.
 const env = { ...process.env, NEXT_API_URL: "http://127.0.0.1:3000", AI_SERVICE_URL: "http://127.0.0.1:8000" }
-const web = spawn(windows ? "npm.cmd" : "npm", ["--prefix", "app", "run", "dev", "--", "-p", "3000"], { cwd: root, env, stdio: "inherit", shell: windows })
+// Run Next with Node directly: going through npm needs a shell on Windows (Node warning DEP0190).
+const app = path.join(root, "app")
+const next = path.join(app, "node_modules", "next", "dist", "bin", "next")
+if (!existsSync(next)) { console.error("Run npm run install:app first."); process.exit(1) }
+const web = spawn(process.execPath, [next, "dev", "-p", "3000"], { cwd: app, env, stdio: "inherit" })
 const children = [web]
 
 // Opens the store in the default browser once the website answers. Set NO_OPEN=1 to skip.

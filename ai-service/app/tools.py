@@ -121,8 +121,6 @@ def _view(p: dict[str, Any]) -> dict[str, Any]:
         "brand": str(p.get("brand") or ""),
         "kind": str(p.get("kind") or p.get("category") or ""),
         "category": p["category"],
-        "brand": p.get("brand", ""),
-        "kind": p.get("kind", ""),
         "specs": dict(p.get("specs") or {}) if isinstance(p.get("specs") or {}, dict) else {},
         "strengths": list(p.get("strengths") or []),
         "limitation": str(p.get("limitation") or ""),

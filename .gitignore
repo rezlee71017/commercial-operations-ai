@@ -31,3 +31,6 @@ __pycache__/
 /*.zip
 *.bundle
 scripts/_image_review.html
+
+# local agent evaluation output (npm run eval:agent)
+ai-service/evals/agent-results.json

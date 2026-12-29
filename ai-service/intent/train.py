@@ -51,7 +51,7 @@ def analyze(text):
 def main():
     texts, labels = zip(*training_rows())
     vectorizer = TfidfVectorizer(analyzer=analyze, min_df=2, sublinear_tf=False)
-    model = LogisticRegression(C=8, max_iter=3000, class_weight="balanced")
+    model = LogisticRegression(alpha=0.125, max_iter=3000, class_weight="balanced")
     model.fit(vectorizer.fit_transform(texts), labels)
 
     test = [line.split("\t") for line in (HERE / "test.tsv").read_text().splitlines() if line.strip()]
