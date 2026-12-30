@@ -1,4 +1,5 @@
 import { describe } from "../../data/description"
+import { priceHistory, SAMPLE_HISTORY_NOTE } from "../../../../core/price-history"
 import { Community } from "../shared/Community"
 import { checkFit, FIT_LABEL } from "../../data/compatibility"
 import type { MerchantProduct } from "../../types"
@@ -134,6 +135,15 @@ function FitChecker({ product, products }: { product: PublicProduct; products: P
   </section>
 }
 
+function PriceHistoryCard({ id, priceCents }: { id: string; priceCents: number }) {
+  const { points, lowCents, highCents } = priceHistory(id, priceCents)
+  const span = Math.max(highCents - lowCents, 1)
+  const line = points.map((point, i) => `${(i / (points.length - 1)) * 300},${66 - ((point.priceCents - lowCents) / span) * 58}`).join(" ")
+  return <section className="my-6 rounded-xl border border-[var(--rz-border)] p-4" aria-label="Price history"><div className="flex flex-wrap items-baseline justify-between gap-2"><h3 className="font-semibold">Price history, 12 weeks</h3><span className="rounded-full bg-[var(--rz-warning-soft)] px-2 py-1 text-[10px] text-[var(--rz-warning)]">Sample data</span></div>
+    <svg viewBox="0 0 300 70" preserveAspectRatio="none" className="mt-3 h-20 w-full text-[var(--rz-orange)]" role="img" aria-label={`Sample prices between ${money(lowCents)} and ${money(highCents)}, ending at ${money(priceCents)}`}><polyline points={line} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" /></svg>
+    <p className="mt-2 text-xs text-[var(--rz-muted)]">Low {money(lowCents)} · High {money(highCents)} · Today {money(priceCents)}</p><p className="mt-1 text-[10px] text-[var(--rz-muted)]">{SAMPLE_HISTORY_NOTE}</p></section>
+}
+
 export function ProductDetail({ product: p, products, publishedBundles = [], onClose, onAddToCart, onOpen, onAskAI, cartPending = false, ownedIds = [], onToggleOwned, onUseInPlan, watching, onToggleWatch }: {
   watching?: boolean
   onToggleWatch?: (id: string) => void
@@ -164,6 +174,7 @@ export function ProductDetail({ product: p, products, publishedBundles = [], onC
     {productReviews.length > 0 && <section className="my-6"><div className="mb-3 flex items-center justify-between"><h3 className="text-xl">Recent reviews</h3><span className="text-xs text-[var(--rz-muted)]">{productReviews.length} records</span></div><div className="space-y-3">{productReviews.map(review=><article key={review.id} className="rounded-xl border border-[var(--rz-border)] p-4"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{review.title}</strong><span className="text-xs text-[var(--rz-yellow)]">{"★".repeat(review.rating)}{"☆".repeat(5-review.rating)}</span></div><p className="mt-2 text-sm leading-6">{review.body}</p><p className="mt-2 text-[10px] text-[var(--rz-muted)]">{review.customer} · {new Date(review.createdAt).toLocaleDateString()}</p></article>)}</div></section>}
     <section className="my-6"><h3 className="mb-3 text-xl">Questions & answers</h3><EmptyState title="No product questions yet" description="Customer Q&A will appear here when the review and Q&A service is connected."/></section>
     {publishedBundles.filter(item=>item.items.some(line=>line.productId===p.id)).length>0 && <section className="my-6"><h3 className="mb-3 text-xl">Published store bundles with this product</h3><div className="grid gap-3 md:grid-cols-2">{publishedBundles.filter(item=>item.items.some(line=>line.productId===p.id)).map(item=><article key={item.id??item.name} className="rounded-xl border border-[var(--rz-border)] p-4"><h4 className="font-semibold">{item.name}</h4><ul className="mt-2 space-y-1 text-xs text-[var(--rz-muted)]">{item.items.map(line=><li key={line.productId}>{line.qty} × {products.find(product=>product.id===line.productId)?.name??line.productId}</li>)}</ul><p className="mt-3 text-[10px] text-[var(--rz-muted)]">Published bundle · current quote is checked when added to cart.</p></article>)}</div></section>}
+    <PriceHistoryCard id={p.id} priceCents={p.priceCents} />
     <FitChecker product={p} products={products} />
     <form onSubmit={e => { e.preventDefault(); if (!question.trim()) return; onAskAI(p, question.trim()); onClose() }} className="rounded-xl border border-[var(--rz-border)] p-5"><label htmlFor="product-question" className="block text-lg">Ask AI about this product</label><div className="mt-3 flex gap-2"><input id="product-question" value={question} onChange={e => setQuestion(e.target.value)} placeholder="What is the battery life?" className="min-h-11 min-w-0 flex-1 rounded-lg border border-[var(--rz-border)] px-3 text-sm" /><Button disabled={!question.trim()}>Ask AI</Button></div><p className="mt-2 text-xs text-[var(--rz-muted)]">Questions are answered in AI Mode using available catalog facts.</p></form>
     {upgrades.length > 0 && <section className="mt-7"><h3 className="mb-1 text-xl">Upgrade options</h3><p className="mb-3 text-xs text-[var(--rz-muted)]">Same type of product, higher price. Differences come from recorded catalog fields only.</p><div className="grid gap-3 md:grid-cols-3">{upgrades.map(item => <button key={item.product.id} onClick={() => { onOpen(item.product) }} className="rounded-xl border border-[var(--rz-border)] p-3 text-left"><span className="block text-sm font-medium">{item.product.name}</span><span className="mt-1 block text-sm text-[var(--rz-muted)]">{money(item.product.priceCents)} · +{money(item.priceDeltaCents)}</span><span className="mt-2 block text-xs text-[var(--rz-muted)]">{item.extraSpecKeys.length ? `Also records: ${item.extraSpecKeys.slice(0, 3).join(", ")}` : item.strengths.join(" · ") || "No extra recorded fields"}</span></button>)}</div></section>}

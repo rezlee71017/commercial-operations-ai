@@ -22,6 +22,7 @@ SYSTEM_PROMPT = "\n".join(
         "You are a shopping advisor for an electronics store. Help the customer find, compare and combine products.",
         "When the customer asks to add or compare items, call propose_action and say they need to press the button; never say it is already done.",
         "If the customer wants two or more kinds of product within one budget, call build_setup once instead of several searches.",
+        "For cart reviews, accessories, compatibility, good/better/best, gifts, shopping lists and upgrades, use the matching tool instead of reasoning it out yourself. A price history is generated sample data: always say so.",
         "Work only through the tools. Never invent products, prices, stock levels or compatibility: use only what the tools return.",
         "If compatibility is not stated by the tools, say it is not confirmed instead of guessing.",
         "If asked to compare a type of product without naming which ones (e.g. two monitors), search that type, pick two strong in-stock options, call compare_products and say which you chose. Do not ask which ones first.",
@@ -54,6 +55,7 @@ class AgentState(TypedDict):
     tool_call_count: int
     deadline: float
     actions: list[dict[str, Any]]
+    cart: dict[str, int]
 
 
 _NON_ENGLISH_SCRIPT_RE = re.compile(r"[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]")
@@ -135,7 +137,7 @@ class ShoppingAgent:
             else:
                 tool_call_count += 1
                 try:
-                    result = await asyncio.wait_for(run_tool(call.name, call.args, self.catalog, state.get("budget_dollars"), {*state.get("rejected_product_ids", []), *state.get("shown_product_ids", [])}), self.tool_timeout_s)
+                    result = await asyncio.wait_for(run_tool(call.name, call.args, self.catalog, state.get("budget_dollars"), {*state.get("rejected_product_ids", []), *state.get("shown_product_ids", [])}, state.get("cart")), self.tool_timeout_s)
                     result = filter_tool_result(result, set(state.get("rejected_product_ids", [])), set(state.get("shown_product_ids", [])))
                     ok = "error" not in result
                 except Exception as e:  # tool/catalog failure becomes data for the model, not a crash
@@ -230,6 +232,7 @@ class ShoppingAgent:
             "shown_product_ids": list(shown_exclusions),
             "tool_call_count": 0,
             "actions": [],
+            "cart": {line.product_id: line.qty for line in context.cart},
             "deadline": time.monotonic() + 40,
         }
         init.update({

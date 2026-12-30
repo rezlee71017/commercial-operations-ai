@@ -103,6 +103,7 @@ export default function AIChat({
   onMission,
   onOwn,
   shopper,
+  ownedIds = [],
   onRemember,
   onOpenMemory,
   offers,
@@ -133,6 +134,7 @@ export default function AIChat({
   onMission: (mission: Mission | null) => void
   onOwn: (slot: string) => void
   shopper: ShopperMemory
+  ownedIds?: string[]
   onRemember: (patch: MemoryPatch) => void
   onOpenMemory: () => void
   offers: Offer[]
@@ -333,7 +335,7 @@ export default function AIChat({
     trackEvent({ type: "ai_query", query: text })
     const conversationId = activeConversation.id
     const lastShown = [...activeConversation.messages].reverse().find(message => message.productIds?.length || message.comparisonIds?.length)
-    const skill = runSkill(text, { products, cart: cartLines, shownIds: lastShown?.productIds ?? lastShown?.comparisonIds ?? [], budgetCents: activeMemory.budgetCents ?? shopper.budgetCents })
+    const skill = runSkill(text, { products, cart: cartLines, shownIds: lastShown?.productIds ?? lastShown?.comparisonIds ?? [], budgetCents: activeMemory.budgetCents ?? shopper.budgetCents, ownedIds, ownedSlots: shopper.owned })
     if (skill) {
       const { addIds, saveIds, ...reply } = skill
       setInput("")
@@ -445,7 +447,7 @@ export default function AIChat({
       busyRef.current = false
       if (mountedRef.current) setBusy(false)
     }
-  }, [mission, shopper, byId, input, activeConversation, activeMemory, initialProductId, cartLines, activeViewedIds, activeRejectedIds, selectedCompareIds, setAssistant, products, appendMessages, usedSuggestions, runAction, liveAgent])
+  }, [mission, shopper, ownedIds, byId, input, activeConversation, activeMemory, initialProductId, cartLines, activeViewedIds, activeRejectedIds, selectedCompareIds, setAssistant, products, appendMessages, usedSuggestions, runAction, liveAgent])
 
   const stop = () => requestController.current?.abort()
 

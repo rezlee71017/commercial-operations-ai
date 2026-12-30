@@ -21,6 +21,8 @@ Built as a university project (AI course and software analysis and design course
 | Storefront, compare, bundle builder, demo cart, merchant workspace | Done; full browser pass pending |
 | Needs engine (Shop by Need, quiz, verdict, setup check, upgrade finder), Gift Finder, My Setup | Done; full browser pass pending |
 | TypeScript agent and Python LangGraph service with provider failover | Done, tested with mocks; live reliability not measured yet |
+| Agent tools for cart review, pairing, tiers, gifts, shopping lists, upgrades and compatibility | Done, unit tested; not yet tried with a live model |
+| Upgrade advice in AI Mode, price history (sample data, labelled) | Done |
 | Hosted database (Supabase Postgres) | Code and migrations ready; data not loaded yet |
 | Demand signals, seller demand view, bought-together pairs, starter packs, setup guide | Done, unit tested; browser pass pending |
 | AI Mode | Basic version; memory, distinct quick starts and uploads planned |
