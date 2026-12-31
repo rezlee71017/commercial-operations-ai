@@ -218,3 +218,15 @@ export const communityVotes = pgTable("community_votes", {
   visitor: text("visitor").notNull(),
   value: integer("value").notNull(),
 }, (t) => [primaryKey({ columns: [t.postId, t.visitor] })]);
+
+// A seller's time-limited discount on chosen products. It reaches shoppers only after approval.
+export const promotions = pgTable("promotions", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  productIds: jsonb("product_ids").$type<string[]>().notNull(),
+  discountPct: integer("discount_pct").notNull(),
+  startsAt: timestamp("starts_at").notNull(),
+  endsAt: timestamp("ends_at").notNull(),
+  status: text("status").notNull().default("pending"), // pending | approved | rejected | withdrawn
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}).enableRLS();

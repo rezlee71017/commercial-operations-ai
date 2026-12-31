@@ -58,7 +58,7 @@ export function MissionBoard({ mission, products, onChange, onAdd, onView, busy,
   const chosen = plan.lines.map(l => ({ productId: l.product.id, qty: l.qty }))
   const savings = applyOffers(chosen, offers, price)
   // Offers that touch this plan but are not fully in it yet.
-  const suggested = offers.filter(o => !savings.applied.some(a => a.id === o.id) && o.items.some(i => { const p = products.find(x => x.id === i.productId); return p && plan.lines.some(l => l.slot === slotOfKind(p.kind)?.id) })).slice(0, 2)
+  const suggested = offers.filter(o => !o.repeat && !savings.applied.some(a => a.id === o.id) && o.items.some(i => { const p = products.find(x => x.id === i.productId); return p && plan.lines.some(l => l.slot === slotOfKind(p.kind)?.id) })).slice(0, 2)
   const fit = compatibilityNotes(plan.lines)
   const [swapping, setSwapping] = useState("")
   const [added, setAdded] = useState<"" | "ok" | "no">("")

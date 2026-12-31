@@ -10,7 +10,7 @@ export function StarterPacks({ products, onAddSet, offers = [] }: { offers?: Off
   const [data, setData] = useState<Data | null>(null)
   useEffect(() => { fetch("/api/starter-packs").then(r => r.ok ? r.json() : null).then(setData).catch(() => undefined) }, [])
   const packs = (data?.packs ?? []).map(pack => ({ ...pack, items: pack.ids.map(id => products.find(p => p.id === id)).filter((p): p is MerchantProduct => Boolean(p && p.stock > 0)) })).filter(pack => pack.items.length === pack.ids.length)
-  const ready = offers.flatMap(offer => {
+  const ready = offers.filter(offer => !offer.repeat).flatMap(offer => {
     const items = offer.items.flatMap(i => { const product = products.find(p => p.id === i.productId); return product && product.stock >= i.qty ? [{ product, qty: i.qty }] : [] })
     if (!items.length || items.length !== offer.items.length) return []
     const full = items.reduce((sum, i) => sum + i.product.priceCents * i.qty, 0)

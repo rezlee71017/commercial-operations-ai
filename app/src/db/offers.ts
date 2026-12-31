@@ -4,6 +4,7 @@ import type { Offer } from "../core/offers"
 import { createMission, planMission, SCENARIOS } from "../design/rezalee/data/mission"
 import { SLOTS } from "../design/rezalee/data/taxonomy"
 import type { Db, Queryable } from "./client"
+import { livePromotionOffers } from "./promotions"
 import { loadCatalog, loadRules } from "./repo"
 import { auditLog, bundleItems, bundles, demandEvents } from "./schema"
 
@@ -13,11 +14,12 @@ async function stored(db: Queryable) {
   return rows.map(row => ({ ...row, items: items.filter(i => i.bundleId === row.id).map(i => ({ productId: i.productId, qty: i.qty })) }))
 }
 
-/** Approved offers that still pass today's seller rules. */
-export async function liveOffers(db: Queryable): Promise<Offer[]> {
+/** Approved offers and running promotions that still pass today's seller rules. */
+export async function liveOffers(db: Queryable, now = new Date()): Promise<Offer[]> {
   const [all, catalog, rules] = await Promise.all([stored(db), loadCatalog(db), loadRules(db)])
-  return all.filter(o => o.status === "approved" && bestDiscount(o.items, catalog, rules, o.discountPct)?.pct === Math.floor(o.discountPct))
+  const packs = all.filter(o => o.status === "approved" && bestDiscount(o.items, catalog, rules, o.discountPct)?.pct === Math.floor(o.discountPct))
     .map(o => ({ id: o.id, name: o.name, items: o.items, discountPct: o.discountPct }))
+  return [...packs, ...(await livePromotionOffers(db, now))]
 }
 
 export async function missionSignals(db: Queryable): Promise<MissionSignal[]> {

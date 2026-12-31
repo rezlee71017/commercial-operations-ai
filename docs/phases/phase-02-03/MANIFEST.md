@@ -1,0 +1,32 @@
+# Files in this delivery
+
+- README.md
+- app/drizzle/0005_short_korath.sql
+- app/drizzle/meta/0005_snapshot.json
+- app/drizzle/meta/_journal.json
+- app/package-lock.json
+- app/scripts/eval-agent.ts
+- app/src/app/api/operator/actions/route.ts
+- app/src/app/api/operator/promotions/route.ts
+- app/src/core/actions.test.ts
+- app/src/core/actions.ts
+- app/src/core/forecast.test.ts
+- app/src/core/forecast.ts
+- app/src/core/offers.ts
+- app/src/db/actions.ts
+- app/src/db/offers.ts
+- app/src/db/promotions.test.ts
+- app/src/db/promotions.ts
+- app/src/db/schema.ts
+- app/src/design/rezalee/RezaleeApp.tsx
+- app/src/design/rezalee/components/mission/Mission.tsx
+- app/src/design/rezalee/components/owner/ActionCenter.tsx
+- app/src/design/rezalee/components/owner/Promotions.tsx
+- app/src/design/rezalee/components/owner/SellerAIHelpers.tsx
+- app/src/design/rezalee/components/owner/SellerOperations.tsx
+- app/src/design/rezalee/components/owner/Workspace.tsx
+- app/src/design/rezalee/components/shared/Ribbon.tsx
+- app/src/design/rezalee/components/store/StarterPacks.tsx
+- docs/phases/phase-02-03/CHANGELOG.md
+- docs/phases/phase-02-03/TEST_RESULTS.md
+- docs/phases/phase-02-03/MANIFEST.md

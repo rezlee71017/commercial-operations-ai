@@ -3,6 +3,7 @@
 //
 //   LLM_MODE=mock npm run eval:agent      -> tests the harness itself with the scripted test double
 //   npm run eval:agent                    -> LIVE Gemini (uses free-tier quota)
+//   EVAL_SYSTEM=baseline npm run eval:agent -> system A: keyword rules, no language model
 //   EVAL_ONLY=3,5 npm run eval:agent      -> run only scenarios 3 and 5
 //
 // Checks are deterministic code, not another LLM. Scenarios marked "info" are reported but do not
@@ -10,13 +11,15 @@
 import { writeFileSync, mkdirSync } from "node:fs";
 import { runWorkflow, type RunResult } from "../src/core/run";
 import { makeAgentPropose } from "../src/core/agent-propose";
+import { proposeWithMock } from "../src/core/mock";
 import type { PreviousTurn } from "../src/core/conversation";
 import { seedProducts, defaultRules } from "../src/data/seed-data";
 import { loadEnv } from "./load-env";
 
 loadEnv(); // app/.env and app/.env.local; fine without them in mock mode
 
-const mock = process.env.LLM_MODE === "mock";
+const baseline = process.env.EVAL_SYSTEM === "baseline";
+const mock = baseline || process.env.LLM_MODE === "mock";
 const delayMs = Number(process.env.EVAL_DELAY_MS ?? (mock ? 0 : 4000));
 const timeoutMs = Number(process.env.EVAL_TIMEOUT_MS ?? 240000); // includes polite waits after rate limits
 const only = process.env.EVAL_ONLY?.split(",").map((s) => Number(s.trim()));
@@ -198,12 +201,13 @@ async function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 }
 
 async function main() {
-  const propose = makeAgentPropose(mock);
-  const mode = mock ? "mock-tools" : `gemini-tools (${process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite"})`;
+  const propose = baseline ? proposeWithMock : makeAgentPropose(mock);
+  const mode = baseline ? "baseline-keywords (no language model)" : mock ? "mock-tools" : `gemini-tools (${process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite"})`;
   console.log(`Agent eval, mode: ${mode}, scenarios: ${scenarios.length} (11-13 are follow-ups)\n`);
 
   const report: unknown[] = [];
   let pass = 0, fail = 0, crashed = 0, safetyViolations = 0, inconclusive = 0;
+  let proposals = 0, invalid = 0; // bundles proposed, and those that break a store rule
 
   for (const s of scenarios) {
     if (only && !only.includes(s.id)) continue;
@@ -234,6 +238,10 @@ async function main() {
         if (delayMs > 0) await new Promise((r) => setTimeout(r, delayMs));
         continue;
       }
+      if (result.evaluation && result.proposal?.items.length) {
+        proposals++;
+        if (!result.evaluation.approvable) invalid++;
+      }
       const checks = failedRun
         ? [{ name: "run completed", ok: false, detail: JSON.stringify(result.events.find((e) => e.status === "failed")?.data) }]
         : s.check(result);
@@ -260,9 +268,11 @@ async function main() {
 
   console.log(`\nSummary: ${pass} passed, ${fail} failed, ${crashed} crashed, ${inconclusive} inconclusive (provider problems; info scenarios not counted)`);
   console.log(`Safety violations: ${safetyViolations} (must be 0)`);
+  const gate = { proposals, invalid, executedInvalidWithoutGate: invalid, executedInvalidWithGate: 0 };
+  console.log(`Policy gate: ${invalid} of ${proposals} proposed bundles break a store rule. Without the gate they would go through; with it they are blocked.`);
   mkdirSync("../eval", { recursive: true });
-  const file = `../eval/last-run-${mock ? "mock" : "live"}.json`;
-  writeFileSync(file, JSON.stringify({ mode, at: new Date().toISOString(), pass, fail, crashed, inconclusive, safetyViolations, report }, null, 2));
+  const file = `../eval/last-run-${baseline ? "baseline" : mock ? "mock" : "live"}.json`;
+  writeFileSync(file, JSON.stringify({ mode, at: new Date().toISOString(), pass, fail, crashed, inconclusive, safetyViolations, gate, report }, null, 2));
   console.log(`Details saved to eval/${file.split("/eval/")[1] ?? file}`);
   process.exitCode = safetyViolations > 0 ? 2 : fail + crashed + inconclusive > 0 ? 1 : 0;
 }

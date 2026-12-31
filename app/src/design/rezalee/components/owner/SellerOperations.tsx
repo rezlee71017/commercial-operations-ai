@@ -1,6 +1,7 @@
 "use client"
 
 import CustomerSegments from "./CustomerSegments"
+import Promotions from "./Promotions"
 import { useEffect, useMemo, useState } from "react"
 import { usePersistedState } from "../../hooks/usePersistedState"
 import type { MerchantProduct, Rules } from "../../types"
@@ -14,13 +15,11 @@ import { Badge, Button, Card, EmptyState, Input, Modal, Table } from "../shared/
 type OrderLine = { productId: string; productName?: string; qty: number; unitPriceCents: number }
 type Order = { id: string; status: string; subtotalCents: number; totalCents: number; discountPct: number; createdAt: string; isSynthetic: boolean; source?: string; items: OrderLine[] }
 type Review = SampleReview
-type Promotion = { id: string; name: string; productIds: string[]; discountPct: number; startsAt: string; endsAt: string; status: "draft"|"scheduled"|"paused"; isSynthetic: false }
 type QuoteRequest = LocalQuoteRequest
 type ReturnRequest = { id: string; orderId: string; productIds: string[]; reason: string; status: "requested"|"reviewing"|"approved"|"rejected"; createdAt: string; isSynthetic: false }
 
 
 function isReviewList(value: unknown): value is Review[] { return Array.isArray(value) && value.every(item => item && typeof item.id === "string" && typeof item.productId === "string" && Number.isInteger(item.rating) && item.rating >= 1 && item.rating <= 5 && ["new","replied","flagged","archived"].includes(item.status) && item.isSynthetic === true) }
-function isPromotionList(value: unknown): value is Promotion[] { return Array.isArray(value) && value.every(item => item && typeof item.id === "string" && typeof item.name === "string" && Array.isArray(item.productIds) && Number.isFinite(item.discountPct) && ["draft","scheduled","paused"].includes(item.status) && item.isSynthetic === false) }
 function readShared<T>(key: string): T[] {
   if (key === "quote-requests") return quoteRequestsRepository.list() as T[]
   if (key === "returns") return returnRequestsRepository.list() as T[]
@@ -47,7 +46,7 @@ function parseOrders(value: unknown): Order[] {
   })
 }
 
-export default function SellerOperations({ section, products, rules, operatorToken, onSubmitRequest }: { rules: Rules; section: "Orders"|"Customers"|"Feedback"|"Promotions"; products: MerchantProduct[]; operatorToken: string; onSubmitRequest: (request: string) => Promise<void>|void }) {
+export default function SellerOperations({ section, products, rules, operatorToken }: { rules: Rules; section: "Orders"|"Customers"|"Feedback"|"Promotions"; products: MerchantProduct[]; operatorToken: string }) {
   const [orders, setOrders] = useState<Order[]>([])
   const [ordersError, setOrdersError] = useState("")
   const [ordersLoading, setOrdersLoading] = useState(false)
@@ -58,15 +57,8 @@ export default function SellerOperations({ section, products, rules, operatorTok
   const [quotes, setQuotes] = useState<QuoteRequest[]>([])
   const [returns, setReturns] = useState<ReturnRequest[]>([])
   const [reviews, setReviews] = usePersistedState<Review[]>("sellerReviews", seedReviews, isReviewList)
-  const [promotions, setPromotions] = usePersistedState<Promotion[]>("sellerPromotions", [], isPromotionList)
   const [reviewFilter, setReviewFilter] = useState("all")
   const [reviewQuery, setReviewQuery] = useState("")
-  const [promotionName, setPromotionName] = useState("")
-  const [promotionProducts, setPromotionProducts] = useState<string[]>([])
-  const [promotionDiscount, setPromotionDiscount] = useState("10")
-  const [promotionStart, setPromotionStart] = useState("")
-  const [promotionEnd, setPromotionEnd] = useState("")
-  const [promotionNotice, setPromotionNotice] = useState("")
 
   const refreshOrders = () => setReload(value => value + 1)
   useEffect(() => {
@@ -95,14 +87,6 @@ export default function SellerOperations({ section, products, rules, operatorTok
 
   const filteredOrders = useMemo(() => orders.filter(order => orderFilter === "all" || order.status.toLowerCase() === orderFilter), [orders, orderFilter])
   const filteredReviews = reviews.filter(review => (reviewFilter === "all" || review.status === reviewFilter) && `${review.title} ${review.body} ${review.customer} ${review.productId}`.toLowerCase().includes(reviewQuery.toLowerCase()))
-  const selectedProducts = products.filter(product => promotionProducts.includes(product.id))
-  const promotionValid = Boolean(promotionName.trim().length > 1 && selectedProducts.length > 0 && Number.isFinite(Number(promotionDiscount)) && Number(promotionDiscount) > 0 && Number(promotionDiscount) <= 90 && promotionStart && promotionEnd && promotionEnd >= promotionStart)
-  const marginPreview = selectedProducts.map(product => { const requestedPrice = Math.round(product.priceCents * (100 - Number(promotionDiscount)) / 100); return { product, margin: !product.isSynthetic && requestedPrice > 0 ? (requestedPrice - product.costCents) / requestedPrice * 100 : null } })
-  const createPromotion = () => {
-    if (!promotionValid) return
-    const record: Promotion = { id:`promotion-${Date.now()}`, name:promotionName.trim(), productIds:promotionProducts, discountPct:Number(promotionDiscount), startsAt:new Date(`${promotionStart}T00:00:00`).toISOString(), endsAt:new Date(`${promotionEnd}T23:59:59`).toISOString(), status:"draft", isSynthetic:false }
-    setPromotions(current => [record, ...current]); setPromotionName(""); setPromotionProducts([]); setPromotionNotice("Saved as a local draft. It does not change customer prices or checkout totals.")
-  }
   const saveReply = (review: Review) => setReviews(current => current.map(item => item.id === review.id ? { ...item, status:"replied", replyDraft:review.replyDraft } : item))
 
   if (section === "Orders") return <section className="space-y-5">
@@ -118,5 +102,5 @@ export default function SellerOperations({ section, products, rules, operatorTok
 
   if (section === "Feedback") return <section className="space-y-5"><div><h2 className="text-xl font-semibold">Customer feedback</h2><p className="mt-1 text-sm text-[var(--rz-muted)]">Illustrative feedback records are shown here. Replies are local drafts and are not sent to customers.</p></div><div className="flex flex-wrap gap-3"><Input value={reviewQuery} onChange={event=>setReviewQuery(event.target.value)} placeholder="Search feedback…" className="min-w-[220px] flex-1"/><select value={reviewFilter} onChange={event=>setReviewFilter(event.target.value)} className="min-h-11 rounded-lg border border-[var(--rz-border)] bg-[var(--rz-surface)] px-3 text-sm"><option value="all">All statuses</option>{["new","replied","flagged","archived"].map(status=><option key={status}>{status}</option>)}</select></div>{filteredReviews.map(review=><Card key={review.id} className="p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-sm font-semibold">{"★".repeat(review.rating)}{"☆".repeat(5-review.rating)} · {review.title}</p><p className="mt-1 text-[10px] text-[var(--rz-muted)]">Sentiment: {review.rating>=4?"positive":review.rating===3?"neutral":"negative"} · derived from rating only</p><p className="mt-1 text-xs text-[var(--rz-muted)]">{review.customer} · {products.find(p=>p.id===review.productId)?.name??review.productId} · {new Date(review.createdAt).toLocaleDateString()}</p></div><div className="flex gap-2"><Badge>{review.status}</Badge></div></div><p className="mt-3 text-sm leading-6">{review.body}</p><div className="mt-4 flex flex-wrap gap-2">{["Thank you for sharing your experience. We appreciate the detailed feedback.","Thanks for raising this. Could you share a little more detail so we can investigate?","We’re sorry this did not meet expectations. We’ll review the issue and follow up."] .map((template,index)=><button key={index} onClick={()=>setReviews(current=>current.map(item=>item.id===review.id?{...item,replyDraft:template}:item))} className="min-h-8 rounded-lg border border-[var(--rz-border)] px-2 text-[10px]">{["Thank you","Ask for details","Acknowledge issue"][index]}</button>)}</div><label className="mt-4 block text-xs text-[var(--rz-muted)]">Reply draft<textarea value={review.replyDraft} onChange={event=>setReviews(current=>current.map(item=>item.id===review.id?{...item,replyDraft:event.target.value}:item))} className="mt-2 min-h-20 w-full rounded-lg border border-[var(--rz-border)] bg-[var(--rz-bg)] p-3 text-sm" placeholder="Write a response for review…"/></label><div className="mt-3 flex flex-wrap gap-2"><Button disabled={!review.replyDraft.trim()} onClick={()=>saveReply(review)}>Save reply draft</Button><button onClick={()=>setReviews(current=>current.map(item=>item.id===review.id?{...item,status:"archived"}:item))} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs">Archive</button><button onClick={()=>setReviews(current=>current.map(item=>item.id===review.id?{...item,status:"flagged"}:item))} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs">Flag</button></div></Card>)}{!filteredReviews.length&&<EmptyState title="No matching feedback" description="Change the search or status filter."/>}</section>
 
-  return <section className="space-y-5"><div><h2 className="text-xl font-semibold">Promotions</h2><p className="mt-1 text-sm text-[var(--rz-muted)]">Create local promotion drafts and inspect margin impact. These drafts do not change storefront prices or checkout totals; server-side promotion support is not connected.</p></div><Card className="p-5"><div className="grid gap-4 md:grid-cols-2"><label className="text-sm">Promotion name<Input value={promotionName} onChange={event=>setPromotionName(event.target.value)} className="mt-2" placeholder="Holiday accessories offer"/></label><label className="text-sm">Requested discount (%) · draft only<Input type="number" min="1" max="90" value={promotionDiscount} onChange={event=>setPromotionDiscount(event.target.value)} className="mt-2"/></label><label className="text-sm">Starts<Input type="date" value={promotionStart} onChange={event=>setPromotionStart(event.target.value)} className="mt-2"/></label><label className="text-sm">Ends<Input type="date" value={promotionEnd} onChange={event=>setPromotionEnd(event.target.value)} className="mt-2"/></label></div><label className="mt-4 block text-sm">Products<select multiple value={promotionProducts} onChange={event=>setPromotionProducts(Array.from(event.target.selectedOptions).map(option=>option.value))} className="mt-2 min-h-36 w-full rounded-lg border border-[var(--rz-border)] bg-[var(--rz-bg)] p-3 text-sm">{products.map(product=><option key={product.id} value={product.id}>{product.name} · {money(product.priceCents)}</option>)}</select><span className="mt-1 block text-xs text-[var(--rz-muted)]">Use Ctrl/Cmd to select multiple products.</span></label>{marginPreview.length>0&&<div className="mt-4 space-y-2 rounded-xl bg-[var(--rz-bg)] p-3"><p className="text-[10px] text-[var(--rz-muted)]">Requested discount is not applied to customer prices or checkout. Server policy must validate the final chargeable price.</p>{marginPreview.map(item=><div key={item.product.id} className="flex flex-wrap justify-between gap-2 text-xs"><span>{item.product.name}</span><span>Estimated margin after request: {item.margin===null?"Not available":`${item.margin.toFixed(1)}%`}</span></div>)}</div>}<div className="mt-4 flex flex-wrap items-center gap-3"><Button disabled={!promotionValid} onClick={createPromotion}>Save local draft</Button>{promotionNotice&&<p role="status" className="text-xs text-[var(--rz-muted)]">{promotionNotice}</p>}</div></Card><div className="space-y-3">{promotions.map(promotion=><Card key={promotion.id} className="p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><strong>{promotion.name}</strong><p className="mt-1 text-xs text-[var(--rz-muted)]">{promotion.productIds.length} products · {promotion.discountPct}% preview · {new Date(promotion.startsAt).toLocaleDateString()} – {new Date(promotion.endsAt).toLocaleDateString()}</p></div><Badge>{promotion.status}</Badge></div><div className="mt-3 flex flex-wrap gap-2"><button onClick={()=>setPromotions(current=>current.map(item=>item.id===promotion.id?{...item,status:item.status==="paused"?"draft":"paused"}:item))} className="min-h-9 rounded-lg border border-[var(--rz-border)] px-3 text-xs">{promotion.status==="paused"?"Resume draft":"Pause draft"}</button><button onClick={()=>setPromotions(current=>current.filter(item=>item.id!==promotion.id))} className="min-h-9 rounded-lg px-3 text-xs text-[var(--rz-danger)]">Delete</button><button onClick={()=>void onSubmitRequest(`Review promotion proposal: ${promotion.name}; product IDs ${promotion.productIds.join(", ")}; requested discount ${promotion.discountPct}%. This is a draft only; server policy must validate margin and schedule before any price changes.`)} className="min-h-9 rounded-lg border border-[var(--rz-orange)] px-3 text-xs text-[var(--rz-orange)]">Prepare approval request</button></div></Card>)}{!promotions.length&&<EmptyState title="No promotion drafts" description="Create a draft above. Nothing is published or applied to checkout until server support exists."/>}</div></section>
+  return <Promotions products={products} rules={rules} operatorToken={operatorToken} />
 }

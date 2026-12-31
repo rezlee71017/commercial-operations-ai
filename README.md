@@ -24,6 +24,8 @@ Built as a university project (AI course and software analysis and design course
 | Agent tools for cart review, pairing, tiers, gifts, shopping lists, upgrades and compatibility | Done, unit tested; not yet tried with a live model |
 | Upgrade advice in AI Mode, price history (sample data, labelled) | Done |
 | Hosted database (Supabase Postgres) | Code and migrations ready; data not loaded yet |
+| Seller action center (restock and slow stock, forecast backtested on order history), approved time-limited promotions that change checkout prices | Done, unit tested; order history is sample data |
+| Evaluation: keyword baseline and policy-gate counts | Harness done; no live model numbers recorded yet |
 | Demand signals, seller demand view, bought-together pairs, starter packs, setup guide | Done, unit tested; browser pass pending |
 | AI Mode | Basic version; memory, distinct quick starts and uploads planned |
 | Reviews, Q&A, seller inbox, overview charts | Done; sample data is labelled |
@@ -131,7 +133,14 @@ Gemini free-tier limits change often. Neither is production-grade; re-check befo
 > Does a deterministic constraint layer on top of an LLM agent remove invalid commercial actions without reducing recommendation quality?
 
 Compared systems: (A) a non-LLM baseline, (B) an LLM agent without the policy layer, (C) an LLM agent with the policy layer.
-The baseline and the B/C comparison are not built yet.
+How to run it (from `app/`):
+
+```bash
+EVAL_SYSTEM=baseline npm run eval:agent   # A: keyword rules, no language model
+npm run eval:agent                        # live Gemini (needs GEMINI_API_KEY)
+```
+
+Every run also reports the gate numbers: how many proposed bundles break a store rule, i.e. what would go through without the final policy gate (B) and is blocked with it (C). The gate never edits a proposal, so it cannot change the quality of a valid one. Limits: the live agent can already read the rules through its tools, so B is "no final gate", not "no knowledge of the rules"; 13 scenarios are too few for statistical claims; no live Gemini numbers are recorded in this repository yet.
 
 ## Documentation
 
