@@ -2,7 +2,8 @@
 import { seeded, type SampleOrder } from "./simulate"
 
 export type Segment = "Champions" | "Loyal" | "New" | "At risk" | "Lapsed" | "Occasional"
-export type CustomerRow = { id: string; segment: Segment; recencyDays: number; orders: number; spentCents: number; /** units bought per product id */ bought: Record<string, number> }
+export type CustomerRow = { id: string; segment: Segment; recencyDays: number; orders: number; spentCents: number; /** units bought per product id */ bought: Record<string, number>; history: CustomerOrder[] }
+export type CustomerOrder = { at: string; totalCents: number; items: Array<{ productId: string; qty: number }> }
 
 export const playbook: Record<Segment, { rule: string; action: string }> = {
   Champions: { rule: "Bought in the last 45 days, 8 or more orders", action: "Offer early access to new setups instead of discounts." },
@@ -31,18 +32,19 @@ export function simulatedCustomers(orders: SampleOrder[], now: number, count = 4
     const joined = Math.floor(rand() * 730)
     return { id: `C-${String(i + 1).padStart(3, "0")}`, from: joined, to: Math.max(0, joined - 20 - Math.floor(rand() * rand() * 700)), weight: 0.2 + rand() * rand() * 3 }
   })
-  const totals = new Map<string, { last: number; orders: number; spent: number; bought: Record<string, number> }>()
+  const totals = new Map<string, { last: number; orders: number; spent: number; bought: Record<string, number>; history: CustomerOrder[] }>()
   for (const order of orders) {
     const age = Math.max(0, Math.floor((now - Date.parse(order.createdAt)) / DAY))
     const active = people.filter(p => age <= p.from && age >= p.to)
     if (!active.length) continue
     let pick = rand() * active.reduce((sum, p) => sum + p.weight, 0)
     const person = active.find(p => (pick -= p.weight) <= 0) ?? active[active.length - 1]
-    const row = totals.get(person.id) ?? { last: Infinity, orders: 0, spent: 0, bought: {} }
+    const row = totals.get(person.id) ?? { last: Infinity, orders: 0, spent: 0, bought: {}, history: [] }
     for (const item of order.items) row.bought[item.productId] = (row.bought[item.productId] ?? 0) + item.qty
-    totals.set(person.id, { last: Math.min(row.last, age), orders: row.orders + 1, spent: row.spent + order.totalCents, bought: row.bought })
+    row.history.push({ at: order.createdAt, totalCents: order.totalCents, items: order.items })
+    totals.set(person.id, { last: Math.min(row.last, age), orders: row.orders + 1, spent: row.spent + order.totalCents, bought: row.bought, history: row.history })
   }
-  return [...totals].map(([id, t]) => ({ id, segment: segmentOf(t.last, t.orders), recencyDays: t.last, orders: t.orders, spentCents: t.spent, bought: t.bought }))
+  return [...totals].map(([id, t]) => ({ id, segment: segmentOf(t.last, t.orders), recencyDays: t.last, orders: t.orders, spentCents: t.spent, bought: t.bought, history: [...t.history].sort((a, b) => b.at.localeCompare(a.at)) }))
     .sort((a, b) => b.spentCents - a.spentCents)
 }
 
@@ -66,4 +68,13 @@ export function abcClasses(productIds: string[], orders: SampleOrder[], now: num
     running += r.revenue
     return { productId, revenueCents: Math.round(r.revenue), units: r.units, klass }
   })
+}
+
+/** Products that work with what the customer bought, are in stock and are not owned yet; most linked first. */
+export function nextBestProducts<T extends { id: string; stock: number; compatibleWith?: string[] }>(row: Pick<CustomerRow, "bought">, products: T[], limit = 3): T[] {
+  const owned = new Set(Object.keys(row.bought))
+  const mine = products.filter(p => owned.has(p.id))
+  const score = (p: T) => mine.filter(o => o.compatibleWith?.includes(p.id) || p.compatibleWith?.includes(o.id)).reduce((sum, o) => sum + row.bought[o.id], 0)
+  return products.filter(p => p.stock > 0 && !owned.has(p.id)).map(p => [p, score(p)] as const).filter(([, n]) => n > 0)
+    .sort((a, b) => b[1] - a[1] || a[0].id.localeCompare(b[0].id)).slice(0, limit).map(([p]) => p)
 }

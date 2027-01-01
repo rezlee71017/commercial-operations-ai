@@ -11,7 +11,7 @@ import Icon from "../shared/Icon"
 import { CompareView, ProductDetail } from "./ShoppingTools"
 import BundleSection from "../bundle/BundleSection"
 import { GiftFinder } from "./GiftAndSetup"
-import { ProductRibbon } from "../shared/Ribbon"
+import { ProductRibbon, SalePrice } from "../shared/Ribbon"
 import { StarterPacks } from "./StarterPacks"
 import { setupSteps } from "../../data/setup-guide"
 import { usePersistedState } from "../../hooks/usePersistedState"
@@ -82,7 +82,7 @@ export function ProductCard({ product: p, onAddToCart, onCompare, onOpen, select
     </div>
     <div className={`min-w-0 px-1 pt-3 ${listMode ? "flex-1" : ""}`}>
       <p className="text-xs text-[var(--rz-muted)]">{p.category} · {p.kind}</p>
-      <div className="flex items-start justify-between gap-2"><button onClick={() => onOpen(p)} className="min-h-11 text-left text-base font-semibold tracking-tight">{p.name}</button><strong className="pt-3 text-sm">{money(p.priceCents)}</strong></div>
+      <div className="flex items-start justify-between gap-2"><button onClick={() => onOpen(p)} className="min-h-11 text-left text-base font-semibold tracking-tight">{p.name}</button><strong className="pt-3 text-sm"><SalePrice id={p.id} priceCents={p.priceCents} format={money} /></strong></div>
       <Stars productId={p.id} />
       <p className="min-h-10 text-sm leading-5 text-[var(--rz-muted)]">{Object.values(p.specs).slice(0, 2).join(" · ")}</p>
       {reason && <div className="my-3 rounded-lg bg-[var(--rz-green-soft)] p-3 text-sm text-[var(--rz-green)]"><span className="font-semibold">Why it fits</span><p className="mt-1">{p.strengths[0]}</p></div>}

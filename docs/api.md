@@ -41,3 +41,11 @@ Rules that hold for every endpoint
 ## Status (as of this commit)
 - Implemented and tested (123 tests in the whole web app at the time of writing, real handlers on an in-memory database with the mock AI): everything in the tables above, the redaction, the token guard, the typed client's stream reader.
 - NOT done: the Figma UI does not call any of this yet (it still shows hard-coded data); no real merchant login; no customer accounts, carts or checkout endpoints; rate limiting; `npm run build` was not verified in the sandbox (no access to Google Fonts), only type-check, lint and tests.
+
+## Added in Phase 05 (operator only)
+
+| Method and path | Purpose |
+|---|---|
+| `GET /api/operator/forecast` | Stock outlook: units per day, days of cover, reorder quantity, forecast error per method and a naive baseline |
+| `GET`, `PUT /api/operator/crm-notes` | Note and follow-up date per (simulated) customer, stored in the `policies` table |
+| `GET`, `POST /api/operator/ai-status` | AI service state and providers with a key (never keys); `POST` makes one small test call |

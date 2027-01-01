@@ -52,7 +52,9 @@ export function evaluateProposal(
   const compatProblems: string[] = [];
   for (const id of qtyById.keys()) {
     const p = byId.get(id);
-    if (p?.compatibleWith?.length && !p.compatibleWith.some((c) => have.has(c))) {
+    // A link recorded on either product counts: "laptop lists this dock" is as good as "dock lists this laptop".
+    const linked = p?.compatibleWith?.some((c) => have.has(c)) || [...have].some((other) => other !== id && byId.get(other)?.compatibleWith?.includes(id));
+    if (p?.compatibleWith?.length && !linked) {
       compatProblems.push(`${id} needs one of: ${p.compatibleWith.join(", ")}`);
     }
   }

@@ -37,6 +37,17 @@ export function applyCartQuote(current: CartLine[], quote: CartQuoteInput): Cart
   return { ok: true, lines: next }
 }
 
+/** Tells the shopper the real reason a server quote was refused. */
+export function blockedQuoteMessage(quote: { items: Array<{ product: { id: string }; qty: number }>; missingProductIds: string[] }, catalog: Array<{ id: string; name: string; stock: number }>): string {
+  const short = quote.items.flatMap(item => {
+    const product = catalog.find(p => p.id === item.product.id)
+    return product && product.stock < item.qty ? [product.stock <= 0 ? `${product.name} is sold out` : `${product.name} has only ${product.stock} left`] : []
+  })
+  if (short.length) return `${short.join(", ")}. Your bag was not changed.`
+  if (quote.missingProductIds.length) return "An item is no longer sold here. Your bag was not changed."
+  return "The store could not confirm the price just now. Please try again. Your bag was not changed."
+}
+
 /** Prevent duplicate in-flight submissions for the same cart action. */
 export class CartOperationGate {
   private readonly pending = new Set<string>()

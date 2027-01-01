@@ -120,8 +120,10 @@ export function buildCustomerQuote(input: CustomerQuoteInput, catalog: Product[]
     ruleId = offered.applied[0].id
     reason = `Seller offer applied: ${offered.applied.map(o => o.name).join(", ")}.`
   }
+  // Compatibility is advice, and the margin rule limits discounts only: a sale at the listed price is never refused.
+  const advisory = (rule: string) => rule === "compatibility" || (rule === "min_margin" && appliedPct === 0)
   return {
-    status: checks.every(check => check.passed || check.rule === "compatibility") ? "validated" : "blocked",
+    status: checks.every(check => check.passed || advisory(check.rule)) ? "validated" : "blocked",
     items,
     subtotalCents,
     totalCents,

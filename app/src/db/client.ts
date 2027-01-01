@@ -9,6 +9,7 @@ import { migrate as migratePostgres } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 import * as schema from "./schema";
 import { seedIfEmpty } from "./seed";
+import { seedStoreDeals } from "./seed-deals";
 import { seedRezleeIfEmpty } from "./seed-rezlee";
 
 // Both drivers expose the same query API, so the rest of the code only sees this type.
@@ -86,6 +87,7 @@ export function getDb(): Promise<Db> {
       if (handle.kind === "pglite" || process.env.DB_AUTO_SETUP === "true") {
         await handle.migrate();
         await seedCatalog(handle.db);
+        if (process.env.CATALOG !== "legacy") await seedStoreDeals(handle.db);
       }
       return handle.db;
     })();

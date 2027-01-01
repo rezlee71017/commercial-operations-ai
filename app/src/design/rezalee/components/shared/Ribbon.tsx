@@ -27,3 +27,11 @@ export function ProductRibbon({ id }: { id: string }) {
   const best = useContext(OffersContext).filter(o => o.items.some(i => i.productId === id)).sort((a, b) => b.discountPct - a.discountPct)[0]
   return best ? <Ribbon pct={best.discountPct} label={best.repeat ? "Sale" : "Pack"} /> : null
 }
+
+/** The listed price, struck through with the sale price when a single-item sale is running. Pack prices need the whole pack. */
+export function SalePrice({ id, priceCents, format }: { id: string; priceCents: number; format: (cents: number) => string }) {
+  const sale = useContext(OffersContext).filter(o => o.repeat && o.items.some(i => i.productId === id)).sort((a, b) => b.discountPct - a.discountPct)[0]
+  if (!sale) return <>{format(priceCents)}</>
+  const now = priceCents - Math.round((priceCents * sale.discountPct) / 100)
+  return <span><s className="mr-1 text-xs font-normal opacity-60">{format(priceCents)}</s>{format(now)}</span>
+}
