@@ -2,9 +2,9 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
-  Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart,
-  ResponsiveContainer, Tooltip, XAxis, YAxis,
+  Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, Tooltip, XAxis, YAxis,
 } from "recharts";
+import ChartBox from "../shared/ChartBox"
 import type { AiHubData } from "@/db/ai-hub";
 import { Button, Tabs } from "../shared/UI";
 
@@ -205,7 +205,7 @@ export default function AIHubPanel({ operatorToken, onOperatorTokenChange: setOp
       </div> : <EmptyState>Verified commercial analytics are not available. Revenue, order and margin KPIs are withheld until live order records and a live catalog are connected.</EmptyState>}
       <div className="grid gap-5">
         <ChartPanel title="Sales trend" note={`Revenue by recorded order date · ${period}-day view`}>
-          {!hasVerifiedOrderData || chartEmpty ? <EmptyState>Verified order history is not available in this period.</EmptyState> : <ResponsiveContainer width="100%" height={260}><AreaChart data={data.salesTrend}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="date" tick={{ fontSize: 10 }}/><YAxis tick={{ fontSize: 10 }} tickFormatter={value => money(Number(value))}/><Tooltip formatter={value => money(Number(value ?? 0))}/><Area type="monotone" dataKey="revenueCents" name="Revenue" stroke="var(--rz-chart-1)" fill="var(--rz-chart-1)" fillOpacity={0.14}/></AreaChart></ResponsiveContainer>}
+          {!hasVerifiedOrderData || chartEmpty ? <EmptyState>Verified order history is not available in this period.</EmptyState> : <ChartBox height={260}><AreaChart data={data.salesTrend}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="date" tick={{ fontSize: 10 }}/><YAxis tick={{ fontSize: 10 }} tickFormatter={value => money(Number(value))}/><Tooltip formatter={value => money(Number(value ?? 0))}/><Area type="monotone" dataKey="revenueCents" name="Revenue" stroke="var(--rz-chart-1)" fill="var(--rz-chart-1)" fillOpacity={0.14}/></AreaChart></ChartBox>}
         </ChartPanel>
         
       </div>
@@ -223,14 +223,14 @@ export default function AIHubPanel({ operatorToken, onOperatorTokenChange: setOp
 
     {view === "Sales" && <div className="grid gap-5 xl:grid-cols-2">
       <ChartPanel title="Sales trend" note={`Recorded daily revenue · ${period}-day period`}>
-        {!hasVerifiedOrderData || chartEmpty ? <EmptyState>Verified sales history is not available in this period.</EmptyState> : <ResponsiveContainer width="100%" height={300}><AreaChart data={data.salesTrend}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="date" tick={{ fontSize: 10 }}/><YAxis tick={{ fontSize: 10 }} tickFormatter={value => money(Number(value))}/><Tooltip formatter={value => money(Number(value ?? 0))}/><Area type="monotone" dataKey="revenueCents" name="Revenue" stroke="var(--rz-chart-1)" fill="var(--rz-chart-1)" fillOpacity={0.15}/></AreaChart></ResponsiveContainer>}
+        {!hasVerifiedOrderData || chartEmpty ? <EmptyState>Verified sales history is not available in this period.</EmptyState> : <ChartBox height={300}><AreaChart data={data.salesTrend}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="date" tick={{ fontSize: 10 }}/><YAxis tick={{ fontSize: 10 }} tickFormatter={value => money(Number(value))}/><Tooltip formatter={value => money(Number(value ?? 0))}/><Area type="monotone" dataKey="revenueCents" name="Revenue" stroke="var(--rz-chart-1)" fill="var(--rz-chart-1)" fillOpacity={0.15}/></AreaChart></ChartBox>}
       </ChartPanel>
       <ChartPanel title="Revenue and margin by category">
         <div className="mb-3"><label className="sr-only" htmlFor="category-filter-sales">Filter categories</label><select id="category-filter-sales" value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)} className="min-h-9 rounded-lg border border-[var(--rz-border)] bg-[var(--rz-bg)] px-2 text-xs"><option value="All">All categories</option>{data.revenueByCategory.map(item => <option key={item.category}>{item.category}</option>)}</select></div>
-        {!hasVerifiedCommercialData ? <EmptyState>Category revenue and margin require verified orders and live catalog economics.</EmptyState> : filteredCategories.length === 0 ? <EmptyState>No category sales are available.</EmptyState> : <ResponsiveContainer width="100%" height={300}><BarChart data={filteredCategories}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="category" tick={{ fontSize: 10 }}/><YAxis tick={{ fontSize: 10 }} tickFormatter={value => money(Number(value))}/><Tooltip formatter={value => money(Number(value ?? 0))}/><Legend/><Bar dataKey="revenueCents" name="Revenue" fill="var(--rz-chart-1)"/><Bar dataKey="marginCents" name="Margin" fill="var(--rz-chart-4)"/></BarChart></ResponsiveContainer>}
+        {!hasVerifiedCommercialData ? <EmptyState>Category revenue and margin require verified orders and live catalog economics.</EmptyState> : filteredCategories.length === 0 ? <EmptyState>No category sales are available.</EmptyState> : <ChartBox height={300}><BarChart data={filteredCategories}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="category" tick={{ fontSize: 10 }}/><YAxis tick={{ fontSize: 10 }} tickFormatter={value => money(Number(value))}/><Tooltip formatter={value => money(Number(value ?? 0))}/><Legend/><Bar dataKey="revenueCents" name="Revenue" fill="var(--rz-chart-1)"/><Bar dataKey="marginCents" name="Margin" fill="var(--rz-chart-4)"/></BarChart></ChartBox>}
       </ChartPanel>
-      <ChartPanel title="Top products by margin">{!hasVerifiedCommercialData ? <EmptyState>Verified sales and live catalog economics are required for this view.</EmptyState> : <ResponsiveContainer width="100%" height={280}><BarChart data={data.topProducts} layout="vertical"><XAxis type="number" tickFormatter={value => `${value}%`}/><YAxis type="category" dataKey="name" width={130}/><Tooltip formatter={value => pct(Number(value))}/><Bar dataKey="marginPct" name="Margin" fill="var(--rz-chart-1)"/></BarChart></ResponsiveContainer>}</ChartPanel>
-      <ChartPanel title="Bottom products by margin">{!hasVerifiedCommercialData ? <EmptyState>Verified sales and live catalog economics are required for this view.</EmptyState> : <ResponsiveContainer width="100%" height={280}><BarChart data={data.bottomProducts} layout="vertical"><XAxis type="number" tickFormatter={value => `${value}%`}/><YAxis type="category" dataKey="name" width={130}/><Tooltip formatter={value => pct(Number(value))}/><Bar dataKey="marginPct" name="Margin" fill="var(--rz-chart-4)"/></BarChart></ResponsiveContainer>}</ChartPanel>
+      <ChartPanel title="Top products by margin">{!hasVerifiedCommercialData ? <EmptyState>Verified sales and live catalog economics are required for this view.</EmptyState> : <ChartBox height={280}><BarChart data={data.topProducts} layout="vertical"><XAxis type="number" tickFormatter={value => `${value}%`}/><YAxis type="category" dataKey="name" width={130}/><Tooltip formatter={value => pct(Number(value))}/><Bar dataKey="marginPct" name="Margin" fill="var(--rz-chart-1)"/></BarChart></ChartBox>}</ChartPanel>
+      <ChartPanel title="Bottom products by margin">{!hasVerifiedCommercialData ? <EmptyState>Verified sales and live catalog economics are required for this view.</EmptyState> : <ChartBox height={280}><BarChart data={data.bottomProducts} layout="vertical"><XAxis type="number" tickFormatter={value => `${value}%`}/><YAxis type="category" dataKey="name" width={130}/><Tooltip formatter={value => pct(Number(value))}/><Bar dataKey="marginPct" name="Margin" fill="var(--rz-chart-4)"/></BarChart></ChartBox>}</ChartPanel>
     </div>}
 
     {view === "Sales" && <div className="mt-5 grid gap-5 xl:grid-cols-2">
@@ -248,7 +248,7 @@ export default function AIHubPanel({ operatorToken, onOperatorTokenChange: setOp
       </ChartPanel>
       <div className="grid gap-5 lg:grid-cols-2">
         <ChartPanel title="ABC classification" note="A: first 80% cumulative revenue; B: next 15%; C: remaining products. Based on recorded sales only.">
-          {!hasVerifiedCommercialData || abcSummary.every(item => item.count === 0) ? <EmptyState>Verified sales and live catalog economics are required for ABC classification.</EmptyState> : <ResponsiveContainer width="100%" height={260}><PieChart><Pie data={abcSummary} dataKey="count" nameKey="name" outerRadius={90} label>{abcSummary.map(item => <Cell key={item.name} fill={item.name === "A" ? "var(--rz-chart-1)" : item.name === "B" ? "var(--rz-chart-4)" : "var(--rz-chart-6)"}/>)}</Pie><Tooltip/><Legend/></PieChart></ResponsiveContainer>}
+          {!hasVerifiedCommercialData || abcSummary.every(item => item.count === 0) ? <EmptyState>Verified sales and live catalog economics are required for ABC classification.</EmptyState> : <ChartBox height={260}><PieChart><Pie data={abcSummary} dataKey="count" nameKey="name" outerRadius={90} label>{abcSummary.map(item => <Cell key={item.name} fill={item.name === "A" ? "var(--rz-chart-1)" : item.name === "B" ? "var(--rz-chart-4)" : "var(--rz-chart-6)"}/>)}</Pie><Tooltip/><Legend/></PieChart></ChartBox>}
         </ChartPanel>
         
       </div>

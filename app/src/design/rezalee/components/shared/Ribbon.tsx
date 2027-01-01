@@ -3,10 +3,24 @@ import type { Offer } from "../../../../core/offers"
 
 export const OffersContext = createContext<Offer[]>([])
 
-/** Diagonal corner label. Gold below 15%, red from 15%. The discount needs the whole pack, so the label says so. */
+/** Bigger discounts get a bigger, brighter ribbon. No ribbon without a real discount. */
+export function ribbonTier(pct: number): "none" | "small" | "medium" | "large" {
+  return !Number.isFinite(pct) || pct < 1 ? "none" : pct < 15 ? "small" : pct < 30 ? "medium" : "large"
+}
+
+// Gold text on dark reds keeps at least 4.5:1 contrast.
+const style = {
+  small: "top-3 -left-11 py-0.5 text-[10px] bg-red-800 text-yellow-200",
+  medium: "top-4 -left-10 py-1 text-xs bg-red-700 text-yellow-200 shadow-md",
+  large: "top-5 -left-9 py-1.5 text-sm bg-gradient-to-r from-red-800 via-red-700 to-red-800 text-yellow-300 border-y border-yellow-300 shadow-lg",
+}
+
+/** Upper-left diagonal ribbon. The parent needs `relative overflow-hidden`. A pack discount needs the whole pack, so the label says so. */
 export function Ribbon({ pct, label = "Pack" }: { pct: number; label?: "Pack" | "Sale" }) {
-  const color = pct >= 15 ? "bg-gradient-to-r from-red-700 to-red-500 text-white" : "bg-gradient-to-r from-amber-500 to-yellow-300 text-black"
-  return <span className={`pointer-events-none absolute -left-10 top-4 z-10 w-36 -rotate-45 py-1 text-center text-[11px] font-bold uppercase tracking-wide shadow-md ${color}`}>{label} −{pct}%</span>
+  const tier = ribbonTier(pct)
+  if (tier === "none") return null
+  const shown = Math.floor(pct)
+  return <span role="img" aria-label={`${label === "Pack" ? "Pack discount" : "Sale"}: ${shown}% off`} className={`pointer-events-none absolute z-10 w-36 -rotate-45 text-center font-bold uppercase tracking-wide ${style[tier]}`}>{label === "Pack" ? "Pack " : ""}−{shown}%</span>
 }
 
 export function ProductRibbon({ id }: { id: string }) {

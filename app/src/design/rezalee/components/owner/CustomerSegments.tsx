@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react"
 import type { MerchantProduct } from "../../types"
-import { CartesianGrid, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from "recharts"
+import { CartesianGrid, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from "recharts"
+import ChartBox from "../shared/ChartBox"
 import { withOperatorToken } from "../../../../core/operator-auth-client"
 import { money } from "../../data/api"
+import CampaignPlanner from "./CampaignPlanner"
 import { playbook, simulatedCustomers, type Segment } from "../../data/crm"
 import { sampleOrders } from "../../data/simulate"
 
@@ -38,13 +40,13 @@ export default function CustomerSegments({ products, rules, operatorToken }: { o
       </button>
     })}</div>
     <div className={`${box} p-5`}><h3 className="font-semibold">Recency and spend: {segment} highlighted</h3>
-      <ResponsiveContainer width="100%" height={240}><ScatterChart><CartesianGrid strokeDasharray="3 3" /><XAxis type="number" dataKey="recencyDays" name="Days since order" /><YAxis type="number" dataKey="spent" name="Spent (USD)" /><Tooltip />
+      <ChartBox height={240}><ScatterChart><CartesianGrid strokeDasharray="3 3" /><XAxis type="number" dataKey="recencyDays" name="Days since order" /><YAxis type="number" dataKey="spent" name="Spent (USD)" /><Tooltip />
         <Scatter data={rows.filter(r => r.segment !== segment).map(r => ({ ...r, spent: r.spentCents / 100 }))} fill="var(--rz-muted)" fillOpacity={0.35} />
         <Scatter data={list.map(r => ({ ...r, spent: r.spentCents / 100 }))} fill={tone[segment]} />
-      </ScatterChart></ResponsiveContainer></div>
+      </ScatterChart></ChartBox></div>
     <div key={segment} className={`${box} rz-fade p-5`}>
       <h3 className="font-semibold">{segment}: what to do next</h3><p className="mt-1 text-sm">{playbook[segment].action}</p><p className="mt-1 text-xs text-[var(--rz-muted)]">Rule: {playbook[segment].rule}.</p>
-      <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[420px] text-left text-sm"><thead className="text-xs text-[var(--rz-muted)]"><tr><th className="py-2">Customer</th><th>Orders</th><th>Spent</th><th>Days since last order</th></tr></thead><tbody>{list.slice(0, 10).map(row => <tr key={row.id} className="border-t border-[var(--rz-border)]"><td className="py-2">{row.id}</td><td>{row.orders}</td><td>{money(row.spentCents)}</td><td>{row.recencyDays}</td></tr>)}</tbody></table></div>
+      <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[420px] text-left text-sm"><thead className="text-xs text-[var(--rz-muted)]"><tr><th className="py-2">Customer</th><th>Orders</th><th>Spent</th><th>Days since last order</th><th>Buys most</th></tr></thead><tbody>{list.slice(0, 10).map(row => <tr key={row.id} className="border-t border-[var(--rz-border)]"><td className="py-2">{row.id}</td><td>{row.orders}</td><td>{money(row.spentCents)}</td><td>{row.recencyDays}</td><td className="text-xs">{products.find(p => p.id === Object.entries(row.bought).sort((a, b) => b[1] - a[1])[0]?.[0])?.name ?? "—"}</td></tr>)}</tbody></table></div>
       <div className="mt-4 border-t border-[var(--rz-border)] pt-4 text-sm">
         <label className="font-semibold">Test a campaign discount for this group: {discount}%<input type="range" min="1" max="50" value={discount} onChange={e => setDiscount(Number(e.target.value))} className="mt-2 block w-full max-w-sm" /></label>
         <p role="status" className="mt-2">{allowed ? `${safe.length} of ${products.length} products keep at least ${rules.minMarginPct}% margin.` : `Blocked: the store limit is ${rules.maxDiscountPct}%.`}</p>
@@ -56,5 +58,6 @@ export default function CustomerSegments({ products, rules, operatorToken }: { o
       </div>
       {list.length > 10 && <p className="mt-2 text-xs text-[var(--rz-muted)]">Top 10 of {list.length} by spend.</p>}
     </div>
+    <CampaignPlanner key={`campaign-${segment}`} segment={segment} members={list} products={products} rules={rules} operatorToken={operatorToken} />
   </section>
 }

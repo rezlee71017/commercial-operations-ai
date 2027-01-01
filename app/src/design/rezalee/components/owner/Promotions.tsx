@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react"
 import type { MerchantProduct, Rules } from "../../types"
 import { maxAllowedDiscount } from "../../../../core/actions"
+import type { CampaignResult } from "../../../../core/campaigns"
 import { withOperatorToken } from "@/core/operator-auth-client"
 import { money } from "../../data/api"
 import { Badge, Button, Card, EmptyState, Input } from "../shared/UI"
@@ -14,6 +15,7 @@ const stateOf = (p: Promotion) => p.status !== "approved" ? p.status : new Date(
 
 export default function Promotions({ products, rules, operatorToken }: { products: MerchantProduct[]; rules: Rules; operatorToken: string }) {
   const [list, setList] = useState<Promotion[]>([])
+  const [results, setResults] = useState<CampaignResult[]>([])
   const [name, setName] = useState("")
   const [ids, setIds] = useState<string[]>([])
   const [discount, setDiscount] = useState("10")
@@ -25,7 +27,7 @@ export default function Promotions({ products, rules, operatorToken }: { product
   const load = useCallback(async () => {
     const response = await fetch("/api/operator/promotions", { headers: withOperatorToken({ Accept: "application/json" }, operatorToken), cache: "no-store" }).catch(() => null)
     const body = await response?.json().catch(() => null)
-    if (response?.ok && Array.isArray(body?.promotions)) setList(body.promotions)
+    if (response?.ok && Array.isArray(body?.promotions)) { setList(body.promotions); setResults(Array.isArray(body.results) ? body.results : []) }
     else setNotice(typeof body?.error === "string" ? body.error : "Promotions could not be loaded.")
   }, [operatorToken])
 
@@ -67,6 +69,7 @@ export default function Promotions({ products, rules, operatorToken }: { product
     <div className="space-y-3">
       {list.map(p => <Card key={p.id} className="p-4">
         <div className="flex flex-wrap items-start justify-between gap-3"><div><strong>{p.name}</strong><p className="mt-1 text-xs text-[var(--rz-muted)]">{p.discountPct}% off {p.productIds.map(id => products.find(x => x.id === id)?.name ?? id).join(", ")} · {new Date(p.startsAt).toLocaleDateString()} – {new Date(p.endsAt).toLocaleDateString()}</p></div><Badge>{stateOf(p)}</Badge></div>
+        {results.filter(r => r.id === p.id).map(r => <p key={r.id} className="mt-2 text-xs">Results: {r.units} units in {r.orders} orders over {r.days} day(s); {r.unitsBefore} units in {r.ordersBefore} orders in the same time before. A difference is not proof the discount caused it.</p>)}
         {p.status === "pending" && <div className="mt-3 flex gap-2"><Button disabled={busy} onClick={() => void send({ action: "approve", id: p.id }, "Approved.")}>Approve</Button><button type="button" disabled={busy} onClick={() => void send({ action: "reject", id: p.id }, "Rejected.")} className="min-h-10 rounded-lg border border-[var(--rz-border)] px-3 text-xs">Reject</button></div>}
         {p.status === "approved" && stateOf(p) !== "ended" && <button type="button" disabled={busy} onClick={() => void send({ action: "withdraw", id: p.id }, "Withdrawn.")} className="mt-3 min-h-9 rounded-lg border border-[var(--rz-border)] px-3 text-xs">Withdraw</button>}
       </Card>)}

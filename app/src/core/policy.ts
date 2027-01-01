@@ -117,3 +117,9 @@ export function evaluateProposal(
     results,
   };
 }
+
+/** The approval screen's rule for a bundle: every addition has a recorded relationship with the first item. */
+export function relatedToPrimary(productIds: string[], catalog: Product[]): boolean {
+  const [primary, ...rest] = productIds.map(id => catalog.find(p => p.id === id))
+  return !!primary && rest.every(p => !!p && (!!primary.compatibleWith?.includes(p.id) || !!p.compatibleWith?.includes(primary.id)))
+}

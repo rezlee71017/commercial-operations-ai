@@ -2,7 +2,7 @@
 import { seeded, type SampleOrder } from "./simulate"
 
 export type Segment = "Champions" | "Loyal" | "New" | "At risk" | "Lapsed" | "Occasional"
-export type CustomerRow = { id: string; segment: Segment; recencyDays: number; orders: number; spentCents: number }
+export type CustomerRow = { id: string; segment: Segment; recencyDays: number; orders: number; spentCents: number; /** units bought per product id */ bought: Record<string, number> }
 
 export const playbook: Record<Segment, { rule: string; action: string }> = {
   Champions: { rule: "Bought in the last 45 days, 8 or more orders", action: "Offer early access to new setups instead of discounts." },
@@ -31,17 +31,18 @@ export function simulatedCustomers(orders: SampleOrder[], now: number, count = 4
     const joined = Math.floor(rand() * 730)
     return { id: `C-${String(i + 1).padStart(3, "0")}`, from: joined, to: Math.max(0, joined - 20 - Math.floor(rand() * rand() * 700)), weight: 0.2 + rand() * rand() * 3 }
   })
-  const totals = new Map<string, { last: number; orders: number; spent: number }>()
+  const totals = new Map<string, { last: number; orders: number; spent: number; bought: Record<string, number> }>()
   for (const order of orders) {
     const age = Math.max(0, Math.floor((now - Date.parse(order.createdAt)) / DAY))
     const active = people.filter(p => age <= p.from && age >= p.to)
     if (!active.length) continue
     let pick = rand() * active.reduce((sum, p) => sum + p.weight, 0)
     const person = active.find(p => (pick -= p.weight) <= 0) ?? active[active.length - 1]
-    const row = totals.get(person.id) ?? { last: Infinity, orders: 0, spent: 0 }
-    totals.set(person.id, { last: Math.min(row.last, age), orders: row.orders + 1, spent: row.spent + order.totalCents })
+    const row = totals.get(person.id) ?? { last: Infinity, orders: 0, spent: 0, bought: {} }
+    for (const item of order.items) row.bought[item.productId] = (row.bought[item.productId] ?? 0) + item.qty
+    totals.set(person.id, { last: Math.min(row.last, age), orders: row.orders + 1, spent: row.spent + order.totalCents, bought: row.bought })
   }
-  return [...totals].map(([id, t]) => ({ id, segment: segmentOf(t.last, t.orders), recencyDays: t.last, orders: t.orders, spentCents: t.spent }))
+  return [...totals].map(([id, t]) => ({ id, segment: segmentOf(t.last, t.orders), recencyDays: t.last, orders: t.orders, spentCents: t.spent, bought: t.bought }))
     .sort((a, b) => b.spentCents - a.spentCents)
 }
 

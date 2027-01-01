@@ -5,7 +5,7 @@ import type { Offer } from "../core/offers"
 import type { Product, Rules } from "../core/types"
 import type { Db, Queryable } from "./client"
 import { loadCatalog, loadRules } from "./repo"
-import { auditLog, promotions } from "./schema"
+import { auditLog, orderItems, orders, promotions } from "./schema"
 
 export type PromotionInput = { name: string; productIds: string[]; discountPct: number; startsAt: Date; endsAt: Date }
 export type Result = { ok: true; id: string } | { ok: false; message: string }
@@ -23,6 +23,11 @@ export function promotionProblem(input: Pick<PromotionInput, "productIds" | "dis
 
 export async function listPromotions(db: Queryable) {
   return db.select().from(promotions).orderBy(desc(promotions.createdAt), promotions.id).limit(100)
+}
+
+/** Order lines used to report what happened while a promotion ran. */
+export async function promotionSales(db: Queryable) {
+  return db.select({ orderId: orders.id, productId: orderItems.productId, qty: orderItems.qty, at: orders.createdAt }).from(orderItems).innerJoin(orders, eq(orders.id, orderItems.orderId))
 }
 
 export async function createPromotion(db: Db, input: PromotionInput): Promise<Result> {

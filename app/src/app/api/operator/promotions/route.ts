@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
 import { badRequest, serverError } from "@/api/http"
+import { promotionResults } from "@/core/campaigns"
 import { requireOperator } from "@/api/operator-auth"
 import { getDb } from "@/db/client"
-import { createPromotion, decidePromotion, listPromotions } from "@/db/promotions"
+import { createPromotion, decidePromotion, listPromotions, promotionSales } from "@/db/promotions"
 
 export const dynamic = "force-dynamic"
 
@@ -23,7 +24,9 @@ export async function GET(req: Request) {
   const denied = requireOperator(req)
   if (denied) return denied
   try {
-    return NextResponse.json({ promotions: await listPromotions(await getDb()) })
+    const db = await getDb()
+    const [promotions, sales] = await Promise.all([listPromotions(db), promotionSales(db)])
+    return NextResponse.json({ promotions, results: promotionResults(promotions, sales, new Date()) })
   } catch (error) {
     return serverError(error)
   }

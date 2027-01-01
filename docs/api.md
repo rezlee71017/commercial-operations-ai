@@ -34,6 +34,9 @@ Rules that hold for every endpoint
 | `GET /api/operator/inventory` | catalog with cost and margin |
 | `GET /api/operator/rules`, `PUT /api/operator/rules` | read / change `{ minMarginPct 0-95, maxDiscountPct 0-90 }`; every change is written to the audit log |
 | `GET /api/operator/orders?limit=`, `GET /api/operator/audit?limit=` | newest first, limit 1-200 |
+| `POST /api/operator/assistant` | `{ question }` → seller agent answer, tool results and proposals. Read-only; 20 per minute |
+| `POST /api/operator/proposals` | `{ name, productIds (2-4) }` → a run awaiting approval with exactly these products |
+| `GET /api/operator/promotions` | promotions plus `results` (units during each approved promotion and the same time before) |
 
 ## Status (as of this commit)
 - Implemented and tested (123 tests in the whole web app at the time of writing, real handlers on an in-memory database with the mock AI): everything in the tables above, the redaction, the token guard, the typed client's stream reader.

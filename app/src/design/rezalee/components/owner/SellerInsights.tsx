@@ -1,7 +1,8 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Scatter, ScatterChart, Tooltip, Treemap, XAxis, YAxis } from "recharts"
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, Scatter, ScatterChart, Tooltip, Treemap, XAxis, YAxis } from "recharts"
+import ChartBox from "../shared/ChartBox"
 import { withOperatorToken } from "../../../../core/operator-auth-client"
 import type { MerchantProduct } from "../../types"
 import { send, useStats, type Post } from "../shared/Community"
@@ -12,7 +13,7 @@ const colors = ["var(--rz-chart-1)", "var(--rz-chart-2)", "var(--rz-violet)", "v
 const tick = { fontSize: 10 }
 
 function Chart({ title, note, tall, children }: { title: string; note: string; tall?: boolean; children: React.ReactElement }) {
-  return <div className={panel}><h3 className="text-sm font-semibold">{title}</h3><p className="text-xs text-[var(--rz-muted)]">{note}</p><div className={`mt-3 ${tall ? "h-[420px]" : "h-64"}`}><ResponsiveContainer width="100%" height="100%">{children}</ResponsiveContainer></div></div>
+  return <div className={panel}><h3 className="text-sm font-semibold">{title}</h3><p className="text-xs text-[var(--rz-muted)]">{note}</p><div className={`mt-3 ${tall ? "h-[420px]" : "h-64"}`}><ChartBox height="100%">{children}</ChartBox></div></div>
 }
 
 /** Extra charts over the same orders the dashboard shows, plus catalog and rating data. */

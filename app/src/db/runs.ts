@@ -19,7 +19,7 @@ export async function createRun(
     status: "running",
   });
   await db.insert(auditLog).values({
-    actor: "demo-customer",
+    actor: input.mode === "seller" ? "demo-merchant" : "demo-customer",
     action: "run.created",
     entityType: "run",
     entityId: id,

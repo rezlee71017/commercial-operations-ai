@@ -1,7 +1,8 @@
 "use client"
 
 import type { ReactElement } from "react"
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from "recharts"
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from "recharts"
+import ChartBox from "../shared/ChartBox"
 
 export type ChartData = {
   daily: { date: string; revenue_cents: number }[]
@@ -17,7 +18,7 @@ const usd = (cents: number) => Math.round(cents / 100)
 function Panel({ title, wide, children }: { title: string; wide?: boolean; children: ReactElement }) {
   return <figure className={`min-w-0 rounded-2xl border border-[var(--rz-border)] bg-[var(--rz-surface)] p-4 ${wide ? "lg:col-span-2" : ""}`}>
     <figcaption className="mb-3 text-sm font-semibold">{title}</figcaption>
-    <ResponsiveContainer width="100%" height={260} minWidth={0} initialDimension={{ width: 520, height: 260 }}>{children}</ResponsiveContainer>
+    <ChartBox height={260}>{children}</ChartBox>
   </figure>
 }
 
